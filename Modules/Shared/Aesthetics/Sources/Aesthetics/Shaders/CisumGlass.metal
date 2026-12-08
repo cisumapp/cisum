@@ -17,6 +17,7 @@ struct GlassUniforms {
     float dispersion;     // 0...1, per-channel difference in that bend
     float blur;           // blur radius, points
     float adapt;          // extra wash per unit of luminance gap to the surface colour
+    float texScale;       // snapshot pixels per point (lower than `scale`: it is blurred anyway)
     float4 tint;          // rgb = theme surface colour, a = how much of it washes over the glass
     float4 look;          // x lift towards white, y rim light, z magnification, w saturation
 };
@@ -65,7 +66,7 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
 
     // Blur comes from the snapshot's mip chain (already smooth, so no tap pattern shows); a
     // small cross of taps on top removes the blockiness of the chosen mip level.
-    float lod = log2(max(u.blur * u.scale * 0.6, 1.0));
+    float lod = log2(max(u.blur * u.texScale * 0.6, 1.0));
     const float2 disc[5] = { float2(0, 0), float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1) };
     float3 acc = float3(0.0);
     for (int k = 0; k < 5; k++) {
@@ -73,9 +74,9 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
         float2 pr = p + off * (1.0 + u.dispersion) + o;
         float2 pg = p + off + o;
         float2 pb = p + off * (1.0 - u.dispersion) + o;
-        acc += float3(tex.sample(smp, (pr + u.margin) * u.scale / u.texSize, level(lod)).r,
-                      tex.sample(smp, (pg + u.margin) * u.scale / u.texSize, level(lod)).g,
-                      tex.sample(smp, (pb + u.margin) * u.scale / u.texSize, level(lod)).b);
+        acc += float3(tex.sample(smp, (pr + u.margin) * u.texScale / u.texSize, level(lod)).r,
+                      tex.sample(smp, (pg + u.margin) * u.texScale / u.texSize, level(lod)).g,
+                      tex.sample(smp, (pb + u.margin) * u.texScale / u.texSize, level(lod)).b);
     }
     float3 col = acc / 5.0;
 

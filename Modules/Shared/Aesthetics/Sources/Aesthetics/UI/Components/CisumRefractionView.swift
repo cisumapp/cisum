@@ -26,6 +26,8 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
     var onLive: ((Bool) -> Void)?
 
     private let margin: CGFloat = 40
+    /// The snapshot is blurred, so half the screen's pixel density is plenty and renders ~4x cheaper.
+    private var snapshotScale: CGFloat { max(1, ((window?.screen.scale ?? 2) / 2).rounded(.up)) }
     private var queue: MTLCommandQueue?
     private var pipeline: MTLRenderPipelineState?
     private var texture: MTLTexture?
@@ -72,7 +74,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         guard window != nil, pipeline != nil else { setLive(false); return }
         let proxy = LinkProxy(self)
         let l = CADisplayLink(target: proxy, selector: #selector(LinkProxy.tick))
-        l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60)
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
         l.add(to: .main, forMode: .common)
         link = l
         lastSignature = nil
@@ -165,7 +167,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
 
     private func capture(from source: UIView) -> Bool {
         guard let device else { return false }
-        let scale = window?.screen.scale ?? UIScreen.main.scale
+        let scale = snapshotScale
         let region = source.convert(bounds, from: self).insetBy(dx: -margin, dy: -margin)
         let pw = Int((region.width * scale).rounded(.up)), ph = Int((region.height * scale).rounded(.up))
         guard pw > 0, ph > 0, pw < 4096, ph < 4096 else { return false }
@@ -207,7 +209,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
             texSize: SIMD2(Float(texture.width), Float(texture.height)),
             margin: Float(margin), scale: scale,
             radius: Float(style.cornerRadius ?? min(bounds.width, bounds.height) / 2),
-            bevel: 20, refraction: 12, dispersion: 0.22, blur: 4.5, adapt: 0.9,
+            bevel: 20, refraction: 12, dispersion: 0.22, blur: 4.5, adapt: 0.9, texScale: Float(snapshotScale),
             tint: style.tint, look: style.look
         )
         enc.setRenderPipelineState(pipeline)
@@ -231,6 +233,7 @@ private struct GlassUniforms {
     var dispersion: Float
     var blur: Float
     var adapt: Float
+    var texScale: Float
     var tint: SIMD4<Float>
     var look: SIMD4<Float>
 }
