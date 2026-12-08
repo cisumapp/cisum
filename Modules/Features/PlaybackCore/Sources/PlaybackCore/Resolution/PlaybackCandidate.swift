@@ -48,13 +48,6 @@ public enum CandidateIdentity: Sendable, Equatable {
         }
     }
 
-    /// Whether this candidate may be considered at all.
-    var isUsable: Bool {
-        if case .incompatible = self {
-            return false
-        }
-        return true
-    }
 }
 
 /// Where the media actually is.

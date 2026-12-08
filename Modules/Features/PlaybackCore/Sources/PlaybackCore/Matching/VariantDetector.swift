@@ -42,15 +42,6 @@ public enum RecordingVariant: String, Sendable, CaseIterable {
         }
     }
 
-    /// Variants that are almost never what someone asked for unless they said so.
-    public var isUsuallyUnwanted: Bool {
-        switch self {
-        case .karaoke, .instrumental, .cover, .nightcore:
-            true
-        default:
-            false
-        }
-    }
 }
 
 /// Detects variant markers in titles.
