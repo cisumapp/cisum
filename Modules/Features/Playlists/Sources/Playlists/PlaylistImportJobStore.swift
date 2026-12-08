@@ -238,16 +238,6 @@ public actor PlaylistImportJobStore {
         return created
     }
 
-    public func updateJob(_ snapshot: JobSnapshot) {
-        guard let existing = job(jobID: snapshot.jobID) else {
-            _ = createOrReuseJob(snapshot)
-            return
-        }
-
-        apply(snapshot, onto: existing)
-        saveContext()
-    }
-
     public func job(jobID: String) -> PlaylistImportJobEntry? {
         var descriptor = FetchDescriptor<PlaylistImportJobEntry>(
             predicate: #Predicate { $0.jobID == jobID }

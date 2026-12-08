@@ -330,34 +330,6 @@ public actor PlaylistLibraryStore {
         saveContext()
     }
 
-    public func updateProviderID(for itemKey: String, provider: String, trackID: String) {
-        var descriptor = FetchDescriptor<PlaylistItem>(
-            predicate: #Predicate { $0.itemKey == itemKey }
-        )
-        descriptor.fetchLimit = 1
-        guard let item = try? modelContext.fetch(descriptor).first else { return }
-
-        switch provider.lowercased() {
-        case "youtube": item.youtubeID = trackID
-        case "youtubemusic", "youtube_music": item.youtubeMusicID = trackID
-        case "spotify": item.spotifyID = trackID
-        case "tidal": item.tidalID = trackID
-        case "qobuz": item.qobuzID = trackID
-        case "soundcloud": item.soundcloudID = trackID
-        case "deezer": item.deezerID = trackID
-        case "applemusic", "apple_music": item.appleMusicID = trackID
-        default: break
-        }
-
-        item.updatedAt = .now
-
-        if let playlist = playlist(playlistID: item.playlistID) {
-            playlist.updatedAt = .now
-        }
-
-        saveContext()
-    }
-
     private func saveContext() {
         try? modelContext.save()
     }
