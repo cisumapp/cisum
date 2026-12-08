@@ -200,49 +200,6 @@ public actor CentralMediaStore {
         return entry.songID
     }
 
-    public func songBySpotifyTrackID(_ spotifyTrackID: String) -> Song? {
-        let trimmedID = spotifyTrackID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedID.isEmpty else { return nil }
-
-        // Fetch the SongSource row and walk back to its song. The old version could query
-        // Song directly because Spotify had its own column; with open-ended sources the
-        // representation is the thing being looked up.
-        var descriptor = FetchDescriptor<SongSource>(
-            predicate: #Predicate { $0.sourceID == "spotify" && $0.sourceTrackID == trimmedID }
-        )
-        descriptor.fetchLimit = 1
-        return (try? modelContext.fetch(descriptor).first)?.song
-    }
-
-    /// Provider ids already known for a song, keyed by source.
-    ///
-    /// Replaces `ProviderIDsSnapshot`, which had one field per provider and so could not report
-    /// anything about a user-installed plugin. A dictionary carries whatever the song actually has.
-    public func cachedSourceIDs(forSpotifyTrackID spotifyTrackID: String) -> [String: String] {
-        guard let song = songBySpotifyTrackID(spotifyTrackID) else { return [:] }
-        return Dictionary(
-            song.sources.map { ($0.sourceID, $0.sourceTrackID) },
-            uniquingKeysWith: { first, _ in first }
-        )
-    }
-
-    /// Records that a Spotify track is playable from another source.
-    ///
-    /// - Parameter sourceID: An open string, so a plugin works here exactly like a built-in
-    ///   service does. The previous version switched over a closed `MediaProvider` enum with a
-    ///   `default: break`, which silently discarded the result for anything it had no case for —
-    ///   meaning a plugin could never have its playback target cached, and every play re-searched.
-    public func cacheSpotifyPlaybackTarget(
-        spotifyTrackID: String,
-        mediaID: String,
-        sourceID: String
-    ) {
-        guard let song = songBySpotifyTrackID(spotifyTrackID) else { return }
-        song.bind(sourceID: sourceID, sourceTrackID: mediaID)
-        song.lastResolvedAt = .now
-        saveContext()
-    }
-
     // MARK: - Canonical reconciliation (ISRC-first, library-wide dedup)
 
     /// Find-or-create the canonical `Song` for a neutral incoming track and merge its metadata.
