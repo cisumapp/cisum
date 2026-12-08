@@ -63,6 +63,7 @@ private struct CisumRefractedBackdrop: ViewModifier {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.self) private var environment
+    @Environment(\.colorScheme) private var scheme
     @State private var origin: CGPoint = .zero
 
     func body(content: Content) -> some View {
@@ -89,6 +90,7 @@ private struct CisumRefractedBackdrop: ViewModifier {
             content.onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
         } else {
             let bg = background.resolve(in: environment)
+            let isDark = scheme == .dark
             content
                 .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
                 .layerEffect(
@@ -98,10 +100,12 @@ private struct CisumRefractedBackdrop: ViewModifier {
                             [s.rect.midX, s.rect.midY, s.rect.width / 2, s.rect.height / 2, s.radius].map(Float.init)
                         }),
                         // bevel width, refraction, dispersion, blur radius (points)
-                        .float4(14, 9, 0.18, 2.5),
-                        .float4(bg.red, bg.green, bg.blue, 1)
+                        .float4(20, 12, 0.22, 4.5),
+                        .float4(bg.red, bg.green, bg.blue, 1),
+                        // lift, rim light, magnification, saturation
+                        .float4(isDark ? 0.12 : 0.28, isDark ? 0.55 : 0.9, 1.06, 1.3)
                     ),
-                    maxSampleOffset: CGSize(width: 24, height: 24)
+                    maxSampleOffset: CGSize(width: 40, height: 40)
                 )
         }
     }

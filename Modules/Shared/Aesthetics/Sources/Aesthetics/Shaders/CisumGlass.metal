@@ -15,6 +15,7 @@ static float sdRoundRect(float2 p, float2 c, float2 h, float r) {
 // shapes: 5 floats per glass: centre x, centre y, half width, half height, corner radius.
 // backdrop: the page colour behind the content. SwiftUI hoists an opaque full-bleed fill out of
 // the layer texture (alpha 0 there), so it is composited back under every sample.
+// look: x lift towards white (0...1), y rim light strength, z magnification, w saturation.
 // params: x bevel width (pt), y refraction strength (pt), z dispersion (0...1), w blur radius (pt).
 [[ stitchable ]] half4 cisumGlass(float2 pos,
                                   SwiftUI::Layer layer,
@@ -22,7 +23,8 @@ static float sdRoundRect(float2 p, float2 c, float2 h, float r) {
                                   device const float *shapes,
                                   int shapeFloats,
                                   float4 params,
-                                  float4 backdrop)
+                                  float4 backdrop,
+                                  float4 look)
 {
     float2 size = bounds.zw;
     int shapeCount = shapeFloats / 5;
@@ -54,7 +56,10 @@ static float sdRoundRect(float2 p, float2 c, float2 h, float r) {
         float bend = strength * t * t;
 
         // Rays leave the rim bent towards the centre, so the pixel shows content from further out.
-        float2 off = n * bend;
+        // On top of that the whole drop magnifies a little around its centre.
+        float2 mag = (c - pos) * (1.0 - 1.0 / max(look.z, 1.0));
+        mag *= min(1.0, 8.0 / max(length(mag), 1e-4));   // stay inside maxSampleOffset
+        float2 off = n * bend + mag;
 
         half3 acc = half3(0.0h);
         float taps = 0.0;
@@ -80,7 +85,16 @@ static float sdRoundRect(float2 p, float2 c, float2 h, float r) {
 
         // A little extra saturation and lift, as bright glass does to what is behind it.
         half luma = dot(col, half3(0.299h, 0.587h, 0.114h));
-        col = mix(half3(luma), col, 1.25h);
+        col = mix(half3(luma), col, half(look.w));
+        col = mix(col, half3(1.0h), half(look.x));
+
+        // Rim light from the SDF normal: strong where the edge faces the top-left, weaker where
+        // it faces the opposite corner, quiet along the sides in between.
+        const float2 L = normalize(float2(-0.6, -0.8));
+        float facing = pow(max(dot(n, L), 0.0), 1.5) + 0.55 * pow(max(dot(n, -L), 0.0), 1.5);
+        float rimMask = smoothstep(1.8, 0.0, -d);       // hairline at the edge
+        float bandMask = smoothstep(7.0, 0.0, -d);      // soft glow just inside it
+        col += half(look.y * facing * (rimMask + 0.22 * bandMask));
 
         float cover = smoothstep(0.75, -0.75, d);
         return half4(mix(baseColor, col, half(cover)), 1.0h);
