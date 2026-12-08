@@ -52,6 +52,12 @@ public enum PerfLog {
         #endif
     }()
 
+    /// Called with every line that passes `minLevel`, as well as going to the unified log.
+    ///
+    /// For tests: lets one assert "this path logs no warning" instead of reading Console. Nil in
+    /// the app. May be called from any thread; filter by message because tests run in parallel.
+    public nonisolated(unsafe) static var observer: (@Sendable (Level, String) -> Void)?
+
     // MARK: - Simple Logging
 
     /// Log a trace message with automatic file/function/line capture
@@ -237,6 +243,7 @@ public enum PerfLog {
         let module = file.split(separator: "/").first.map(String.init) ?? "cisum"
         let fileName = (file as NSString).lastPathComponent
         let text = "[\(fileName):\(line) \(function)] \(message())"
+        observer?(level, text)
 
         // The unified log rather than stdout: `print` never reaches Console.app, `log show`, or a
         // device sysdiagnose, and it interleaved with nothing the SDKs wrote. Messages are written to

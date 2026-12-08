@@ -505,7 +505,10 @@ public final class SourceRegistry {
     public func source(for id: String) -> (any MusicSource)? {
         let source = sources.first { $0.id == id }
         if source == nil {
-            PerfLog.warning("SourceRegistry.source(for: '\(id)'): NOT FOUND. Available sources: \(sources.map(\.id))")
+            // Not a warning: both callers (`directJobs`) treat a miss as the normal case. A ref from
+            // a catalogue-only provider (Apple Music, Spotify) names a service the registry does not
+            // stream from, and resolution then falls through to a search.
+            PerfLog.debug("SourceRegistry.source(for: '\(id)'): not registered. Available sources: \(sources.map(\.id))")
         } else {
             PerfLog.trace("SourceRegistry.source(for: '\(id)'): found \(source!.id) caps=\(source!.capabilities)")
         }
