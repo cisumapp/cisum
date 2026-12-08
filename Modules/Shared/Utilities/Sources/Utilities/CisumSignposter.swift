@@ -111,15 +111,4 @@ public extension OSSignposter {
         return try operation()
     }
 
-    /// Asynchronously traces `operation` between a begin/end signpost pair.
-    @inlinable
-    func traceAsync<T>(
-        _ name: StaticString,
-        _ message: String = "",
-        operation: () async throws -> T
-    ) async rethrows -> T {
-        let state = begin(name, message)
-        defer { end(name, state: state) }
-        return try await operation()
-    }
 }

@@ -226,29 +226,6 @@ public nonisolated func resolvedMusicRegionCode() -> String {
     return "ZZ"
 }
 
-public nonisolated func resolvedInnerTubeRegionCode() -> String? {
-    let region = resolvedMusicRegionCode()
-    return region == "ZZ" ? nil : region
-}
-
-public nonisolated func resolvedInnerTubeLanguageCode() -> String {
-    if #available(iOS 16.0, macOS 13.0, *) {
-        if let code = Locale.current.language.languageCode?.identifier,
-           !code.isEmpty
-        {
-            return code.lowercased()
-        }
-    }
-
-    if let legacyCode = Locale.current.languageCode,
-       !legacyCode.isEmpty
-    {
-        return legacyCode.lowercased()
-    }
-
-    return "en"
-}
-
 public nonisolated func isLikelyArtistChannelName(_ channelName: String) -> Bool {
     let normalizedName = collapsedMusicWhitespace(channelName).lowercased()
     guard !normalizedName.isEmpty else { return false }

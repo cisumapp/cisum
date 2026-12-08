@@ -13,12 +13,7 @@ import UIKit
 #endif
 
 public enum AppConstants {
-    public static let playerCardPaddings: CGFloat = 32
-    public static let screenPaddings: CGFloat = 20
-    public static let itemPeekAmount: CGFloat = 36
     public static let dynamicPlayerIslandHeight: CGFloat = 45
-    public static let hideThresholds: CGFloat = 20
-    public static let showThresholds: CGFloat = -20
 
     public static var safeAreaInsets: EdgeInsets {
         #if canImport(UIKit)
@@ -28,16 +23,6 @@ public enum AppConstants {
         #else
         EdgeInsets()
         #endif
-    }
-
-    public static func itemWidth(
-        forItemsPerScreen count: Int,
-        spacing: CGFloat = 0,
-        containerWidth: CGFloat
-    ) -> CGFloat {
-        let totalSpacing = spacing * CGFloat(count)
-        let availableWidth = containerWidth - screenPaddings - itemPeekAmount - totalSpacing
-        return availableWidth / CGFloat(count)
     }
 }
 
@@ -53,12 +38,3 @@ public extension EdgeInsets {
     }
 }
 #endif
-
-public extension EdgeInsets {
-    static let rowInsets: EdgeInsets = .init(
-        top: 0,
-        leading: AppConstants.screenPaddings,
-        bottom: 0,
-        trailing: AppConstants.screenPaddings
-    )
-}

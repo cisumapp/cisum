@@ -14,7 +14,4 @@ public extension Animation {
         .spring(response: 0.5, dampingFraction: 0.8)
     }
 
-    static var sidebarExpandAnimation: Animation {
-        .snappy(duration: playerExpandAnimationDuration)
-    }
 }
