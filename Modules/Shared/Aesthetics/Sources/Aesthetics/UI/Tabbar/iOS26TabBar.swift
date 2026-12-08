@@ -259,15 +259,7 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
     }
 
     private func tabBarBackground() -> some View {
-        ZStack {
-            Capsule(style: .continuous)
-                .stroke(Color.cisumChromeBorder, lineWidth: 1.5)
-            Capsule(style: .continuous)
-                .fill(.background.opacity(0.8))
-            Capsule(style: .continuous)
-                .fill(.ultraThinMaterial)
-        }
-        .compositingGroup()
+        CisumGlassSurface(in: Capsule(style: .continuous))
     }
 
     @ViewBuilder
