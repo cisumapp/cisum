@@ -19,14 +19,7 @@ struct CardGlassFallbackButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, 8)
-            .background {
-                Capsule(style: .continuous)
-                    .fill(.ultraThinMaterial)
-            }
-            .overlay {
-                Capsule(style: .continuous)
-                    .stroke(configuration.isPressed ? Color.cisumChromeSubtle : Color.cisumChromeBorder, lineWidth: 1)
-            }
+            .cisumGlass(in: Capsule(style: .continuous))
             .opacity(configuration.isPressed ? 0.88 : 1)
     }
 }
