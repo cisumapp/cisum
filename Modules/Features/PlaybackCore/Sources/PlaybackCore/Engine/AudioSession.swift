@@ -31,20 +31,44 @@ public enum AudioSession {
         }
     }
 
+    /// Where activation and deactivation actually run.
+    ///
+    /// `setActive` blocks until the audio server answers, and iOS flags a call on the main thread as
+    /// a "Hang Risk" runtime issue (it also is one: the call can take hundreds of milliseconds while
+    /// the route settles). A serial queue keeps activate/deactivate in the order they were asked for.
+    private static let queue = DispatchQueue(label: "cisum.audio-session", qos: .userInitiated)
+
+    /// The call that talks to the audio server. Replaceable so a test can see which thread it runs on.
+    nonisolated(unsafe) static var applyActive: @Sendable (Bool) throws -> Void = { active in
+        if active {
+            try AVAudioSession.sharedInstance().setActive(true)
+        } else {
+            try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
     /// Activates the session.
     ///
     /// Called at the moment playback actually starts rather than at launch, so cisum does not
-    /// interrupt whatever else the user is listening to just by being opened.
+    /// interrupt whatever else the user is listening to just by being opened. Returns immediately;
+    /// the activation completes on a background queue (AVPlayer also activates the session itself
+    /// when it starts, so playback does not wait on this).
     public static func activate() {
-        do {
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            PerfLog.error("Could not activate the audio session: \(error.localizedDescription)")
+        let apply = applyActive
+        queue.async {
+            do {
+                try apply(true)
+            } catch {
+                PerfLog.error("Could not activate the audio session: \(error.localizedDescription)")
+            }
         }
     }
 
     public static func deactivate() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        let apply = applyActive
+        queue.async {
+            try? apply(false)
+        }
     }
 
     /// Observes interruptions (a phone call) and route changes (headphones unplugged).
