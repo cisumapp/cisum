@@ -95,22 +95,40 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         if reduceTransparency {
             shape.fill(Color.cisumSurface)
         } else {
-            shape.fill(.ultraThinMaterial)
+            frost
                 .overlay {
-                    if variant == .regular { shape.fill(Color.cisumBg.opacity(isDark ? 0.60 : 0.80)) }
+                    if variant == .regular { shape.fill(Color.cisumBg.opacity(isDark ? 0.66 : 0.88)) }
                 }
         }
     }
 
+    /// The blur. On iOS a dial-strength blur (a few percent of a system material) so the backdrop
+    /// stays readable like glass; elsewhere the thinnest system material.
+    @ViewBuilder
+    private var frost: some View {
+        #if os(iOS)
+        CisumFrostRepresentable(intensity: variant == .regular ? 0.25 : 0.1, style: .systemUltraThinMaterial)
+            .clipShape(shape)
+        #else
+        shape.fill(.ultraThinMaterial)
+        #endif
+    }
+
     private var rim: LinearGradient {
+        // Both far corners catch light and the middle of the edge goes quiet; the top-left
+        // corner is the stronger of the two.
         let stops: [Gradient.Stop] = isDark
-            ? [.init(color: .white.opacity(0.42), location: 0),
-               .init(color: .white.opacity(0.10), location: 0.5),
-               .init(color: .white.opacity(0.05), location: 1)]
-            // On the cream page a white rim alone vanishes, so the far edge turns to a faint ink.
-            : [.init(color: .white.opacity(0.95), location: 0),
-               .init(color: .black.opacity(0.05), location: 0.5),
-               .init(color: .black.opacity(0.14), location: 1)]
+            ? [.init(color: .white.opacity(0.50), location: 0),
+               .init(color: .white.opacity(0.12), location: 0.35),
+               .init(color: .white.opacity(0.03), location: 0.5),
+               .init(color: .white.opacity(0.12), location: 0.7),
+               .init(color: .white.opacity(0.30), location: 1)]
+            // On the cream page a white rim alone vanishes, so the quiet middle turns to faint ink.
+            : [.init(color: .white.opacity(1.0), location: 0),
+               .init(color: .white.opacity(0.5), location: 0.3),
+               .init(color: .black.opacity(0.07), location: 0.5),
+               .init(color: .white.opacity(0.5), location: 0.7),
+               .init(color: .white.opacity(0.9), location: 1)]
         return LinearGradient(stops: stops, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
