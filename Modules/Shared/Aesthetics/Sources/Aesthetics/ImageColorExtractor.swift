@@ -1,3 +1,4 @@
+// KEEP: important, do not delete — ImageColorExtractor / palette code. See docs/PROTECTED.md.
 import CoreImage
 import SwiftUI
 #if os(iOS)

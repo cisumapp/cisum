@@ -1,3 +1,4 @@
+// KEEP: important, do not delete — listening history that feeds Rechords. See docs/PROTECTED.md.
 import Foundation
 import Models
 import SwiftData

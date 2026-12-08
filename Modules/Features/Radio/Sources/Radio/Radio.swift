@@ -1,3 +1,4 @@
+// KEEP: important, do not delete — radio / RadioKit. See docs/PROTECTED.md.
 //
 //  Radio.swift
 //  Radio

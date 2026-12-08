@@ -1,3 +1,4 @@
+// KEEP: important, do not delete — Rechords (listening recap). See docs/PROTECTED.md.
 //
 //  RechordsView.swift
 //  Rechords

@@ -1,3 +1,4 @@
+// KEEP: important, do not delete — palette code (ImageColorExtractor) used by PlaylistCard. See docs/PROTECTED.md.
 import Aesthetics
 import Kingfisher
 import Models
