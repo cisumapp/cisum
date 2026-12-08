@@ -518,9 +518,6 @@ public final class SpotifySessionCoordinator {
     public init() {}
 
     public func restoreSessionIfNeeded() async {}
-    public func beginSessionExtraction() {}
-    public func completeSessionExtraction(tokens _: Any) {}
-    public func failSessionExtraction(_: String) {}
     public func signOut() async {}
     public func canvasURL(trackID _: String?, title _: String, artist _: String) async -> URL? { nil }
 }
