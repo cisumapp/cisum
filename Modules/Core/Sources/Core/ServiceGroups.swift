@@ -33,8 +33,6 @@ public final class CoreServices {
 @MainActor
 public final class PlaybackServices {
     public let playbackControlSettings: PlaybackControlSettings
-    public let lastFMSettings: LastFMSettings
-    public let lastFMScrobbler: LastFMScrobbler
     public let listeningHistoryStore: ListeningHistoryStore
     public let streamingProviderSettings: StreamingProviderSettings
     // ArtworkVideoProcessor (729 LOC of FFmpeg) left Player during the architecture reset —
@@ -71,15 +69,11 @@ public final class PlaybackServices {
 
     public init(
         playbackControlSettings: PlaybackControlSettings,
-        lastFMSettings: LastFMSettings,
-        lastFMScrobbler: LastFMScrobbler,
         listeningHistoryStore: ListeningHistoryStore,
         streamingProviderSettings: StreamingProviderSettings,
         player: PlayerViewModel
     ) {
         self.playbackControlSettings = playbackControlSettings
-        self.lastFMSettings = lastFMSettings
-        self.lastFMScrobbler = lastFMScrobbler
         self.listeningHistoryStore = listeningHistoryStore
         self.streamingProviderSettings = streamingProviderSettings
         self.player = player

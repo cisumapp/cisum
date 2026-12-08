@@ -241,11 +241,9 @@ enum AppBootstrap {
         }
 
         let searchCache = SearchResultsCache.shared
-        let lastFMSettings = LastFMSettings.shared
         let authService = AuthService()
         let supabaseService = SupabaseService()
         let analyticsService = AnalyticsService()
-        let lastFMScrobbler = LastFMScrobbler(configuration: lastFMSettings.configuration, authService: authService)
         let listeningHistoryStore = ListeningHistoryStore(modelContainer: modelContainer)
         let spotifySessionCoordinator = SpotifySessionCoordinator.shared
         let spotifyCacheStore = SpotifyCacheStore(modelContainer: modelContainer)
@@ -412,8 +410,6 @@ enum AppBootstrap {
 
         let playbackServices = PlaybackServices(
             playbackControlSettings: playbackControlSettings,
-            lastFMSettings: lastFMSettings,
-            lastFMScrobbler: lastFMScrobbler,
             listeningHistoryStore: listeningHistoryStore,
             streamingProviderSettings: streamingProviderSettings,
             player: player

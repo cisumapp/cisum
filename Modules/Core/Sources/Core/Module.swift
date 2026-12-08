@@ -447,8 +447,7 @@ public final class cisumModule {
             prefetchSettings: container.coreServices.prefetchSettings,
             networkMonitor: container.coreServices.networkMonitor,
             playbackControlSettings: container.playbackServices.playbackControlSettings,
-            streamingProviderSettings: container.playbackServices.streamingProviderSettings,
-            lastFMSettings: container.playbackServices.lastFMSettings
+            streamingProviderSettings: container.playbackServices.streamingProviderSettings
         )
 
         self.search = SearchModule(
@@ -509,8 +508,6 @@ private struct CisumEnvironment: ViewModifier {
             .environment(module.container.userServices.spotifySessionCoordinator)
             .environment(module.container.userServices.supabaseService)
             .environment(module.container.userServices.analyticsService)
-            .environment(module.container.playbackServices.lastFMSettings)
-            .environment(\.lastFMScrobbler, module.container.playbackServices.lastFMScrobbler)
             .environment(module.container.playbackServices.streamingProviderSettings)
             .environment(module.container.providerServices.pluginStore)
             #if os(iOS)

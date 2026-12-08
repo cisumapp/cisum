@@ -27,18 +27,12 @@ public struct ProfileView: View {
     @Environment(\.router) private var router
 
     @Environment(StreamingProviderSettings.self) private var streamingProviderSettings
-    @Environment(LastFMSettings.self) private var lastFMSettings
-    @Environment(\.lastFMScrobbler) private var lastFMScrobbler
-    @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
 
     @State private var hasOAuthSession: Bool = false
     @State private var isSigningOutSpotify: Bool = false
     @State private var isSigningOutcisum: Bool = false
     @State private var isConnectingApple: Bool = false
     @State private var isConnectingGoogle: Bool = false
-    @State private var isConnectingLastFM: Bool = false
-    @State private var pendingFlowId: String?
 
     public var body: some View {
         List {
@@ -79,30 +73,6 @@ public struct ProfileView: View {
         #endif
         .onAppear {
             refreshSessionState()
-        }
-        .task {
-            await refreshLastFMStatus()
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active {
-                Task {
-                    await refreshLastFMStatus()
-
-                    if let flowId = pendingFlowId {
-                        do {
-                            if let scrobbler = lastFMScrobbler {
-                                let result = try await scrobbler.completeConnection(flowId: flowId)
-                                if result.connected {
-                                    lastFMSettings.updateConnectionStatus(connected: true, username: result.lastfmUsername)
-                                    pendingFlowId = nil
-                                }
-                            }
-                        } catch {
-                            PerfLog.error("Profile: Last.fm completeConnection failed: \(error.localizedDescription)")
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -294,84 +264,6 @@ public struct ProfileView: View {
             }
             #endif
 
-            // Last.fm
-//                VStack(spacing: 12) {
-//                    HStack {
-//                        Image(systemName: "waveform")
-//                            .font(.title3)
-//                            .foregroundStyle(.red)
-//                            .frame(width: 24)
-//
-//                        VStack(alignment: .leading, spacing: 2) {
-//                            Text("Last.fm")
-//                            if lastFMSettings.isConnected {
-//                                Text(lastFMSettings.lastfmUsername ?? "Connected")
-//                                    .font(.caption2)
-//                                    .foregroundStyle(.secondary)
-//                                    .lineLimit(1)
-//                            }
-//                        }
-//                        Spacer()
-//                        if lastFMSettings.isConnected {
-//                            Button(role: .destructive) {
-//                                Task {
-//                                    do {
-//                                        try await lastFMScrobbler?.disconnect()
-//                                        lastFMSettings.clearConnection()
-//                                    } catch { }
-//                                }
-//                            } label: {
-//                                Text("Disconnect")
-//                            }
-//                            .buttonStyle(.bordered)
-//                        } else {
-//                            if authService.isAuthenticated {
-//                                Button {
-//                                    Task {
-//                                        isConnectingLastFM = true
-//                                        defer { isConnectingLastFM = false }
-//                                        do {
-//                                            if let scrobbler = lastFMScrobbler {
-//                                                PerfLog.info("Starting LastFM connection flow...")
-//                                                let flow = try await scrobbler.startConnection()
-//                                                pendingFlowId = flow.flowId
-//                                                PerfLog.info("Got flow ID: \(flow.flowId), URL: \(flow.authorizeUrl)")
-//                                                if let url = URL(string: flow.authorizeUrl) {
-//                                                    openURL(url)
-//                                                } else {
-//                                                    Utilities.Logger.error("Failed to create URL from: \(flow.authorizeUrl)")
-//                                                }
-//                                            } else {
-//                                                Utilities.Logger.error("lastFMScrobbler is nil in Environment!")
-//                                            }
-//                                        } catch {
-//                                            Utilities.Logger.error("Last.fm Connect Error: \(error)")
-//                                        }
-//                                    }
-//                                } label: {
-//                                    if isConnectingLastFM {
-//                                        ProgressView().controlSize(.small)
-//                                    } else {
-//                                        Text("Connect")
-//                                    }
-//                                }
-//                                .buttonStyle(.bordered)
-//                                .disabled(isConnectingLastFM)
-//                            } else {
-//                                Text("Sign in to connect")
-//                                    .font(.caption)
-//                                    .foregroundStyle(.secondary)
-//                            }
-//                        }
-//                    }
-//
-//                    if lastFMSettings.isConnected {
-//                        Toggle("Enable Scrobbling", isOn: Bindable(lastFMSettings).enabled)
-//                            .font(.subheadline)
-//                        Toggle("Save Local Listening History", isOn: Bindable(lastFMSettings).localHistoryEnabled)
-//                            .font(.subheadline)
-//                    }
-//                }
         } header: {
             Text("Connected services")
         } footer: {
@@ -466,17 +358,6 @@ public struct ProfileView: View {
             await MainActor.run {
                 hasOAuthSession = hasToken
             }
-        }
-    }
-
-    private func refreshLastFMStatus() async {
-        do {
-            if let scrobbler = lastFMScrobbler {
-                let status = try await scrobbler.checkConnectionStatus()
-                lastFMSettings.updateConnectionStatus(connected: status.connected, username: status.lastfmUsername)
-            }
-        } catch {
-            PerfLog.warning("Profile: Last.fm status refresh failed (unauthenticated or network): \(error.localizedDescription)")
         }
     }
 }
