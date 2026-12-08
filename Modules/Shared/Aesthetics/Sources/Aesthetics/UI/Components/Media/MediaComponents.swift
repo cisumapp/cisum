@@ -312,26 +312,19 @@ public struct GlassPill<Content: View>: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 10)
         .frame(height: 32)
-        .background {
-            let shape = Capsule(style: .continuous)
-            Group {
-                #if os(macOS)
-                if #available(macOS 26.0, *) {
-                    shape.glassEffect(.regular, in: shape)
-                } else {
-                    shape.fill(.ultraThinMaterial)
-                }
-                #else
-                if #available(iOS 26.0, *) {
-                    shape.glassEffect(.regular, in: shape)
-                } else {
-                    shape.fill(.ultraThinMaterial)
-                }
-                #endif
-            }
-            .overlay { shape.fill(Color.cisumBg.opacity(0.4)) }
-            .overlay { shape.strokeBorder(Color.cisumChromeSubtle, lineWidth: 1) }
-            .shadow(color: .black.opacity(0.3), radius: 2.5, y: 3)
+        .background { pillBackground }
+    }
+
+    @ViewBuilder
+    private var pillBackground: some View {
+        let shape = Capsule(style: .continuous)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            shape.glassEffect(.regular, in: shape)
+                .overlay { shape.fill(Color.cisumBg.opacity(0.4)) }
+                .overlay { shape.strokeBorder(Color.cisumChromeSubtle, lineWidth: 1) }
+                .shadow(color: .black.opacity(0.3), radius: 2.5, y: 3)
+        } else {
+            CisumGlassSurface(in: shape)
         }
     }
 }
