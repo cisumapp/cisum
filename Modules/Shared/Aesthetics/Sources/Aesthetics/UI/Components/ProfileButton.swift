@@ -135,18 +135,8 @@ public struct ProfileButton: View {
         .background { glass }
     }
 
-    @ViewBuilder
     private var glass: some View {
-        if #available(macOS 26.0, iOS 26.0, *) {
-            // Clear first: an unfilled shape is painted in the inherited text colour.
-            surfaceShape
-                .fill(.clear)
-                .glassEffect(.regular, in: surfaceShape)
-        } else {
-            surfaceShape
-                .fill(.ultraThinMaterial)
-                .overlay { surfaceShape.stroke(Color.cisumChromeBorder, lineWidth: isExpanded ? 3 : 2) }
-        }
+        CisumGlassSurface(in: surfaceShape)
     }
 
     private var isExpanded: Bool {
