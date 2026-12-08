@@ -113,9 +113,8 @@ public enum VersionClassifier {
     /// Infers a version from a title, or `.original` when no marker is present.
     public static func infer(from title: String) -> RecordingVersion {
         let lowered = title.lowercased()
-        for marker in Self.orderedMarkers
-            where lowered.range(of: marker.pattern, options: .regularExpression) != nil
-        {
+        let whole = NSRange(lowered.startIndex..., in: lowered)
+        for marker in Self.orderedMarkers where marker.regex.firstMatch(in: lowered, range: whole) != nil {
             return marker.version
         }
         return .original
@@ -123,7 +122,13 @@ public enum VersionClassifier {
 
     private struct Marker {
         let version: RecordingVersion
-        let pattern: String
+        /// Compiled once; `range(of:options: .regularExpression)` recompiled it on every call.
+        let regex: NSRegularExpression
+
+        init(version: RecordingVersion, pattern: String) {
+            self.version = version
+            regex = try! NSRegularExpression(pattern: pattern)
+        }
     }
 
     /// Order is deliberate: when a title advertises several markers, the most performance-changing

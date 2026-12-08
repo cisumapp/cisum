@@ -34,30 +34,29 @@ public enum CanonicalSongReconciler {
     /// Lowercase, strip version/feat tags, drop punctuation, collapse whitespace.
     public static func normalize(_ string: String) -> String {
         var result = string.lowercased()
-
-        // Strip parenthetical / bracketed version tags anywhere: "(2009 remaster)", "[live]", etc.
-        result = result.replacingOccurrences(
-            of: #"[\(\[][^\)\]]*\b(remaster|remastered|remix|live|acoustic|instrumental|explicit|clean|feat\.?|ft\.?|featuring)\b[^\)\]]*[\)\]]"#,
-            with: "", options: .regularExpression
-        )
-
-        // Strip trailing " - remaster" / " - live" style suffixes.
-        result = result.replacingOccurrences(
-            of: #"\s*-\s*(remaster(ed)?|remix|live|acoustic|instrumental)\b.*$"#,
-            with: "", options: .regularExpression
-        )
-
-        // Strip dangling "feat. ..." / "ft. ..." with no brackets.
-        result = result.replacingOccurrences(
-            of: #"\s+(feat\.?|ft\.?|featuring)\b.*$"#,
-            with: "", options: .regularExpression
-        )
-
-        // Drop punctuation, collapse whitespace.
-        result = result.replacingOccurrences(of: #"[^\w\s]"#, with: "", options: .regularExpression)
-        result = result.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-        return result.trimmingCharacters(in: .whitespaces)
+        // The patterns are compiled once (see `normalizationSteps`); `replacingOccurrences` with
+        // `.regularExpression` recompiled all five on every call, and import runs this per candidate.
+        for regex in normalizationSteps {
+            result = regex.stringByReplacingMatches(
+                in: result, range: NSRange(result.startIndex..., in: result), withTemplate: ""
+            )
+        }
+        // `\s+` collapses to a single space rather than to nothing, so it is not in the list above.
+        return collapseWhitespace.stringByReplacingMatches(
+            in: result, range: NSRange(result.startIndex..., in: result), withTemplate: " "
+        ).trimmingCharacters(in: .whitespaces)
     }
+
+    /// In order: bracketed version tags anywhere ("(2009 remaster)", "[live]"), trailing
+    /// " - remaster" / " - live" suffixes, dangling "feat. ..." with no brackets, then punctuation.
+    private static let normalizationSteps: [NSRegularExpression] = [
+        #"[\(\[][^\)\]]*\b(remaster|remastered|remix|live|acoustic|instrumental|explicit|clean|feat\.?|ft\.?|featuring)\b[^\)\]]*[\)\]]"#,
+        #"\s*-\s*(remaster(ed)?|remix|live|acoustic|instrumental)\b.*$"#,
+        #"\s+(feat\.?|ft\.?|featuring)\b.*$"#,
+        #"[^\w\s]"#,
+    ].map { try! NSRegularExpression(pattern: $0) }
+
+    private static let collapseWhitespace = try! NSRegularExpression(pattern: #"\s+"#)
 
     /// Levenshtein-ratio similarity, 0.0–1.0 (ported).
     static func similarity(_ a: String, _ b: String) -> Double {
