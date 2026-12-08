@@ -1,0 +1,269 @@
+#if os(iOS)
+
+import MetalKit
+import SwiftUI
+import UIKit
+
+// The pre-26 glass's refraction. SwiftUI's own `layerEffect` cannot be used: it hands a shader
+// empty pixels for ScrollView and for flat opaque content. So this reads the real rendered pixels
+// instead: each tick it renders the page behind the glass (the navigation controller's view,
+// which the bar and the mini player are not part of) into a small bitmap covering just the glass
+// plus a margin, uploads it, and a Metal fragment shader bends and blurs it. Public API only.
+//
+// The work only runs while something behind the glass moves; an idle screen costs nothing.
+
+final class CisumRefractionView: MTKView, MTKViewDelegate {
+    struct Style: Equatable {
+        var cornerRadius: CGFloat?       // nil = capsule
+        var tint: SIMD4<Float>           // rgb surface colour, a wash amount
+        var look: SIMD4<Float>           // lift, rim light, magnification, saturation
+    }
+
+    var style = Style(cornerRadius: nil, tint: .zero, look: SIMD4(0.2, 0.6, 1.06, 1.3)) {
+        didSet { if style != oldValue { lastSignature = nil } }
+    }
+    /// Called when refraction starts or stops being live (a page was found behind the glass).
+    var onLive: ((Bool) -> Void)?
+
+    private let margin: CGFloat = 40
+    private var queue: MTLCommandQueue?
+    private var pipeline: MTLRenderPipelineState?
+    private var texture: MTLTexture?
+    private var bitmap: CGContext?
+    private var link: CADisplayLink?
+    private weak var source: UIView?
+    private var scrollViews: [WeakBox<UIScrollView>] = []
+    private var lastSearch: CFTimeInterval = 0
+    private var lastSignature: Double?
+    private var lastRefresh: CFTimeInterval = 0
+    private var isLive = false
+
+    init() {
+        let device = MTLCreateSystemDefaultDevice()
+        super.init(frame: .zero, device: device)
+        isOpaque = false
+        backgroundColor = .clear
+        layer.isOpaque = false
+        clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        colorPixelFormat = .bgra8Unorm
+        framebufferOnly = true
+        enableSetNeedsDisplay = true
+        isPaused = true
+        isUserInteractionEnabled = false
+        delegate = self
+        guard let device, let library = try? device.makeDefaultLibrary(bundle: .module) else { return }
+        queue = device.makeCommandQueue()
+        let desc = MTLRenderPipelineDescriptor()
+        desc.vertexFunction = library.makeFunction(name: "cisumGlassVertex")
+        desc.fragmentFunction = library.makeFunction(name: "cisumGlassFragment")
+        desc.colorAttachments[0].pixelFormat = colorPixelFormat
+        pipeline = try? device.makeRenderPipelineState(descriptor: desc)
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError() }
+
+    deinit { link?.invalidate() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        link?.invalidate()
+        link = nil
+        guard window != nil, pipeline != nil else { setLive(false); return }
+        let proxy = LinkProxy(self)
+        let l = CADisplayLink(target: proxy, selector: #selector(LinkProxy.tick))
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60)
+        l.add(to: .main, forMode: .common)
+        link = l
+        lastSignature = nil
+    }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { lastSignature = nil }
+
+    // MARK: - Tick
+
+    fileprivate func tick() {
+        guard window != nil, bounds.width > 1, bounds.height > 1, !isHiddenInHierarchy else { return }
+        guard let source = resolveSource() else { setLive(false); return }
+
+        // Redraw only when something behind the glass is moving: a scroll view's offset, or the
+        // glass's own place on screen. A slow refresh covers images that load in.
+        let now = CACurrentMediaTime()
+        var signature = 0.0
+        for box in scrollViews {
+            guard let sv = box.value else { continue }
+            signature += Double(sv.contentOffset.y) * 1.0003 + Double(sv.contentOffset.x)
+            if sv.isTracking || sv.isDecelerating { signature += now }
+        }
+        let origin = convert(bounds.origin, to: nil)
+        signature += Double(origin.x) * 7.1 + Double(origin.y) * 3.7 + Double(bounds.width) * 0.31 + Double(bounds.height) * 0.17
+        let stale = now - lastRefresh > 0.5
+        guard signature != lastSignature || stale || !isLive else { return }
+        lastSignature = signature
+        lastRefresh = now
+
+        guard capture(from: source) else { setLive(false); return }
+        setLive(true)
+        draw()
+    }
+
+    private var isHiddenInHierarchy: Bool {
+        var v: UIView? = self
+        while let cur = v {
+            if cur.isHidden || cur.alpha < 0.01 { return true }
+            v = cur.superview
+        }
+        return false
+    }
+
+    private func setLive(_ live: Bool) {
+        guard live != isLive else { return }
+        isLive = live
+        onLive?(live)
+    }
+
+    // MARK: - Finding the page behind the glass
+
+    private func resolveSource() -> UIView? {
+        if let s = source, s.window != nil, !s.isHidden, !isDescendant(of: s) { return s }
+        let now = CACurrentMediaTime()
+        guard now - lastSearch > 0.25, let window else { return nil }
+        lastSearch = now
+        // The page is the view of a navigation controller. The tab bar and the mini player are
+        // drawn by the hosting view above it, so they are not in this snapshot.
+        let centre = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: window)
+        var best: UIView?
+        var bestArea: CGFloat = 0
+        func visit(_ v: UIView) {
+            if v === self { return }
+            if v.next is UINavigationController, !v.isHidden, v.alpha > 0.01 {
+                let f = v.convert(v.bounds, to: window)
+                if f.contains(centre), f.width * f.height > bestArea, !isDescendant(of: v) {
+                    best = v; bestArea = f.width * f.height
+                }
+                return
+            }
+            for s in v.subviews { visit(s) }
+        }
+        visit(window)
+        source = best
+        if let best { scrollViews = collectScrollViews(in: best) } else { scrollViews = [] }
+        return best
+    }
+
+    private func collectScrollViews(in root: UIView) -> [WeakBox<UIScrollView>] {
+        var out: [WeakBox<UIScrollView>] = []
+        func visit(_ v: UIView) {
+            if let sv = v as? UIScrollView { out.append(WeakBox(sv)) }
+            v.subviews.forEach(visit)
+        }
+        visit(root)
+        return out
+    }
+
+    // MARK: - Snapshot and upload
+
+    private func capture(from source: UIView) -> Bool {
+        guard let device else { return false }
+        let scale = window?.screen.scale ?? UIScreen.main.scale
+        let region = source.convert(bounds, from: self).insetBy(dx: -margin, dy: -margin)
+        let pw = Int((region.width * scale).rounded(.up)), ph = Int((region.height * scale).rounded(.up))
+        guard pw > 0, ph > 0, pw < 4096, ph < 4096 else { return false }
+
+        if bitmap == nil || bitmap!.width != pw || bitmap!.height != ph {
+            bitmap = CGContext(
+                data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: pw * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+            )
+            let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: pw, height: ph, mipmapped: true)
+            td.usage = [.shaderRead, .renderTarget]
+            texture = device.makeTexture(descriptor: td)
+        }
+        guard let ctx = bitmap, let tex = texture, let data = ctx.data else { return false }
+
+        ctx.saveGState()
+        ctx.clear(CGRect(x: 0, y: 0, width: pw, height: ph))
+        ctx.translateBy(x: 0, y: CGFloat(ph))
+        ctx.scaleBy(x: scale, y: -scale)
+        ctx.translateBy(x: -region.minX, y: -region.minY)
+        source.layer.render(in: ctx)
+        ctx.restoreGState()
+
+        tex.replace(region: MTLRegionMake2D(0, 0, pw, ph), mipmapLevel: 0, withBytes: data, bytesPerRow: pw * 4)
+        return true
+    }
+
+    // MARK: - Draw
+
+    func draw(in view: MTKView) {
+        guard let queue, let pipeline, let texture, let drawable = currentDrawable,
+              let pass = currentRenderPassDescriptor, let cmd = queue.makeCommandBuffer() else { return }
+        cmd.makeBlitCommandEncoder().map { $0.generateMipmaps(for: texture); $0.endEncoding() }
+        guard let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else { return }
+        let scale = Float(window?.screen.scale ?? UIScreen.main.scale)
+        var u = GlassUniforms(
+            size: SIMD2(Float(bounds.width), Float(bounds.height)),
+            texSize: SIMD2(Float(texture.width), Float(texture.height)),
+            margin: Float(margin), scale: scale,
+            radius: Float(style.cornerRadius ?? min(bounds.width, bounds.height) / 2),
+            bevel: 20, refraction: 12, dispersion: 0.22, blur: 4.5, adapt: 0.9,
+            tint: style.tint, look: style.look
+        )
+        enc.setRenderPipelineState(pipeline)
+        enc.setFragmentBytes(&u, length: MemoryLayout<GlassUniforms>.stride, index: 0)
+        enc.setFragmentTexture(texture, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        enc.endEncoding()
+        cmd.present(drawable)
+        cmd.commit()
+    }
+}
+
+private struct GlassUniforms {
+    var size: SIMD2<Float>
+    var texSize: SIMD2<Float>
+    var margin: Float
+    var scale: Float
+    var radius: Float
+    var bevel: Float
+    var refraction: Float
+    var dispersion: Float
+    var blur: Float
+    var adapt: Float
+    var tint: SIMD4<Float>
+    var look: SIMD4<Float>
+}
+
+private final class WeakBox<T: AnyObject> {
+    weak var value: T?
+    init(_ v: T) { value = v }
+}
+
+private final class LinkProxy {
+    weak var target: CisumRefractionView?
+    init(_ t: CisumRefractionView) { target = t }
+    @objc func tick() { target?.tick() }
+}
+
+private extension UIView {
+    func isDescendant(of ancestor: UIView) -> Bool {
+        var v: UIView? = self
+        while let cur = v { if cur === ancestor { return true }; v = cur.superview }
+        return false
+    }
+}
+
+struct CisumRefractionRepresentable: UIViewRepresentable {
+    var style: CisumRefractionView.Style
+    var onLive: (Bool) -> Void
+
+    func makeUIView(context: Context) -> CisumRefractionView { CisumRefractionView() }
+
+    func updateUIView(_ view: CisumRefractionView, context: Context) {
+        view.style = style
+        view.onLive = onLive
+    }
+}
+
+#endif

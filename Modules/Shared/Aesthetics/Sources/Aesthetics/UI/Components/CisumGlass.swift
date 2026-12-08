@@ -33,18 +33,7 @@ public struct CisumGlassSurface<S: InsettableShape>: View {
             shape.fill(.clear).glassEffect(variant == .clear ? .clear : .regular, in: shape)
         } else {
             CisumFrostedGlass(shape: shape, variant: variant)
-                .modifier(CisumGlassFrameReporter(radiusHint: radius(for:)))
         }
-    }
-}
-
-extension CisumGlassSurface {
-    /// The corner radius the refraction shader should use for this shape.
-    func radius(for size: CGSize) -> CGFloat {
-        if let rounded = shape as? RoundedRectangle {
-            return min(rounded.cornerSize.width, min(size.width, size.height) / 2)
-        }
-        return min(size.width, size.height) / 2
     }
 }
 
@@ -82,16 +71,19 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
-    private var refracting: Bool { CisumGlassRegistry.shared.backdrops > 0 }
+    @Environment(\.self) private var environment
+    /// True once the Metal view has found a page behind the glass and is refracting it.
+    @State private var refracting = false
 
     private var isDark: Bool { scheme == .dark }
 
     var body: some View {
         base
-            // Rim: light catches the top-left edge, the far edge only keeps a hairline.
-            .overlay { shape.strokeBorder(rim, lineWidth: 1) }
+            // Rim: light catches the top-left edge, the far edge only keeps a hairline. While the
+            // Metal view is refracting it lights the rim itself.
+            .overlay { if !refracting || reduceTransparency { shape.strokeBorder(rim, lineWidth: 1) } }
             // Inner highlight, one point inside the rim, fading out by the middle.
-            .overlay { shape.inset(by: 1).stroke(innerHighlight, lineWidth: 1) }
+            .overlay { if !refracting || reduceTransparency { shape.inset(by: 1).stroke(innerHighlight, lineWidth: 1) } }
             .overlay {
                 if contrast == .increased {
                     shape.strokeBorder(Color.cisumChromeStrong, lineWidth: 1.5)
@@ -107,18 +99,33 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         if reduceTransparency {
             shape.fill(Color.cisumSurface)
         } else {
-            // Under a glass host the shader already bends and blurs the backdrop, so no blur view
-            // here (it would flatten the refraction) and a lighter wash.
-            Group {
-                if refracting { Color.clear.clipShape(shape) } else { frost }
-            }
-            .overlay {
-                if variant == .regular {
-                    shape.fill(Color.cisumBg.opacity(refracting ? (isDark ? 0.40 : 0.55) : (isDark ? 0.66 : 0.88)))
+            ZStack {
+                // Until the Metal view reports a page behind it, the blur and wash stand in.
+                if !refracting {
+                    frost
+                        .overlay {
+                            if variant == .regular { shape.fill(Color.cisumBg.opacity(isDark ? 0.66 : 0.88)) }
+                        }
                 }
+                #if os(iOS)
+                CisumRefractionRepresentable(style: refractionStyle) { refracting = $0 }
+                    .clipShape(shape)
+                #endif
             }
         }
     }
+
+    #if os(iOS)
+    private var refractionStyle: CisumRefractionView.Style {
+        let bg = Color.cisumBg.resolve(in: environment)
+        let wash: Float = variant == .regular ? (isDark ? 0.30 : 0.42) : 0
+        return .init(
+            cornerRadius: (shape as? RoundedRectangle).map { $0.cornerSize.width },
+            tint: SIMD4(bg.red, bg.green, bg.blue, wash),
+            look: SIMD4(isDark ? 0.04 : 0.08, isDark ? 0.55 : 0.9, 1.06, 1.3)
+        )
+    }
+    #endif
 
     /// The blur. On iOS a dial-strength blur (a few percent of a system material) so the backdrop
     /// stays readable like glass; elsewhere the thinnest system material.
