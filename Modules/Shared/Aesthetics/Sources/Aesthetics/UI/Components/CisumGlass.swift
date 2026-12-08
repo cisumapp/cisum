@@ -33,7 +33,18 @@ public struct CisumGlassSurface<S: InsettableShape>: View {
             shape.fill(.clear).glassEffect(variant == .clear ? .clear : .regular, in: shape)
         } else {
             CisumFrostedGlass(shape: shape, variant: variant)
+                .modifier(CisumGlassFrameReporter(radiusHint: radius(for:)))
         }
+    }
+}
+
+extension CisumGlassSurface {
+    /// The corner radius the refraction shader should use for this shape.
+    func radius(for size: CGSize) -> CGFloat {
+        if let rounded = shape as? RoundedRectangle {
+            return min(rounded.cornerSize.width, min(size.width, size.height) / 2)
+        }
+        return min(size.width, size.height) / 2
     }
 }
 
@@ -71,6 +82,7 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    private var refracting: Bool { CisumGlassRegistry.shared.backdrops > 0 }
 
     private var isDark: Bool { scheme == .dark }
 
@@ -95,10 +107,16 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         if reduceTransparency {
             shape.fill(Color.cisumSurface)
         } else {
-            frost
-                .overlay {
-                    if variant == .regular { shape.fill(Color.cisumBg.opacity(isDark ? 0.66 : 0.88)) }
+            // Under a glass host the shader already bends and blurs the backdrop, so no blur view
+            // here (it would flatten the refraction) and a lighter wash.
+            Group {
+                if refracting { Color.clear.clipShape(shape) } else { frost }
+            }
+            .overlay {
+                if variant == .regular {
+                    shape.fill(Color.cisumBg.opacity(refracting ? (isDark ? 0.40 : 0.55) : (isDark ? 0.66 : 0.88)))
                 }
+            }
         }
     }
 
