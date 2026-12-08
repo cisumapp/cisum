@@ -67,21 +67,7 @@ public struct SearchOverlayBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frame(width: 260)
-        .background {
-            #if os(macOS)
-            if #available(macOS 26.0, *) {
-                RoundedRectangle(cornerRadius: 50, style: .continuous)
-                    .fill(.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 50))
-            } else {
-                RoundedRectangle(cornerRadius: 50, style: .continuous)
-                    .fill(.ultraThinMaterial)
-            }
-            #else
-            RoundedRectangle(cornerRadius: 50, style: .continuous)
-                .fill(.ultraThinMaterial)
-            #endif
-        }
+        .cisumGlass(in: RoundedRectangle(cornerRadius: 50, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 50, style: .continuous)
                 .stroke(Color.cisumChromeBorder, lineWidth: 1)
@@ -134,21 +120,7 @@ public struct SearchOverlayBar: View {
         }
         .padding(8)
         .frame(width: 560, alignment: .leading)
-        .background {
-            #if os(macOS)
-            if #available(macOS 26.0, *) {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
-            } else {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.ultraThinMaterial)
-            }
-            #else
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
-            #endif
-        }
+        .cisumGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var suggestionsPanel: some View {
@@ -180,21 +152,7 @@ public struct SearchOverlayBar: View {
         }
         .padding(8)
         .frame(width: 560)
-        .background {
-            #if os(macOS)
-            if #available(macOS 26.0, *) {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
-            } else {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.ultraThinMaterial)
-            }
-            #else
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
-            #endif
-        }
+        .cisumGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var queryBinding: Binding<String> {
