@@ -259,6 +259,7 @@ public actor ImportDownloadManager {
                 }
 
                 offset += page.tracks.count
+                let previousCursor = cursor
                 cursor = page.nextCursor
                 await jobStore.checkpoint(
                     jobID: jobID,
@@ -273,6 +274,11 @@ public actor ImportDownloadManager {
                 await progress.upsert(.init(id: jobID, title: title, provider: job.provider, processed: processed, total: max(total, processed), state: .running))
                 PerfLog.debug("ImportDownloadManager: job \(jobID) page committed processed=\(processed)")
                 if cursor == nil {
+                    break
+                }
+                // A provider that keeps returning an empty page or the same cursor would spin this loop forever.
+                if page.tracks.isEmpty || cursor == previousCursor {
+                    PerfLog.warning("ImportDownloadManager: job \(jobID) pagination stalled at offset=\(offset), stopping")
                     break
                 }
             }
