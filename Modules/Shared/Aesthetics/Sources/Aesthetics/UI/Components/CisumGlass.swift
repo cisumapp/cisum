@@ -97,7 +97,7 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         } else {
             shape.fill(.ultraThinMaterial)
                 .overlay {
-                    if variant == .regular { shape.fill(Color.cisumBg.opacity(isDark ? 0.34 : 0.30)) }
+                    if variant == .regular { shape.fill(Color.cisumBg.opacity(isDark ? 0.60 : 0.80)) }
                 }
         }
     }
