@@ -180,12 +180,6 @@ public actor VideoMetadataCache {
         }
     }
 
-    public func warmedItem(for id: String) async -> AVPlayerItem? {
-        await MainActor.run {
-            warmedItems[id]
-        }
-    }
-
     public func remove(_ id: String) {
         store[id] = nil
         inFlight[id]?.cancel()

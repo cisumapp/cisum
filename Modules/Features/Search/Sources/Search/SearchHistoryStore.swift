@@ -41,17 +41,6 @@ public actor SearchHistoryStore {
         try? modelContext.save()
     }
 
-    public func recordSuccessfulPlay(query: String) {
-        let normalized = normalizedQuery(query)
-        guard !normalized.isEmpty else { return }
-
-        if let existing = fetchEntry(for: normalized) {
-            existing.successfulPlayCount += 1
-            existing.lastSearchedAt = .now
-            try? modelContext.save()
-        }
-    }
-
     public func removeSearch(query: String) {
         let normalized = normalizedQuery(query)
         if let existing = fetchEntry(for: normalized) {

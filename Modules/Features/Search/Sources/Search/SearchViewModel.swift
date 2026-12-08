@@ -880,36 +880,6 @@ public class SearchViewModel: SearchViewModelInterface {
         }
     }
 
-    private func upsertCanonicalYouTubeVideos(_ videos: [YouTubeVideo]) {
-        guard let centralMediaStore else { return }
-
-        Task {
-            for video in videos {
-                let artistName = video.author
-                _ = await centralMediaStore.upsertSong(
-                    .init(
-                        title: video.title,
-                        normalizedTitle: normalizedRankingText(video.title),
-                        primaryArtistName: artistName.isEmpty ? nil : artistName,
-                        primaryArtistID: nil,
-                        albumTitle: nil,
-                        albumID: nil,
-                        durationSeconds: parseVideoDurationSeconds(video.lengthInSeconds),
-                        artworkURLString: video.thumbnailURL,
-                        isExplicit: false,
-                        providerFingerprint: songFingerprint(title: video.title, artist: artistName),
-                        spotifyTrackID: nil,
-                        spotifyTrackURI: nil,
-                        spotifyPreviewURLString: nil,
-                        youtubeVideoID: video.id,
-                        youtubeMusicVideoID: nil,
-                        appleMusicSongID: nil
-                    )
-                )
-            }
-        }
-    }
-
     private func songFingerprint(title: String, artist: String) -> String {
         let normalizedTitle = normalizedRankingText(title)
         let normalizedArtist = normalizedRankingText(artist)

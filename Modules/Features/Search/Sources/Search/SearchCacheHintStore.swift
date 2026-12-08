@@ -11,26 +11,6 @@ public actor SearchCacheHintStore {
         case video
     }
 
-    public func cachedTopVideoIDs(
-        for query: String,
-        scope: Scope,
-        maxAge: TimeInterval
-    ) -> [String] {
-        let normalized = normalizedQuery(query)
-        guard !normalized.isEmpty,
-              let entry = fetchEntry(for: normalized, scope: scope),
-              Date().timeIntervalSince(entry.updatedAt) <= maxAge,
-              let ids = decodeVideoIDs(from: entry.topVideoIDsData),
-              !ids.isEmpty
-        else {
-            return []
-        }
-
-        entry.lastAccessedAt = .now
-        saveContext()
-        return ids
-    }
-
     public func recordMusicResults(
         query: String,
         results: [YouTubeMusicSong],
@@ -169,10 +149,6 @@ public actor SearchCacheHintStore {
 
     private func encodeVideoIDs(_ ids: [String]) -> Data? {
         try? JSONEncoder().encode(ids)
-    }
-
-    private func decodeVideoIDs(from data: Data) -> [String]? {
-        try? JSONDecoder().decode([String].self, from: data)
     }
 
     private func saveContext() {

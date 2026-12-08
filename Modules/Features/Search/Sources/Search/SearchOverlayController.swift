@@ -80,9 +80,6 @@ public struct SearchOverlayContextPreferenceKey: PreferenceKey {
 }
 
 public extension View {
-    func searchOverlayContext(_ context: SearchOverlayContext) -> some View {
-        preference(key: SearchOverlayContextPreferenceKey.self, value: context)
-    }
 }
 
 @Observable
@@ -137,10 +134,6 @@ public final class SearchOverlayController {
     public func updateActiveQuery(_ newValue: String) {
         query = newValue
         persistCurrentQuery()
-    }
-
-    public func playlistQuery(for playlistID: String) -> String {
-        playlistQueries[playlistID] ?? ""
     }
 
     private func persistCurrentQuery() {
