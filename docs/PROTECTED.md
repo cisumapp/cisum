@@ -13,6 +13,12 @@ everything here. Files carry a `// KEEP:` comment pointing back to this list.
 | **RadioKit** | `Packages/StreamingKit/RadioKit` (submodule) and its app-side module `Modules/Features/Radio/` |
 | **ImageColorExtractor / palette code** | `Modules/Shared/Aesthetics/Sources/Aesthetics/ImageColorExtractor.swift` (`ImageColorExtractor`, `ImageColorPalette`, `dominantColor`, `paletteURL`), `UI/Components/Media/PaletteScrollView.swift`, palette use in `Playlists/PlaylistCard.swift`, `Albums`, `Artists`, `Legibility.swift` |
 
+## Named by the owner, mid-run
+
+| What | Rule |
+| --- | --- |
+| **Aesthetics module** (`Modules/Shared/Aesthetics/`) | "really important for cisum". No deletions or edits in this module. Dead-looking symbols found there are only listed in the cleanup report. |
+
 ## Same family: later-stage features that currently have no caller
 
 Found by the dead-code scan, kept on purpose.
