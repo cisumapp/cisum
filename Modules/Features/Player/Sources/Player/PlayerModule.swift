@@ -48,11 +48,6 @@ public final class PlayerModule {
         viewModel.nowPlaying.ref?.sourceTrackID
     }
 
-    /// Which source is playing.
-    public var currentSourceID: String? {
-        viewModel.nowPlaying.ref?.sourceID
-    }
-
     /// Commands, for callers that start playback.
     public var commands: any PlaybackCommands {
         viewModel

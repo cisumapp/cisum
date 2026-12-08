@@ -21,11 +21,6 @@ public struct DynamicPlayerIsland: View {
     @State private var isLyricsExpanded = false
     @Namespace private var namespace
 
-    var isMiniPlayerExpanded: Bool {
-        get { isDynamicPlayerExpanded.wrappedValue }
-        nonmutating set { isDynamicPlayerExpanded.wrappedValue = newValue }
-    }
-
     public var body: some View {
         surface
             .aspectRatio(isLyricsExpanded ? (1 / 2.5) : isHovering ? 5 / 3 : 5, contentMode: .fit)
@@ -55,11 +50,9 @@ fileprivate extension DynamicPlayerIsland {
     }
 
     enum Layout {
-        static let compactWidth: CGFloat = 260
         static let compactHeight: CGFloat = 60
         static let expandedWidth: CGFloat = 300
         static let expandedHeight: CGFloat = 180
-        static let lyricsWidth: CGFloat = 425
     }
 
     var presentationState: PresentationState {
@@ -68,17 +61,6 @@ fileprivate extension DynamicPlayerIsland {
         }
 
         return isHovering ? .controls : .compact
-    }
-
-    var panelWidth: CGFloat {
-        switch presentationState {
-        case .compact:
-            Layout.compactWidth
-        case .controls:
-            Layout.expandedWidth
-        case .lyrics:
-            Layout.lyricsWidth
-        }
     }
 
     var panelHeight: CGFloat {
