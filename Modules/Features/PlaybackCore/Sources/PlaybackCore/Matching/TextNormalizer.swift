@@ -20,6 +20,13 @@ public enum TextNormalizer {
     /// which they emit for the same release, so `"Song (Live)"` and `"Song（Live）"` must reduce to
     /// the same thing.
     public static func normalize(_ input: String) -> String {
+        if let ascii = normalizeASCII(input) { return ascii }
+        return normalizeGeneral(input)
+    }
+
+    /// The general path: Unicode folding through Foundation. Unchanged, and the reference the
+    /// ASCII fast path is held equal to.
+    static func normalizeGeneral(_ input: String) -> String {
         var text = input.lowercased()
 
         for (from, to) in Self.characterFolds {
@@ -31,26 +38,64 @@ public enum TextNormalizer {
         return text.split(separator: " ").joined(separator: " ")
     }
 
+    /// One pass over the bytes for pure-ASCII input, which is most titles and artists; `nil` as soon
+    /// as a non-ASCII byte is seen, so the caller takes the general path.
+    ///
+    /// Equal to `normalizeGeneral` on every ASCII string, by construction:
+    /// - letters lowercase; digits stay; `&` becomes the word `and` (the one ASCII fold);
+    /// - `\t \n \u{0B} \f \r` (0x09...0x0D) survive the regex's `\s` and are never split on, so they
+    ///   stay inside tokens (checked empirically: that is exactly the ASCII set ICU's `\s` keeps,
+    ///   besides the space itself);
+    /// - everything else, space included, becomes a separator, and runs of separators collapse to one
+    ///   space with none leading or trailing — which is what `split(" ")` + `joined(" ")` does.
+    /// The differential tests check this on every ASCII pair and on seeded random strings.
+    static func normalizeASCII(_ input: String) -> String? {
+        var out: [UInt8] = []
+        out.reserveCapacity(input.utf8.count + 8)
+        var pendingSpace = false
+
+        @inline(__always) func emit(_ byte: UInt8) {
+            if pendingSpace, !out.isEmpty { out.append(0x20) }
+            pendingSpace = false
+            out.append(byte)
+        }
+
+        for byte in input.utf8 {
+            switch byte {
+            case 0x80...:
+                return nil
+            case UInt8(ascii: "a") ... UInt8(ascii: "z"), UInt8(ascii: "0") ... UInt8(ascii: "9"),
+                 0x09 ... 0x0D:
+                emit(byte)
+            case UInt8(ascii: "A") ... UInt8(ascii: "Z"):
+                emit(byte | 0x20)
+            case UInt8(ascii: "&"):
+                pendingSpace = true
+                emit(UInt8(ascii: "a")); emit(UInt8(ascii: "n")); emit(UInt8(ascii: "d"))
+                pendingSpace = true
+            default:
+                pendingSpace = true
+            }
+        }
+        return String(decoding: out, as: UTF8.self)
+    }
+
     /// Normalises and removes version tags, for comparing the *work* rather than the release.
     ///
     /// `"Ivy (Remastered 2019)"` and `"Ivy"` compare equal here. Whether the difference matters is
     /// `VariantDetector`'s decision, not this one's — stripping and detecting are kept separate so
     /// a deliberate search for a live version is not defeated by the normalizer.
     public static func normalizeStrippingVersions(_ input: String) -> String {
-        var text = input
-
         // Bracketed suffixes: (Remastered), [Live], （Live）
-        text = text.replacingOccurrences(
-            of: "[\\(\\[（【][^\\)\\]）】]*[\\)\\]）】]",
-            with: " ",
-            options: .regularExpression
-        )
         // Trailing dash suffixes: "Song - 2011 Remaster"
-        text = text.replacingOccurrences(
-            of: "\\s+-\\s+.*$",
-            with: "",
-            options: .regularExpression
-        )
+        // Both patterns are compiled once; `replacingOccurrences(options: .regularExpression)`
+        // recompiled them on every call, and this runs several times per candidate in matching.
+        var text = input
+        for (regex, template) in [(Self.bracketedSuffix, " "), (Self.dashSuffix, "")] {
+            text = regex.stringByReplacingMatches(
+                in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template
+            )
+        }
 
         return normalize(text)
     }
@@ -82,6 +127,9 @@ public enum TextNormalizer {
         let candidateTokens = Set(tokens(candidate))
         return Double(expectedTokens.intersection(candidateTokens).count) / Double(expectedTokens.count)
     }
+
+    private static let bracketedSuffix = try! NSRegularExpression(pattern: "[\\(\\[（【][^\\)\\]）】]*[\\)\\]）】]")
+    private static let dashSuffix = try! NSRegularExpression(pattern: "\\s+-\\s+.*$")
 
     static let fillerWords: Set<String> = ["the", "a", "an", "and", "of", "feat", "ft", "featuring", "with", "x"]
 
