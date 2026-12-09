@@ -351,7 +351,7 @@ public struct GlassPill<Content: View>: View {
     private var pillBackground: some View {
         let shape = Capsule(style: .continuous)
         if #available(iOS 26.0, macOS 26.0, *) {
-            shape.glassEffect(clear ? .clear : .regular, in: shape)
+            shape.fill(.clear).glassEffect(clear ? .clear : .regular, in: shape)
                 .overlay { if !clear { shape.fill(Color.cisumBg.opacity(0.4)) } }
                 .overlay { shape.fill(.white.opacity(isOn ? 0.25 : 0)) }
                 .overlay { shape.strokeBorder(clear ? .white.opacity(0.15) : Color.cisumChromeSubtle, lineWidth: 1) }
