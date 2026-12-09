@@ -138,6 +138,13 @@ public struct MixEditor: Equatable, Sendable {
         lengths.min { abs($0.seconds - overlap) < abs($1.seconds - overlap) }.map { abs($0.seconds - overlap) < 0.25 ? $0.label : String(format: "%.1f s", overlap) } ?? ""
     }
 
+    /// Seconds after the overlap opens (negative before it) that a player position is, for the
+    /// editor's playhead. The two songs share one timeline: the incoming one's own seconds pass
+    /// `incomingRate` times as fast as the clock.
+    public func windowTime(position: Double, isOutgoing: Bool) -> Double {
+        isOutgoing ? position - outCue : (position - inCue) / incomingRate
+    }
+
     // MARK: - Editing
 
     public mutating func setOutCue(_ seconds: Double) {

@@ -29,6 +29,9 @@ struct MixEditorView: View {
     @State private var outWave = ZoomedWave()
     @State private var inWave = ZoomedWave()
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.playbackCommands) private var playbackCommands
+    @Environment(NowPlayingState.self) private var nowPlaying
+    @Environment(TransportState.self) private var transport
 
     init(
         pair: MixPair, recipe: MixRecipe?,
@@ -77,16 +80,19 @@ struct MixEditorView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     presetRow
                     trackHeader(pair.from, analysis: editor.outgoing, duration: editor.outgoingDuration)
-                    WaveRow(
-                        wave: outWave, beats: editor.outgoing?.beats ?? [], downbeats: editor.outgoing?.downbeats ?? [],
-                        cue: editor.outCue, overlap: editor.overlap, rate: 1, pad: pad,
-                        tint: .blue, onCue: { editor.setOutCue($0) }
-                    )
-                    WaveRow(
-                        wave: inWave, beats: editor.incoming?.beats ?? [], downbeats: editor.incoming?.downbeats ?? [],
-                        cue: editor.inCue, overlap: editor.overlap, rate: editor.incomingRate, pad: pad,
-                        tint: .pink, onCue: { editor.setInCue($0) }
-                    )
+                    VStack(spacing: 8) {
+                        WaveRow(
+                            wave: outWave, beats: editor.outgoing?.beats ?? [], downbeats: editor.outgoing?.downbeats ?? [],
+                            cue: editor.outCue, overlap: editor.overlap, rate: 1, pad: pad,
+                            tint: .blue, onCue: { editor.setOutCue($0) }
+                        )
+                        WaveRow(
+                            wave: inWave, beats: editor.incoming?.beats ?? [], downbeats: editor.incoming?.downbeats ?? [],
+                            cue: editor.inCue, overlap: editor.overlap, rate: editor.incomingRate, pad: pad,
+                            tint: .pink, onCue: { editor.setInCue($0) }
+                        )
+                    }
+                    .overlay { Playhead(editor: editor, from: pair.from, to: pair.to, pad: pad) }
                     trackHeader(pair.to, analysis: editor.incoming, duration: editor.incomingDuration)
 
                     HStack {
@@ -109,8 +115,10 @@ struct MixEditorView: View {
 
                     ForEach(MixEditor.Lane.allCases) { laneRow($0) }
 
-                    Button { onPreview(editor.recipe) } label: {
-                        Label("Preview", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    Button {
+                        if isPreviewing { playbackCommands?.togglePlayPause() } else { onPreview(editor.recipe) }
+                    } label: {
+                        Label(isPreviewing ? "Stop" : "Preview", systemImage: isPreviewing ? "stop.fill" : "play.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
 
@@ -130,6 +138,13 @@ struct MixEditorView: View {
         .task(id: WaveKey(cue: Int(editor.inCue / 10), overlap: Int(editor.overlap / 10), ready: incoming != nil)) {
             inWave = await load(pair.to, around: editor.inCue, length: editor.overlap * editor.incomingRate)
         }
+    }
+
+    /// One of the two songs is playing: the Preview, or the user's own play of them.
+    private var isPreviewing: Bool {
+        guard transport.isPlaying, let ref = nowPlaying.ref else { return false }
+        let key = PlaybackQueue.songKey(ref)
+        return key == editor.fromKey || key == editor.toKey
     }
 
     private func save() {
@@ -222,6 +237,37 @@ struct MixEditorView: View {
     private static func clock(_ seconds: Double) -> String {
         let whole = Int(seconds.rounded())
         return String(format: "%d:%02d", whole / 60, whole % 60)
+    }
+}
+
+/// The green line that sweeps the two waveforms while the Preview plays. It is its own view so
+/// the 30-times-a-second progress only redraws this, not the editor.
+private struct Playhead: View {
+    let editor: MixEditor
+    let from: PlayableRef
+    let to: PlayableRef
+    let pad: Double
+
+    @Environment(NowPlayingState.self) private var nowPlaying
+    @Environment(TransportState.self) private var transport
+    @Environment(ProgressState.self) private var progress
+
+    var body: some View {
+        GeometryReader { geometry in
+            if transport.isPlaying, let ref = nowPlaying.ref {
+                let key = PlaybackQueue.songKey(ref)
+                let outgoing = key == editor.fromKey
+                if outgoing || key == editor.toKey {
+                    let time = editor.windowTime(position: progress.currentTime, isOutgoing: outgoing)
+                    if time >= -pad, time <= editor.overlap + pad {
+                        Capsule().fill(.green)
+                            .frame(width: 3)
+                            .offset(x: geometry.size.width * (time + pad) / (editor.overlap + 2 * pad) - 1.5)
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

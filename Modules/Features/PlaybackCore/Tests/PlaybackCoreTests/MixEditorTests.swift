@@ -139,4 +139,17 @@ struct MixEditorTests {
         #expect(f.outgoing.highPass.count == 1 && f.incoming.highPass.count == 1)
         #expect(f.outgoing.lowPass[0].to < f.outgoing.lowPass[0].from && f.incoming.lowPass[0].to > f.incoming.lowPass[0].from)
     }
+
+    @Test("a player position maps onto one shared timeline, the incoming song's seconds scaled by its rate")
+    func windowTime() {
+        var e = editor(analysis(bpm: 120), analysis(bpm: 122))
+        e.setOutCue(150)
+        e.setInCue(4)
+        // Cues snap to the nearest beat, so measure from where they landed.
+        #expect(abs(e.windowTime(position: e.outCue - 3, isOutgoing: true) - (-3)) < 1e-9)
+        #expect(e.windowTime(position: e.inCue, isOutgoing: false) == 0)
+        e.setMatchTempo(true)
+        let rate = e.incomingRate
+        #expect(abs(e.windowTime(position: e.inCue + 2 * rate, isOutgoing: false) - 2) < 1e-9)
+    }
 }
