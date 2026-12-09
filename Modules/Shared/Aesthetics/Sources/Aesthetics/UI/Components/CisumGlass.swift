@@ -148,11 +148,10 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
                     CisumBackdropGlassRepresentable(style: .init(
                         cornerRadius: radius,
                         blur: CGFloat(CisumGlassPolicy.tune("cisumGlassBlur", 2)),
-                        saturation: CGFloat(CisumGlassPolicy.tune("cisumGlassSat", 1.05))
+                        saturation: CGFloat(CisumGlassPolicy.tune("cisumGlassSat", 1.05)),
+                        bend: CGFloat(CisumGlassPolicy.tune("cisumGlassBend", 16)),
+                        bendBand: 20
                     ))
-                    // A faint bend at the rim only: our Metal shader displaces a snapshot of the
-                    // page inside a narrow band; the interior stays the live backdrop.
-                    CisumRefractionRepresentable(style: ringStyle(radius)) { _ in }
                     // The lift. Measured on the system glass: about 13% white per layer in dark,
                     // invisible over a bright page in light.
                     shape.fill(Color.white.opacity(CisumGlassPolicy.tune("cisumGlassLift", variant == .regular ? (isDark ? 0.13 : 0.28) : 0.05)))
@@ -182,11 +181,6 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
     }
 
     #if os(iOS)
-    private func ringStyle(_ radius: CGFloat?) -> CisumRefractionView.Style {
-        .init(cornerRadius: radius, tint: .zero, look: SIMD4(0, 0, 1.0, 1.05), ringOnly: true,
-               bevel: 26, refraction: 24, dispersion: 0.2, blur: 2)
-    }
-
     private var refractionStyle: CisumRefractionView.Style {
         let bg = Color.cisumBg.resolve(in: environment)
         let wash: Float = variant == .regular ? (isDark ? 0.30 : 0.42) : 0
