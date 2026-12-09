@@ -89,17 +89,24 @@ public struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent(
-                        "Crossfade",
-                        value: playbackControlSettings.crossfadeSeconds == 0
-                            ? "Off" : "\(Int(playbackControlSettings.crossfadeSeconds)) s"
-                    )
-                    Slider(value: Bindable(playbackControlSettings).crossfadeSeconds, in: 0 ... 12, step: 1)
+                    Picker("Song Transitions", selection: Bindable(playbackControlSettings).transitionMode) {
+                        ForEach(PlaybackControlSettings.TransitionMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    if playbackControlSettings.transitionMode != .off {
+                        LabeledContent(
+                            playbackControlSettings.transitionMode == .autoMix ? "Length (about)" : "Crossfade",
+                            value: playbackControlSettings.crossfadeSeconds == 0
+                                ? "None" : "\(Int(playbackControlSettings.crossfadeSeconds)) s"
+                        )
+                        Slider(value: Bindable(playbackControlSettings).crossfadeSeconds, in: 0 ... 12, step: 1)
+                    }
                     NavigationLink("Equalizer", value: AppRoute.equalizer)
                 } header: {
                     Text("Playback")
                 } footer: {
-                    Text("Tracks always play without a gap. Songs from the same album never crossfade.")
+                    Text("AutoMix lines up the beats of two songs when it can tell their tempos, and otherwise crossfades. Songs from the same album never crossfade.")
                 }
 
                 Section {

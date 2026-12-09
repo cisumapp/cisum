@@ -330,6 +330,25 @@ public actor PlaylistLibraryStore {
         saveContext()
     }
 
+    /// Mix mode on/off. Turning it off keeps the stored recipes so turning it back on loses nothing.
+    public func setMixed(playlistID: String, isMixed: Bool) {
+        guard let playlist = playlist(playlistID: playlistID) else { return }
+        playlist.isMixed = isMixed
+        saveContext()
+    }
+
+    public func saveMixRecipes(playlistID: String, data: Data?) {
+        guard let playlist = playlist(playlistID: playlistID) else { return }
+        playlist.mixRecipeData = data
+        saveContext()
+    }
+
+    /// The mix state read for playback: whether mixing is on and the stored recipes.
+    public func mixState(playlistID: String) -> (isMixed: Bool, recipes: Data?) {
+        guard let playlist = playlist(playlistID: playlistID) else { return (false, nil) }
+        return (playlist.isMixed ?? false, playlist.mixRecipeData)
+    }
+
     private func saveContext() {
         try? modelContext.save()
     }

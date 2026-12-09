@@ -49,9 +49,41 @@ public final class PlaybackControlSettings {
         didSet { scheduleWrite() }
     }
 
-    /// Seconds one track fades into the next; 0 is a gapless cut.
+    /// How one track hands over to the next.
+    public enum TransitionMode: String, CaseIterable, Sendable {
+        /// Tracks run into each other with no overlap.
+        case off
+        /// A plain fade of `crossfadeSeconds`.
+        case crossfade
+        /// AutoMix: beat-matched where the analysis allows it, the plain fade where it does not.
+        case autoMix
+
+        public var title: String {
+            switch self {
+            case .off: "Off"
+            case .crossfade: "Crossfade"
+            case .autoMix: "AutoMix"
+            }
+        }
+    }
+
+    public var transitionMode: TransitionMode {
+        didSet { scheduleWrite() }
+    }
+
+    /// Seconds one track fades into the next (the aim for AutoMix, which rounds to whole beats).
     public var crossfadeSeconds: Double {
         didSet { scheduleWrite() }
+    }
+
+    /// The overlap to ask for between two tracks: 0 when transitions are off, and at least a few
+    /// seconds for AutoMix, which needs room to line up beats.
+    public var requestedOverlap: Double {
+        switch transitionMode {
+        case .off: 0
+        case .crossfade: crossfadeSeconds
+        case .autoMix: max(crossfadeSeconds, 6)
+        }
     }
 
     /// Lets the system spatialize stereo music (with head tracking on supported AirPods).
@@ -91,7 +123,10 @@ public final class PlaybackControlSettings {
         self.volumeButtonHoldReleaseTimeout = defaults.object(forKey: Key.releaseTimeout) as? Double ?? 0.35
         self.volumeButtonHoldRestoreVolume = defaults.object(forKey: Key.restoreVolume) as? Bool ?? true
         self.volumeButtonHoldUpSkipsForward = defaults.object(forKey: Key.upSkipsForward) as? Bool ?? true
-        self.crossfadeSeconds = defaults.object(forKey: Key.crossfade) as? Double ?? 0
+        let seconds = defaults.object(forKey: Key.crossfade) as? Double ?? 0
+        self.crossfadeSeconds = seconds
+        // Before there was a mode, a crossfade length of 0 meant off and anything else a crossfade.
+        self.transitionMode = defaults.string(forKey: Key.transitionMode).flatMap(TransitionMode.init) ?? (seconds > 0 ? .crossfade : .off)
         self.spatializesStereo = defaults.bool(forKey: Key.spatialStereo)
         self.headGesturesEnabled = defaults.bool(forKey: Key.headGestures)
         // Nodding along to music looks like a double nod, so the nod does nothing until chosen.
@@ -127,6 +162,7 @@ public final class PlaybackControlSettings {
         defaults.set(volumeButtonHoldRestoreVolume, forKey: Key.restoreVolume)
         defaults.set(volumeButtonHoldUpSkipsForward, forKey: Key.upSkipsForward)
         defaults.set(crossfadeSeconds, forKey: Key.crossfade)
+        defaults.set(transitionMode.rawValue, forKey: Key.transitionMode)
         defaults.set(spatializesStereo, forKey: Key.spatialStereo)
         defaults.set(headGesturesEnabled, forKey: Key.headGestures)
         defaults.set(nodAction.rawValue, forKey: Key.nodAction)
@@ -142,6 +178,7 @@ public final class PlaybackControlSettings {
         static let restoreVolume = "player.volumeHold.restoreVolume"
         static let upSkipsForward = "player.volumeHold.upSkipsForward"
         static let crossfade = "player.crossfadeSeconds"
+        static let transitionMode = "player.transitionMode"
         static let spatialStereo = "player.spatializeStereo"
         static let headGestures = "player.headGestures.enabled"
         static let nodAction = "player.headGestures.nod"

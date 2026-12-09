@@ -179,5 +179,10 @@ public protocol PlaybackCommands: AnyObject, Sendable {
     func load(_ ref: PlayableRef, preserveQueue: Bool)
 
     func setQueue(_ refs: [PlayableRef], startIndex: Int, shuffled: Bool)
+
+    /// Makes the queue just set a mixed playlist: its stored transition recipes (opaque to the
+    /// caller, PlaybackCore owns the format) and where to save new ones. Call right after
+    /// `setQueue`; any later `setQueue` or `load` that replaces the queue ends the mix.
+    func setMixContext(recipes: Data?, save: @escaping @MainActor (Data?) -> Void)
 }
 

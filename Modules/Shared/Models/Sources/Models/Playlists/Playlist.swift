@@ -26,6 +26,11 @@ public final class Playlist {
     public var updatedAt: Date = Date()
     public var lastPlayedAt: Date?
 
+    /// Mix mode: play this playlist with stored AutoMix transitions. Optional so the store migrates lightly.
+    public var isMixed: Bool?
+    /// JSON-encoded transition recipes for this playlist's track pairs; PlaybackCore owns the format.
+    public var mixRecipeData: Data?
+
     @Relationship(deleteRule: .cascade, inverse: \PlaylistItem.playlist)
     public var items: [PlaylistItem]
 

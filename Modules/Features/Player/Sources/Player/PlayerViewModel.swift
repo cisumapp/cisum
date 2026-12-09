@@ -152,6 +152,7 @@ public final class PlayerViewModel: PlaybackCommands {
     public func load(_ ref: PlayableRef, preserveQueue: Bool) {
         if !preserveQueue {
             resetRadio()
+            mixSession = nil
         }
         queue.play(ref, preserveQueue: preserveQueue)
         start(ref)
@@ -159,10 +160,24 @@ public final class PlayerViewModel: PlaybackCommands {
 
     public func setQueue(_ refs: [PlayableRef], startIndex: Int, shuffled: Bool) {
         resetRadio()
+        mixSession = nil
         queue.replace(with: refs, startIndex: startIndex, shuffled: shuffled)
         transport.playbackMode = queue.mode
         guard let current = queue.current else { return }
         start(current)
+    }
+
+    /// The mixed playlist being played, if any: its stored recipes and where new ones are saved.
+    @ObservationIgnored private var mixSession: MixSession?
+
+    public func setMixContext(recipes: Data?, save: @escaping @MainActor (Data?) -> Void) {
+        // Shuffle ignores recipes: they describe the playlist's own order.
+        guard queue.mode != .shuffle else { return }
+        let session = MixSession(playlistID: "", recipes: recipes, save: save)
+        session.prune(toOrder: queue.entries.map(PlaybackQueue.songKey))
+        mixSession = session
+        // The first pair may already be prepared without it.
+        replanTransition()
     }
 
     // MARK: - Playback
@@ -174,8 +189,11 @@ public final class PlayerViewModel: PlaybackCommands {
     private func start(_ ref: PlayableRef, keepingLadder: Bool = false) {
         let generation = beginRequest(ref, keepingLadder: keepingLadder)
 
+        let trace = PlaybackStartTrace(title: ref.title)
         loadTask = Task { [weak self] in
             guard let self else { return }
+            // Time from the tap until this task runs: the main thread was busy (opening the player).
+            trace.phase("main-wait")
             let span = CisumSignpost.playback.begin("tap-to-play", ref.title)
             defer { CisumSignpost.playback.end("tap-to-play", state: span) }
 
@@ -194,14 +212,18 @@ public final class PlayerViewModel: PlaybackCommands {
                 // case rather than the expected one.
                 ladder.replaceCandidates(candidates)
 
+                trace.phase("resolve")
+                trace.detail("\(selected.sourceID) \(selected.transportClass)")
                 AudioSession.activate()
-                engine.play(selected.stream)
+                let cacheKey = AudioCache.key(for: selected)
+                engine.play(selected.stream, cacheKey: cacheKey, trace: trace)
+                TrackAnalysisLibrary.shared.register(ref, cacheKey: cacheKey)
                 didStartPlaying(ref, selected: selected, requestID: generation)
             } catch {
                 guard !Task.isCancelled, nowPlaying.ref == ref else { return }
                 transport.isBuffering = false
                 transport.isPlaying = false
-                PerfLog.error("Could not play \(ref.title): \(error.localizedDescription)")
+                PerfLog.error("[START-FAIL] '\(ref.title)' +\(PlaybackStartTrace.ms(trace.elapsed)) ms: could not resolve: \(error.localizedDescription)")
                 // Ignored when a newer request has already taken over — the tracker holds the
                 // request id, so a stale failure cannot blank the current stream.
                 activeStream.fail(requestID: generation)
@@ -307,6 +329,7 @@ public final class PlayerViewModel: PlaybackCommands {
         engine.onTick = { [weak self] seconds in
             self?.tick(seconds)
         }
+        TrackAnalysisLibrary.shared.onUpdate = { [weak self] in self?.replanTransition() }
         engine.onAdvancedToNext = { [weak self] in
             self?.advanceToPrepared()
         }
@@ -350,7 +373,11 @@ public final class PlayerViewModel: PlaybackCommands {
         if let next = ladder.next() {
             PerfLog.warning("Playback failed; falling back to \(next.stream.mimeType ?? next.stream.kind.rawValue)")
             AudioSession.activate()
-            engine.play(next.stream)
+            let trace = PlaybackStartTrace(title: ref.title)
+            trace.detail("fallback \(next.sourceID) \(next.transportClass)")
+            let cacheKey = AudioCache.key(for: next)
+            engine.play(next.stream, cacheKey: cacheKey, trace: trace)
+            TrackAnalysisLibrary.shared.register(ref, cacheKey: cacheKey)
             nowPlaying.reportedStreamDuration = PlaybackTimeline.usable(next.stream.durationSeconds)
             // The fallback's own metadata is what describes playback now — not the candidate that
             // failed, and not the one ranking preferred.
@@ -434,16 +461,81 @@ public final class PlayerViewModel: PlaybackCommands {
         engine.clearPrepared()
         guard let next, let current = nowPlaying.ref else { return }
 
-        // ponytail: the fade is fixed when the track is prepared; a settings change applies from the next pair.
-        let fade = Crossfade.seconds(requested: PlaybackControlSettings.shared.crossfadeSeconds, from: current, to: next)
+        // ponytail: the plan is made when the track is prepared and again when analysis arrives
+        // (`replanTransition`); a settings change applies from the next pair.
         prepareTask = Task { [weak self, resolver] in
             // Usually the cached-URL path: `preResolveUpcoming` has resolved it already.
             guard let candidates = try? await resolver.resolve(next), let first = candidates.first,
                   !Task.isCancelled, let self, preparingRef == next
             else { return }
             prepared = (next, candidates)
-            engine.prepareNext(first.stream, crossfade: fade)
+            let cacheKey = AudioCache.key(for: first)
+            TrackAnalysisLibrary.shared.register(next, cacheKey: cacheKey)
+            engine.prepareNext(first.stream, cacheKey: cacheKey, transition: transition(from: current, to: next), title: next.title)
         }
+    }
+
+    /// How `current` hands over to `next`, by the user's Song Transitions setting.
+    private func transition(from current: PlayableRef, to next: PlayableRef) -> TransitionSpec {
+        let settings = PlaybackControlSettings.shared
+        if let mix = mixSession, queue.mode != .shuffle {
+            return mixedTransition(from: current, to: next, session: mix)
+        }
+        switch settings.transitionMode {
+        case .off:
+            return .gapless
+        case .crossfade:
+            return TransitionSpec(overlap: Crossfade.seconds(requested: settings.crossfadeSeconds, from: current, to: next))
+        case .autoMix:
+            return autoMixPlan(from: current, to: next).spec
+        }
+    }
+
+    /// AutoMix's plan for a pair, and whether both tracks were analysed when it was made.
+    private func autoMixPlan(
+        from current: PlayableRef,
+        to next: PlayableRef,
+        requestedOverlap: Double = PlaybackControlSettings.shared.requestedOverlap
+    ) -> (spec: TransitionSpec, analysed: Bool) {
+        let library = TrackAnalysisLibrary.shared
+        func track(_ ref: PlayableRef) -> TransitionPlanner.Track {
+            let analysis = library.analysis(for: ref)
+            return .init(ref: ref, duration: analysis?.duration ?? ref.durationSeconds ?? 0, analysis: analysis)
+        }
+        let from = track(current), to = track(next)
+        let spec = TransitionPlanner.plan(from: from, to: to, requestedOverlap: requestedOverlap)
+        PerfLog.info("[AUTOMIX] '\(current.title)' → '\(next.title)': \(spec.style) overlap \(String(format: "%.1f", spec.overlap)) s"
+            + (spec.filter == .none ? "" : ", filter \(spec.filter)")
+            + (spec.style == .beatBlend
+                ? ", opens at \(String(format: "%.2f", spec.startTime ?? 0)) s, cue \(String(format: "%.2f", spec.incomingCue)) s, rate \(String(format: "%.3f", spec.incomingRate)), gain \(String(format: "%.2f", spec.incomingGain))"
+                : ""))
+        return (spec, from.analysis != nil && to.analysis != nil)
+    }
+
+    /// A mixed playlist's transition: the stored recipe if there is one, otherwise AutoMix's plan,
+    /// stored once both tracks are analysed so the same pair plays the same way next time.
+    private func mixedTransition(from current: PlayableRef, to next: PlayableRef, session: MixSession) -> TransitionSpec {
+        let fromKey = PlaybackQueue.songKey(current), toKey = PlaybackQueue.songKey(next)
+        if let recipe = session.recipe(from: fromKey, to: toKey) {
+            PerfLog.info("[MIX] '\(current.title)' → '\(next.title)': stored \(recipe.origin.rawValue) recipe, \(recipe.style) overlap \(String(format: "%.1f", recipe.overlap)) s")
+            return recipe.spec
+        }
+        // A mixed playlist mixes whatever the global Song Transitions mode says, so with the mode
+        // off it still asks for AutoMix's overlap rather than the 0 that means gapless.
+        let plan = autoMixPlan(from: current, to: next, requestedOverlap: max(PlaybackControlSettings.shared.crossfadeSeconds, 6))
+        if plan.analysed {
+            session.store(MixRecipe(from: fromKey, to: toKey, spec: plan.spec, origin: .auto))
+            PerfLog.info("[MIX] stored recipe for '\(current.title)' → '\(next.title)'")
+        }
+        return plan.spec
+    }
+
+    /// An analysis arrived: if the pair about to play is AutoMix's, plan it again with what is known now.
+    private func replanTransition() {
+        guard PlaybackControlSettings.shared.transitionMode == .autoMix || mixSession != nil,
+              let current = nowPlaying.ref, let next = prepared?.ref, next == preparingRef
+        else { return }
+        engine.updatePreparedTransition(transition(from: current, to: next))
     }
 
     /// The engine started the prepared track: move the queue on and do what `start` does after

@@ -32,7 +32,9 @@ let package = Package(
                 .product(name: "Models", package: "Models"),
                 .product(name: "Utilities", package: "Utilities"),
                 .product(name: "ProviderSDK", package: "ProviderSDK"),
-            ]
+            ],
+            // The beat model, compiled (Tools/BeatThis). Without it analysis uses the DSP analyzer.
+            resources: [.copy("Resources/BeatThis.mlmodelc")]
         ),
         .testTarget(
             name: "PlaybackCoreTests",

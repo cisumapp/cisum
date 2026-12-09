@@ -1,0 +1,4 @@
+BeatThis.mlpackage/
+*.ckpt
+wav/
+.venv/

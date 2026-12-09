@@ -11,7 +11,7 @@ import MediaToolbox
 import os
 import Utilities
 
-/// Ten peaking filters at the usual octave centres, plus a preamp that keeps a boost from clipping.
+/// Ten peaking filters at the usual octave centres, then a soft limiter that keeps a boost from clipping.
 ///
 /// AVPlayer has no equalizer of its own, but it hands each item's decoded audio to an
 /// `MTAudioProcessingTap` before output, which is where this runs. A tap needs the item's audio
@@ -36,15 +36,27 @@ public final class Equalizer: @unchecked Sendable {
 
     private let state = OSAllocatedUnfairLock(initialState: State())
 
+    /// Whether it is on. Items are only tapped while it is: a tap costs startup time (see `attach`).
+    public var isEnabled: Bool { state.withLock { $0.isEnabled } }
+
+    /// Called when it is switched on, so items already playing untapped get a tap.
+    /// Set once, by the engine, at launch.
+    nonisolated(unsafe) public var onEnabled: (@MainActor () -> Void)?
+
     /// Applies new settings. Every tap picks them up on its next render.
     public func update(isEnabled: Bool, gains: [Float]) {
-        let rates = state.withLock { state in
-            state.isEnabled = isEnabled
-            state.gains = gains
-            return Array(state.filters.keys)
+        let (rates, wasEnabled) = state.withLock { state in
+            defer {
+                state.isEnabled = isEnabled
+                state.gains = gains
+            }
+            return (Array(state.filters.keys), state.isEnabled)
         }
         let built = rates.map { ($0, Filter(gains: gains, sampleRate: $0)) }
         state.withLock { $0.filters.merge(built) { $1 } }
+        if isEnabled, !wasEnabled {
+            Task { @MainActor in self.onEnabled?() }
+        }
     }
 
     /// Builds the filter for a sample rate, if no tap has needed one yet. Called from a tap's
@@ -64,24 +76,24 @@ public final class Equalizer: @unchecked Sendable {
     // MARK: - Attaching
 
     /// Puts a tap on the item's audio track. Without one (an HLS item), the item plays unequalized.
+    ///
+    /// Not free: `loadTracks` and the audio mix it sets land while the item is still opening. Measured
+    /// in Release on the simulator with the equalizer off but tapped, the tap was ready the same
+    /// instant AVFoundation finished pulling the file, about 3 s after the tap.
     @MainActor
     public func attach(to item: AVPlayerItem) async {
-        guard let track = try? await item.asset.loadTracks(withMediaType: .audio).first,
-              let tap = Self.makeTap()
-        else { return }
-        let parameters = AVMutableAudioMixInputParameters(track: track)
-        parameters.audioTapProcessor = tap
-        let mix = AVMutableAudioMix()
-        mix.inputParameters = [parameters]
-        item.audioMix = mix
+        await ItemMix.of(item).enableTap()
     }
 
-    private static func makeTap() -> MTAudioProcessingTap? {
+    /// The tap that carries the equalizer and, when given an `automation`, a transition's filters.
+    static func makeTap(automation: TapAutomation? = nil) -> MTAudioProcessingTap? {
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: nil,
-            init: { _, _, storage in
-                storage.pointee = Unmanaged.passRetained(TapContext()).toOpaque()
+            // Not retained here: the tap's own context retains it in `init`, which runs inside the create call.
+            clientInfo: automation.map { Unmanaged.passUnretained($0).toOpaque() },
+            init: { _, clientInfo, storage in
+                let automation = clientInfo.map { Unmanaged<TapAutomation>.fromOpaque($0).takeUnretainedValue() }
+                storage.pointee = Unmanaged.passRetained(TapContext(automation: automation)).toOpaque()
             },
             finalize: { tap in
                 Unmanaged<TapContext>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release()
@@ -93,8 +105,10 @@ public final class Equalizer: @unchecked Sendable {
                 TapContext.of(tap).unprepare()
             },
             process: { tap, frames, _, buffers, framesOut, flagsOut in
-                guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, nil, framesOut) == noErr else { return }
-                TapContext.of(tap).process(buffers, frames: framesOut.pointee)
+                // The block's place in the item's own timeline is what lets a filter sweep follow the music.
+                var range = CMTimeRange()
+                guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, &range, framesOut) == noErr else { return }
+                TapContext.of(tap).process(buffers, frames: framesOut.pointee, start: range.start)
             }
         )
         var tap: MTAudioProcessingTap?
@@ -117,7 +131,9 @@ public final class Equalizer: @unchecked Sendable {
     /// thread can share it.
     final class Filter: @unchecked Sendable {
         let setup: vDSP_biquad_Setup?
-        let preamp: Float
+
+        /// Samples below this pass the limiter untouched.
+        static let limiterKnee: Float = 0.8
 
         init(gains: [Float], sampleRate: Double) {
             // Flat bands, and bands at or above Nyquist, are left out of the cascade.
@@ -125,8 +141,6 @@ public final class Equalizer: @unchecked Sendable {
                 .filter { $0.0 != 0 && $0.1 < sampleRate / 2 }
                 .flatMap { Equalizer.peaking(gain: $0.0, frequency: $0.1, sampleRate: sampleRate) }
             setup = coefficients.isEmpty ? nil : vDSP_biquad_CreateSetup(coefficients, vDSP_Length(coefficients.count / 5))
-            // Turned down by the largest boost, so a boosted band cannot push the signal past full scale.
-            preamp = pow(10, -max(gains.max() ?? 0, 0) / 20)
         }
 
         deinit {
@@ -136,23 +150,46 @@ public final class Equalizer: @unchecked Sendable {
         func apply(_ samples: UnsafeMutablePointer<Float>, count: vDSP_Length, delay: UnsafeMutablePointer<Float>) {
             if let setup {
                 vDSP_biquad(setup, delay, samples, 1, samples, 1, count)
+                Self.limit(samples, count: count)
             }
-            if preamp != 1 {
-                var gain = preamp
-                vDSP_vsmul(samples, 1, &gain, samples, 1, count)
+        }
+
+        /// Keeps a boost from clipping without turning anything else down.
+        ///
+        /// This replaces a preamp that cut the whole signal by the largest boost: Bass Boost's +6 dB
+        /// at 32 Hz made every track 6 dB quieter to guard against peaks that mostly never come. Here
+        /// a sample under the knee is untouched, and one above it is bent smoothly towards full
+        /// scale (slope 1 at the knee, never above 1.0), so only the peaks a boost actually
+        /// creates are affected.
+        static func limit(_ samples: UnsafeMutablePointer<Float>, count: vDSP_Length) {
+            var peak: Float = 0
+            vDSP_maxmgv(samples, 1, &peak, count)
+            guard peak > limiterKnee else { return }
+            let room = 1 - limiterKnee
+            for i in 0 ..< Int(count) {
+                let magnitude = abs(samples[i])
+                if magnitude > limiterKnee {
+                    samples[i] = (samples[i] < 0 ? -1 : 1) * (limiterKnee + room * tanh((magnitude - limiterKnee) / room))
+                }
             }
         }
     }
 }
 
-/// One tap's own state: its format and each channel's filter memory.
+/// One tap's own state: its format, each channel's equalizer memory and its filter bank.
 private final class TapContext {
     /// Delay elements per channel: `vDSP_biquad` needs 2 × sections + 2.
     static let delayStride = 2 * Equalizer.frequencies.count + 2
 
+    let automation: TapAutomation?
     var sampleRate: Double = 0
     var channels = 0
     var delays: UnsafeMutablePointer<Float>?
+    var bank: FilterBank?
+
+    init(automation: TapAutomation?) {
+        self.automation = automation
+    }
 
     static func of(_ tap: MTAudioProcessingTap) -> TapContext {
         Unmanaged<TapContext>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
@@ -170,6 +207,7 @@ private final class TapContext {
         let count = channels * Self.delayStride
         delays = .allocate(capacity: count)
         delays?.initialize(repeating: 0, count: count)
+        bank = automation == nil ? nil : FilterBank(sampleRate: sampleRate, channels: channels)
         Equalizer.shared.prepare(sampleRate: sampleRate)
         PerfLog.info("Equalizer tap ready: \(Int(sampleRate)) Hz, \(channels) channel(s)")
     }
@@ -177,16 +215,25 @@ private final class TapContext {
     func unprepare() {
         delays?.deallocate()
         delays = nil
+        bank = nil
         channels = 0
     }
 
-    func process(_ buffers: UnsafeMutablePointer<AudioBufferList>, frames: CMItemCount) {
+    func process(_ buffers: UnsafeMutablePointer<AudioBufferList>, frames: CMItemCount, start: CMTime) {
+        guard let delays else { return }
+        let list = UnsafeMutableAudioBufferListPointer(buffers)
         // ponytail: a filter released here when settings changed mid-render is freed on the audio
         // thread; rare and brief. Hand releases to a queue if it ever glitches.
-        guard let delays, let filter = Equalizer.shared.filter(for: sampleRate) else { return }
-        for (channel, buffer) in UnsafeMutableAudioBufferListPointer(buffers).enumerated() where channel < channels {
+        if let filter = Equalizer.shared.filter(for: sampleRate) {
+            for (channel, buffer) in list.enumerated() where channel < channels {
+                guard let samples = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+                filter.apply(samples, count: vDSP_Length(frames), delay: delays + channel * Self.delayStride)
+            }
+        }
+        guard let bank, let automation = automation?.current(), !automation.isEmpty, start.isNumeric else { return }
+        for (channel, buffer) in list.enumerated() where channel < channels {
             guard let samples = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
-            filter.apply(samples, count: vDSP_Length(frames), delay: delays + channel * Self.delayStride)
+            bank.process(samples, channel: channel, frames: Int(frames), start: start.seconds, automation: automation)
         }
     }
 }

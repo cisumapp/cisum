@@ -368,7 +368,26 @@ struct PlaylistTrackListView: View {
                 .cardGlassButtonStyle()
             }
             .legibleForeground(.primary)
+
+            if remote == nil {
+                mixToggle
+            }
         }
+    }
+
+    /// Mix mode applies from the next play: the stored transitions are read when the queue is set.
+    private var mixToggle: some View {
+        Toggle(isOn: Binding(
+            get: { playlist.isMixed ?? false },
+            set: { newValue in
+                let id = playlist.playlistID
+                Task { await playlistLibraryStore?.setMixed(playlistID: id, isMixed: newValue) }
+            }
+        )) {
+            Label("Mix", systemImage: "waveform.path")
+                .font(.subheadline.weight(.semibold))
+        }
+        .legibleForeground(.primary)
     }
 
     private var moreMenu: some View {
@@ -449,6 +468,7 @@ struct PlaylistTrackListView: View {
         let startIndex = selected.flatMap { refs.firstIndex(of: $0) } ?? 0
 
         playbackCommands?.setQueue(refs, startIndex: startIndex, shuffled: false)
+        await applyMix()
         markPlayed()
         playerPresentationController.expand()
     }
@@ -462,6 +482,18 @@ struct PlaylistTrackListView: View {
         playbackCommands?.setQueue(refs, startIndex: 0, shuffled: true)
         markPlayed()
         playerPresentationController.expand()
+    }
+
+    /// A mixed playlist plays its stored transitions and saves the ones planned along the way. Reads
+    /// the store rather than the view's model, which can lag a toggle that was just flipped.
+    private func applyMix() async {
+        guard remote == nil, let store = playlistLibraryStore else { return }
+        let id = playlist.playlistID
+        let state = await store.mixState(playlistID: id)
+        guard state.isMixed else { return }
+        playbackCommands?.setMixContext(recipes: state.recipes) { data in
+            Task { await store.saveMixRecipes(playlistID: id, data: data) }
+        }
     }
 
     private func markPlayed() {
