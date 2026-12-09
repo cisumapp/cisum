@@ -63,7 +63,7 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
     // x^2, the ray bends by refraction index 1.4, and the bend is -tan(thetaT - thetaI): about
     // 0.98 at the rim, 0.07 halfway in, 0 past the bevel.
     float depthIn = max(-d, 0.0);
-    float bevel = min(u.bevel, min(h.x, h.y) * 0.55);   // small shapes get a narrower band
+    float bevel = min(u.bevel, min(h.x, h.y) * 0.9);    // small shapes get a narrower band
     float t = clamp(1.0 + d / max(bevel, 1.0), 0.0, 1.0);
     float ef = 0.0;
     if (depthIn < bevel) {
@@ -107,7 +107,8 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
     if (u.ringOnly > 0.5) {
         // Over a live backdrop: output just the displaced rim band, fading to nothing inside,
         // with no wash (the caller lays one over both) and no rim light (the rim view draws it).
-        float band = t * t * (3.0 - 2.0 * t);
+        // Opaque at the rim, handing over to the live backdrop over the inner 40% of the bevel.
+        float band = 1.0 - smoothstep(0.6 * bevel, bevel, depthIn);
         float cov = smoothstep(0.75, -0.75, d);
         return float4(saturate(mix(col, float3(luma), 0.0)) * band * cov, band * cov);
     }

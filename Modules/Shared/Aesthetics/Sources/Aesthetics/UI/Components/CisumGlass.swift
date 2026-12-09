@@ -184,7 +184,7 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
     #if os(iOS)
     private func ringStyle(_ radius: CGFloat?) -> CisumRefractionView.Style {
         .init(cornerRadius: radius, tint: .zero, look: SIMD4(0, 0, 1.0, 1.05), ringOnly: true,
-               bevel: 14, refraction: 7, dispersion: 0.14, blur: 4)
+               bevel: 26, refraction: 24, dispersion: 0.2, blur: 2)
     }
 
     private var refractionStyle: CisumRefractionView.Style {

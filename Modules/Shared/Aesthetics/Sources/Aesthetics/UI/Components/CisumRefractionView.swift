@@ -142,7 +142,8 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
     }
 
     private var isHiddenInHierarchy: Bool {
-        var v: UIView? = self
+        // Start above this view: its own alpha is how the settled-snapshot logic fades it in and out.
+        var v: UIView? = superview
         while let cur = v {
             if cur.isHidden || cur.alpha < 0.01 { return true }
             v = cur.superview
