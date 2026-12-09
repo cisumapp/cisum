@@ -100,7 +100,7 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
 
     private var isDark: Bool { scheme == .dark }
     private var privateTier: Bool {
-        #if CISUM_PRIVATE_GLASS
+        #if CISUM_PRIVATE_GLASS && os(iOS)
         !CisumGlassPolicy.publicOnly
         #else
         false
@@ -129,7 +129,7 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         if reduceTransparency {
             shape.fill(Color.cisumSurface)
         } else {
-            #if CISUM_PRIVATE_GLASS
+            #if CISUM_PRIVATE_GLASS && os(iOS)
             if !CisumGlassPolicy.publicOnly {
                 let radius = (shape as? RoundedRectangle).map { $0.cornerSize.width }
                 ZStack {
