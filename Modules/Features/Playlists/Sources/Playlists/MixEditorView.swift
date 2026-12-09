@@ -50,7 +50,18 @@ struct MixEditorView: View {
         // Reading these in the body is what re-runs it when the library finishes an analysis.
         let library = TrackAnalysisLibrary.shared
         let outgoing = library.analysis(for: pair.from), incoming = library.analysis(for: pair.to)
-        return ScrollView {
+        return VStack(spacing: 0) {
+            // Same frame as Spotify's editor: Cancel, title, Save. The lanes' drag gestures also
+            // keep a swipe-down from dismissing the sheet, so this is the way out.
+            HStack {
+                Button("Cancel") { dismiss() }
+                Spacer()
+                Text("Edit transition").font(.headline)
+                Spacer()
+                Button("Save") { onSave(editor.recipe); dismiss() }.fontWeight(.semibold)
+            }
+            .padding([.horizontal, .top])
+            ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 trackLane(
                     title: "Leaving", ref: pair.from, analysis: editor.outgoing,
@@ -79,17 +90,10 @@ struct MixEditorView: View {
                     )
                 }
 
-                HStack(spacing: 12) {
-                    Button { onPreview(editor.recipe) } label: {
-                        Label("Preview", systemImage: "play.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button { onSave(editor.recipe); dismiss() } label: {
-                        Text("Save").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
+                Button { onPreview(editor.recipe) } label: {
+                    Label("Preview", systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.borderedProminent)
 
                 Button("Let AutoMix decide again", role: .destructive) { onReset(); dismiss() }
                     .font(.footnote)
@@ -100,6 +104,7 @@ struct MixEditorView: View {
                     .foregroundStyle(.secondary)
             }
             .padding()
+            }
         }
         .onChange(of: outgoing) { editor.update(outgoing: outgoing, incoming: incoming) }
         .onChange(of: incoming) { editor.update(outgoing: outgoing, incoming: incoming) }

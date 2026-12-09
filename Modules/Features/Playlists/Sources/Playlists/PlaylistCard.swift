@@ -129,6 +129,8 @@ struct PlaylistTrackListView: View {
     @State private var coverViewModel = PlaylistViewModel()
     @State private var mixBook = MixBook()
     @State private var editingMix: MixPair?
+    @State private var smartNote: String?
+    @State private var orderBeforeSmart: [String]?
 
     @Query private var savedTracks: [PlaylistItem]
     @State private var remoteTracks: [PlaylistItem]?
@@ -332,6 +334,8 @@ struct PlaylistTrackListView: View {
 
     private func refreshMixBook() async {
         guard remote == nil, let store = playlistLibraryStore else { return }
+        // Asking once starts the library reading stored analyses, so Smart Reorder has them by the time it is tapped.
+        if let ref = tracks.first?.playableRef(preferring: preferredSourceIDs) { _ = TrackAnalysisLibrary.shared.analysis(for: ref) }
         mixBook = MixBook(data: await store.mixState(playlistID: playlist.playlistID).recipes)
     }
 
@@ -446,8 +450,58 @@ struct PlaylistTrackListView: View {
 
             if remote == nil {
                 mixToggle
+                if playlist.isMixed == true { smartReorder }
             }
         }
+    }
+
+    /// Orders the songs that have been analysed by tempo and key; the rest keep their relative place.
+    private var smartReorder: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button { smartReorderTracks() } label: {
+                    Label("Smart Reorder", systemImage: "wand.and.stars")
+                        .font(.subheadline.weight(.semibold))
+                }
+                Spacer()
+                if orderBeforeSmart != nil {
+                    Button("Undo") { undoSmartReorder() }.font(.subheadline)
+                }
+            }
+            if let smartNote {
+                Text(smartNote).font(.caption).legibleForeground(.secondary)
+            }
+        }
+        .legibleForeground(.primary)
+    }
+
+    private func smartReorderTracks() {
+        guard let store = playlistLibraryStore else { return }
+        let library = TrackAnalysisLibrary.shared
+        let analyses = tracks.map { track in track.playableRef(preferring: preferredSourceIDs).flatMap { library.analysis(for: $0) } }
+        let known = analyses.compactMap { $0 }.count
+        guard known >= 2 else {
+            smartNote = "Play the playlist once so the songs get analysed, then try again."
+            return
+        }
+        let order = SmartOrder.order(analyses)
+        guard order != Array(tracks.indices) else {
+            smartNote = "Already in the best order I can find (\(known) of \(tracks.count) songs analysed)."
+            return
+        }
+        let before = tracks.map(\.sourceTrackFingerprint), after = order.map { tracks[$0].sourceTrackFingerprint }
+        let id = playlist.playlistID
+        orderBeforeSmart = before
+        smartNote = "Reordered by tempo and key. \(known) of \(tracks.count) songs analysed\(known < tracks.count ? "; play the playlist to include the rest." : ".")"
+        Task { await store.reorder(playlistID: id, fingerprints: after) }
+    }
+
+    private func undoSmartReorder() {
+        guard let store = playlistLibraryStore, let before = orderBeforeSmart else { return }
+        let id = playlist.playlistID
+        orderBeforeSmart = nil
+        smartNote = nil
+        Task { await store.reorder(playlistID: id, fingerprints: before) }
     }
 
     /// Mix mode applies from the next play: the stored transitions are read when the queue is set.

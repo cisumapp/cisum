@@ -21,10 +21,12 @@ public struct MusicalKey: Equatable, Sendable, Codable {
 
     /// The Camelot wheel position: 8B is C major, 8A its relative minor A minor, and each step up
     /// the wheel is a fifth. Neighbours (±1, or the A/B swap) mix harmonically.
-    public var camelot: String {
+    public var camelot: String { "\(camelotNumber)\(isMinor ? "A" : "B")" }
+
+    /// 1...12, the position round the wheel.
+    public var camelotNumber: Int {
         let relativeMajor = isMinor ? (tonic + 3) % 12 : tonic
-        let number = ((relativeMajor * 7) % 12 + 7) % 12 + 1
-        return "\(number)\(isMinor ? "A" : "B")"
+        return ((relativeMajor * 7) % 12 + 7) % 12 + 1
     }
 }
 

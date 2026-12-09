@@ -514,6 +514,14 @@ public actor PlaylistLibraryStore {
         replaceItems(for: playlistID, with: snapshots)
     }
 
+    /// Puts the playlist's items in the order of `fingerprints` (Smart Reorder, and its undo). A
+    /// fingerprint, not `itemKey`: that is derived from the position, so it changes with the order.
+    public func reorder(playlistID: String, fingerprints: [String]) {
+        let current = items(for: playlistID).sorted { $0.sortIndex < $1.sortIndex }
+        let ordered = SmartOrder.arrange(current, by: \.sourceTrackFingerprint, toMatch: fingerprints)
+        replaceItems(for: playlistID, with: ordered.enumerated().map { makeItemSnapshot(from: $1, sortIndex: $0) })
+    }
+
     /// Prepends the "Saved" tracks on top of a target imported playlist (opt-in merge), deduped.
     public func mergeSaved(into targetPlaylistID: String) {
         let saved = items(for: Self.savedPlaylistID).sorted { $0.sortIndex < $1.sortIndex }
