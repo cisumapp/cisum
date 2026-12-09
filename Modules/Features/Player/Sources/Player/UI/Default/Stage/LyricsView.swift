@@ -7,6 +7,7 @@
 //
 
 #if os(iOS)
+import Aesthetics
 import SwiftUI
 
 struct LyricsView: View {
@@ -18,9 +19,7 @@ struct LyricsView: View {
             case .idle:
                 Color.clear
             case .loading:
-                ProgressView()
-                    .tint(.primary)
-                    .scaleEffect(1.5)
+                LyricsSkeleton()
             case .synced:
                 SyncedLyricsView()
             case .plain:
@@ -40,6 +39,39 @@ struct LyricsView: View {
                 .padding(30)
             }
         }
+    }
+}
+
+/// Stands in for the lyrics while they load: the same left-aligned, widely spaced lines, shimmering,
+/// fading out towards the edges like the real lyrics do.
+private struct LyricsSkeleton: View {
+    private static let widths: [CGFloat] = [0.92, 0.7, 0.84, 0.5, 0.88, 0.64, 0.78, 0.56]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            ForEach(Self.widths.indices, id: \.self) { index in
+                SkeletonBox(cornerRadius: 10)
+                    .containerRelativeFrame(.horizontal) { width, _ in width * Self.widths[index] }
+                    .frame(height: 30)
+                    .opacity(index == 0 ? 1 : 1 - Double(index) * 0.08)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .shimmering()
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.12),
+                    .init(color: .black, location: 0.7),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Loading lyrics")
     }
 }
 #endif

@@ -272,11 +272,7 @@ struct SearchResultsList: View {
     }
 
     private var filterChips: some View {
-        Picker("Filter", selection: $filter.animation(.snappy)) {
-            ForEach(availableFilters, id: \.self) { Text($0.rawValue).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        CisumGlassSegmented(selection: $filter, options: availableFilters) { $0.rawValue }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
     }

@@ -32,6 +32,69 @@ public final class PlayerThemeSettings {
         }
     }
 
+    /// One ASCII character's height in points: smaller is finer detail (and more characters to
+    /// draw), bigger is coarser. Its width follows at the usual 2:3.
+    public var asciiCellHeight: Double {
+        didSet {
+            guard asciiCellHeight != oldValue else { return }
+            defaults.set(asciiCellHeight, forKey: Key.asciiCellHeight)
+        }
+    }
+
+    /// How strong the film grain on a cover without animated artwork is.
+    public var coverGrain: Double {
+        didSet {
+            guard coverGrain != oldValue else { return }
+            defaults.set(coverGrain, forKey: Key.coverGrain)
+        }
+    }
+
+    /// How fast a cover without animated artwork breathes; 1 is normal.
+    public var breatheSpeed: Double {
+        didSet {
+            guard breatheSpeed != oldValue else { return }
+            defaults.set(breatheSpeed, forKey: Key.breatheSpeed)
+        }
+    }
+
+    public static let asciiCellHeightRange: ClosedRange<Double> = 6 ... 18
+    public static let coverGrainRange: ClosedRange<Double> = 0 ... 0.12
+    public static let breatheSpeedRange: ClosedRange<Double> = 0.25 ... 3
+
+    public var asciiCell: CGSize {
+        CGSize(width: asciiCellHeight * 2 / 3, height: asciiCellHeight)
+    }
+
+    /// Everything the Player Appearance screen edits, as one value: the screen works on a copy and
+    /// only writes it back on Save.
+    public struct Appearance: Equatable, Sendable {
+        public var theme: PlayerThemeID
+        public var asciiArtwork: Bool
+        public var asciiCellHeight: Double
+        public var coverGrain: Double
+        public var breatheSpeed: Double
+
+        public static let standard = Appearance(
+            theme: .default, asciiArtwork: false, asciiCellHeight: 9, coverGrain: 0.04, breatheSpeed: 1
+        )
+    }
+
+    public var appearance: Appearance {
+        get {
+            Appearance(
+                theme: selected, asciiArtwork: asciiArtwork, asciiCellHeight: asciiCellHeight,
+                coverGrain: coverGrain, breatheSpeed: breatheSpeed
+            )
+        }
+        set {
+            selected = newValue.theme
+            asciiArtwork = newValue.asciiArtwork
+            asciiCellHeight = newValue.asciiCellHeight
+            coverGrain = newValue.coverGrain
+            breatheSpeed = newValue.breatheSpeed
+        }
+    }
+
     private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
@@ -41,11 +104,21 @@ public final class PlayerThemeSettings {
         self.selected = (defaults.string(forKey: Key.selected))
             .flatMap(PlayerThemeID.init(rawValue:)) ?? .default
         self.asciiArtwork = defaults.bool(forKey: Key.asciiArtwork)
+        // A key never written reads 0, which is not a usable value: fall back to the default.
+        func stored(_ key: String, _ range: ClosedRange<Double>, _ fallback: Double) -> Double {
+            defaults.object(forKey: key) == nil ? fallback : min(max(defaults.double(forKey: key), range.lowerBound), range.upperBound)
+        }
+        self.asciiCellHeight = stored(Key.asciiCellHeight, Self.asciiCellHeightRange, Appearance.standard.asciiCellHeight)
+        self.coverGrain = stored(Key.coverGrain, Self.coverGrainRange, Appearance.standard.coverGrain)
+        self.breatheSpeed = stored(Key.breatheSpeed, Self.breatheSpeedRange, Appearance.standard.breatheSpeed)
     }
 
     private enum Key {
         static let selected = "player.theme.selected"
         static let asciiArtwork = "player.artwork.ascii"
+        static let asciiCellHeight = "player.artwork.ascii.cellHeight"
+        static let coverGrain = "player.artwork.grain"
+        static let breatheSpeed = "player.artwork.breatheSpeed"
     }
 }
 

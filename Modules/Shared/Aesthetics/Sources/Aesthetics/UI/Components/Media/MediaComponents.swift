@@ -356,12 +356,8 @@ public struct GlassPill<Content: View>: View {
                 .overlay { shape.fill(.white.opacity(isOn ? 0.25 : 0)) }
                 .overlay { shape.strokeBorder(clear ? .white.opacity(0.15) : Color.cisumChromeSubtle, lineWidth: 1) }
                 .shadow(color: .black.opacity(clear ? 0 : 0.3), radius: 2.5, y: 3)
-        } else if clear {
-            shape.fill(.ultraThinMaterial)
-                .overlay { shape.fill(.white.opacity(isOn ? 0.25 : 0)) }
-                .overlay { shape.strokeBorder(.white.opacity(0.15), lineWidth: 1) }
         } else {
-            CisumGlassSurface(in: shape)
+            CisumGlassSurface(in: shape, variant: clear ? .clear : .regular)
                 .overlay { shape.fill(.white.opacity(isOn ? 0.25 : 0)) }
         }
     }

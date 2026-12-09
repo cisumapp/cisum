@@ -7,6 +7,7 @@
 //
 
 #if os(iOS)
+import Aesthetics
 import Kingfisher
 import Models
 import SwiftUI
@@ -218,7 +219,9 @@ private struct QueueToggle: View {
                 .font(.system(size: 15, weight: .semibold))
                 .frame(width: 44, height: 30)
                 .foregroundStyle(isOn ? Color.black : Color.white)
-                .background(Capsule().fill(isOn ? Color.white : Color.white.opacity(0.15)))
+                .background {
+                    if isOn { Capsule().fill(Color.white) } else { CisumGlassSurface(in: Capsule(style: .continuous)) }
+                }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

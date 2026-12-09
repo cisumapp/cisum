@@ -3,6 +3,7 @@
 //  Player
 //
 
+import Aesthetics
 import PlaybackCore
 import SwiftUI
 
@@ -58,7 +59,7 @@ public struct EqualizerView: View {
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
             // SwiftUI has no vertical slider; a horizontal one turned on its side.
-            Slider(value: $settings.gains[band], in: Equalizer.gainRange, step: 1)
+            CisumSlider(value: $settings.gains[band], in: Equalizer.gainRange, step: 1)
                 .frame(width: 160)
                 .rotationEffect(.degrees(-90))
                 .frame(width: 28, height: 160)

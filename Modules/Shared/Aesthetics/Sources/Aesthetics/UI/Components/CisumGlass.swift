@@ -29,6 +29,16 @@ enum CisumGlassPolicy {
         #endif
     }
 
+    /// Use cisum's own pre-26 glass instead of LiquidGlassKit. Debug builds only (`-cisumOwnGlass YES`),
+    /// so the two can be compared on one build; release builds use LiquidGlassKit whenever it is compiled in.
+    static var ownGlass: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "cisumOwnGlass")
+        #else
+        false
+        #endif
+    }
+
     /// Debug tuning knobs from launch arguments (`-cisumGlassWash 0.3`); release returns the default.
     static func tune(_ key: String, _ fallback: Double) -> Double {
         #if DEBUG
@@ -70,7 +80,7 @@ public extension View {
     }
 }
 
-/// Press feedback for a glass control on iOS 17-25: a small spring dip and a lift of the fill.
+/// Press feedback for a glass control on iOS 17-18: a small spring dip and a lift of the fill.
 /// Spring response 0.3, critically damped; no overshoot unless a flick drives it.
 public struct CisumGlassButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -109,6 +119,14 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         }
         return nil
     }
+    /// LiquidGlassKit draws its own rim, glare and tint, so nothing of cisum's is layered on it.
+    private var liquidGlassKit: Bool {
+        #if CISUM_LIQUIDGLASSKIT && os(iOS)
+        !CisumGlassPolicy.ownGlass
+        #else
+        false
+        #endif
+    }
     private var privateTier: Bool {
         #if CISUM_PRIVATE_GLASS && os(iOS)
         !CisumGlassPolicy.publicOnly
@@ -121,9 +139,9 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         base
             // Rim: light catches the top-left edge, the far edge only keeps a hairline. While the
             // Metal view is refracting it lights the rim itself.
-            .overlay { if !privateTier || reduceTransparency { shape.strokeBorder(rim, lineWidth: 1) } }
+            .overlay { if (!privateTier && !liquidGlassKit) || reduceTransparency { shape.strokeBorder(rim, lineWidth: 1) } }
             // Inner highlight, one point inside the rim, fading out by the middle.
-            .overlay { if !privateTier || reduceTransparency { shape.inset(by: 1).stroke(innerHighlight, lineWidth: 1) } }
+            .overlay { if (!privateTier && !liquidGlassKit) || reduceTransparency { shape.inset(by: 1).stroke(innerHighlight, lineWidth: 1) } }
             .overlay {
                 if contrast == .increased {
                     shape.strokeBorder(Color.cisumChromeStrong, lineWidth: 1.5)
@@ -139,6 +157,19 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         if reduceTransparency {
             shape.fill(Color.cisumSurface)
         } else {
+            #if CISUM_LIQUIDGLASSKIT && os(iOS)
+            if liquidGlassKit {
+                CisumLiquidGlassKitRepresentable(cornerRadius: cornerRadiusHint, variant: variant)
+            } else { ownBase }
+            #else
+            ownBase
+            #endif
+        }
+    }
+
+    /// cisum's own tiers: the private-API backdrop glass, else the public-API refraction and frost.
+    @ViewBuilder
+    private var ownBase: some View {
             #if CISUM_PRIVATE_GLASS && os(iOS)
             if !CisumGlassPolicy.publicOnly {
                 let radius = cornerRadiusHint
@@ -169,7 +200,6 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
             #else
             publicStack
             #endif
-        }
     }
 
     private var publicStack: some View {

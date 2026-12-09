@@ -62,7 +62,7 @@ struct PlayerBackground: View {
                                     Group {
                                         if themeSettings.asciiArtwork {
                                             VideoFrames(url: motionVideo)
-                                                .asciiArt()
+                                                .asciiArt(cell: themeSettings.asciiCell)
                                         } else {
                                             LoopingVideo(url: motionVideo)
                                         }
@@ -80,6 +80,9 @@ struct PlayerBackground: View {
                                         url: playerViewModel.currentImageURL,
                                         showsCover: playerViewModel.nowPlayingMode == .artwork,
                                         ascii: themeSettings.asciiArtwork,
+                                        asciiCell: themeSettings.asciiCell,
+                                        grain: themeSettings.coverGrain,
+                                        speed: themeSettings.breatheSpeed,
                                         // An album with no video breathes while it plays.
                                         animates: isPlayerExpanded && playerViewModel.isPlaying
                                     )
@@ -253,10 +256,13 @@ private struct ControlsHaze: View {
 /// and queue the cover fades away and the colour fills the player.
 ///
 /// Replaces a drifting, blurred cover that read as a generic Apple Music copy.
-private struct CoverHero: View {
+struct CoverHero: View {
     let url: URL?
     let showsCover: Bool
     let ascii: Bool
+    var asciiCell = CGSize(width: 6, height: 9)
+    var grain = 0.04
+    var speed = 1.0
     let animates: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -273,8 +279,8 @@ private struct CoverHero: View {
 
                 ArtworkImage(url: url, size: proxy.size.width)
                     .frame(width: proxy.size.width, height: proxy.size.height * Self.coverHeight)
-                    .coverMotion(!reduceMotion, isPaused: !animates || !showsCover)
-                    .asciiArt(ascii)
+                    .coverMotion(!reduceMotion, isPaused: !animates || !showsCover, grain: Float(grain), speed: speed)
+                    .asciiArt(ascii, cell: asciiCell)
                     .mask {
                         LinearGradient(
                             stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)],

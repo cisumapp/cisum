@@ -33,6 +33,7 @@ struct iOSApp: App {
 //                .fontWidth(.expanded)
                 .persistentSystemOverlays(.hidden)
                 .tint(cisum.playerAccentColor)
+                .cisumGlassControls()
                 .modelContainer(cisum.modelContainer)
                 .onOpenURL { url in
                     PerfLog.info("Handling incoming URL: \(url.absoluteString)")

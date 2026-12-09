@@ -21,13 +21,18 @@ let package = Package(
             dependencies: [
                 .product(name: "Utilities", package: "Utilities"),
                 .product(name: "Kingfisher", package: "Kingfisher"),
+                .target(name: "LiquidGlassKit", condition: .when(platforms: [.iOS])),
             ],
             swiftSettings: [
                 // Private-API glass tier (CABackdropLayer / CAFilter), on in every configuration
                 // by the owner's decision. Remove this line to build without it.
                 .define("CISUM_PRIVATE_GLASS"),
+                // LiquidGlassKit as the iOS 17-18 glass engine (see CisumLiquidGlassKitView.swift).
+                .define("CISUM_LIQUIDGLASSKIT", .when(platforms: [.iOS])),
             ]
         ),
+        // Local fork of DnV1eX/LiquidGlassKit, trial only and unlicensed upstream: see Sources/LiquidGlassKit/FORK.md.
+        .target(name: "LiquidGlassKit", path: "Sources/LiquidGlassKit", exclude: ["FORK.md"]),
         .testTarget(
             name: "AestheticsTests",
             dependencies: ["Aesthetics"]

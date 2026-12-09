@@ -1,3 +1,4 @@
+import Aesthetics
 import Authentication
 import Caching
 import Models
@@ -29,21 +30,11 @@ public struct SettingsView: View {
                 // Player theming is an iOS feature — `PlayerThemeSettings` and
                 // `PlayerThemeID` do not exist in the macOS Player module yet.
                 Section("Player") {
-                    Picker("Theme", selection: Bindable(playerThemeSettings).selected) {
-                        ForEach(PlayerThemeID.allCases) { theme in
-                            Text(theme.displayName).tag(theme)
-                        }
+                    NavigationLink {
+                        PlayerAppearanceView(settings: playerThemeSettings)
+                    } label: {
+                        LabeledContent("Player Appearance", value: playerThemeSettings.selected.displayName)
                     }
-
-                    Text(playerThemeSettings.selected.summary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    if playerThemeSettings.selected == .animatedArtwork {
-                        Toggle("ASCII Artwork", isOn: Bindable(playerThemeSettings).asciiArtwork)
-                    }
-
-                    // add slider for managing vinyl speed
                 }
                 #endif
 
@@ -62,7 +53,7 @@ public struct SettingsView: View {
                         Text("\(settings.wifiPrefetchCount)")
                             .foregroundStyle(.secondary)
                     }
-                    Slider(
+                    CisumSlider(
                         value: Binding(
                             get: { Double(settings.wifiPrefetchCount) },
                             set: { settings.wifiPrefetchCount = Int($0.rounded()) }
@@ -77,7 +68,7 @@ public struct SettingsView: View {
                         Text("\(settings.cellularPrefetchCount)")
                             .foregroundStyle(.secondary)
                     }
-                    Slider(
+                    CisumSlider(
                         value: Binding(
                             get: { Double(settings.cellularPrefetchCount) },
                             set: { settings.cellularPrefetchCount = Int($0.rounded()) }
@@ -104,7 +95,7 @@ public struct SettingsView: View {
                             value: playbackControlSettings.crossfadeSeconds == 0
                                 ? "None" : "\(Int(playbackControlSettings.crossfadeSeconds)) s"
                         )
-                        Slider(value: Bindable(playbackControlSettings).crossfadeSeconds, in: 0 ... 12, step: 1)
+                        CisumSlider(value: Bindable(playbackControlSettings).crossfadeSeconds, in: 0 ... 12, step: 1)
                     }
                     NavigationLink("Equalizer", value: AppRoute.equalizer)
                 } header: {
@@ -131,7 +122,7 @@ public struct SettingsView: View {
                             ForEach(HeadGestureAction.allCases) { Text($0.title).tag($0) }
                         }
                         LabeledContent("Sensitivity", value: "\(Int(playbackControlSettings.headGestureSensitivity))%")
-                        Slider(value: Bindable(playbackControlSettings).headGestureSensitivity, in: 50 ... 200, step: 10)
+                        CisumSlider(value: Bindable(playbackControlSettings).headGestureSensitivity, in: 50 ... 200, step: 10)
                     }
                 } footer: {
                     Text("With AirPods Pro, AirPods (3rd generation or later) or AirPods Max: nod twice or shake your head. Nodding along to music can look like a double nod.")
@@ -167,7 +158,7 @@ public struct SettingsView: View {
                         "Activation Delay",
                         value: "\(Int(playbackControlSettings.volumeButtonHoldThreshold * 1000)) ms"
                     )
-                    Slider(
+                    CisumSlider(
                         value: Bindable(playbackControlSettings).volumeButtonHoldThreshold,
                         in: 0.6 ... 1.2,
                         step: 0.05
@@ -178,7 +169,7 @@ public struct SettingsView: View {
                         value:
                         "\(Int(playbackControlSettings.volumeButtonHoldRepeatInterval * 1000)) ms"
                     )
-                    Slider(
+                    CisumSlider(
                         value: Bindable(playbackControlSettings).volumeButtonHoldRepeatInterval,
                         in: 0.35 ... 0.8,
                         step: 0.05
@@ -189,7 +180,7 @@ public struct SettingsView: View {
                         value:
                         "\(Int(playbackControlSettings.volumeButtonHoldReleaseTimeout * 1000)) ms"
                     )
-                    Slider(
+                    CisumSlider(
                         value: Bindable(playbackControlSettings).volumeButtonHoldReleaseTimeout,
                         in: 0.12 ... 0.35,
                         step: 0.01
