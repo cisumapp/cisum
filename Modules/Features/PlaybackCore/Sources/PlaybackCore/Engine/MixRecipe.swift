@@ -86,6 +86,10 @@ public struct MixBook: Equatable, Sendable {
         recipes[Self.key(recipe.fromKey, recipe.toKey)] = recipe
     }
 
+    public mutating func remove(from fromKey: String, to toKey: String) {
+        recipes[Self.key(fromKey, toKey)] = nil
+    }
+
     /// Keeps only the recipes for pairs that are next to each other in `keys`, in that order.
     public mutating func prune(toOrder keys: [String]) {
         let adjacent = Set(zip(keys, keys.dropFirst()).map { Self.key($0, $1) })

@@ -180,6 +180,25 @@ public final class PlayerViewModel: PlaybackCommands {
         replanTransition()
     }
 
+    @ObservationIgnored private var previewTask: Task<Void, Never>?
+
+    public func previewMix(from: PlayableRef, to: PlayableRef, recipes: Data?) {
+        previewTask?.cancel()
+        setQueue([from, to], startIndex: 0, shuffled: false)
+        setMixContext(recipes: recipes) { _ in }
+        let opens = MixBook(data: recipes).recipe(from: PlaybackQueue.songKey(from), to: PlaybackQueue.songKey(to))?.startTime
+        previewTask = Task { [weak self] in
+            // Wait for the first track to be playing, then jump to just before the transition.
+            for _ in 0 ..< 80 {
+                guard let self, !Task.isCancelled else { return }
+                if nowPlaying.ref == from, transport.isPlaying, !transport.isBuffering { break }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            guard let self, !Task.isCancelled, nowPlaying.ref == from, let opens else { return }
+            seek(to: max(opens - 6, 0))
+        }
+    }
+
     // MARK: - Playback
 
     /// Begins playing a ref: show its metadata immediately, resolve audio in the background.

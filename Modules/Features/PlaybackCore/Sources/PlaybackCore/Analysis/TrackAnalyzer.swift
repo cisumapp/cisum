@@ -34,8 +34,23 @@ public enum TrackAnalyzer {
             outroStart: cues.outroStart,
             loudness: loudness(of: samples),
             downbeats: modelled?.0.downbeats ?? [],
-            engine: modelled == nil ? .dsp : .beatThis
+            engine: modelled == nil ? .dsp : .beatThis,
+            peaks: peaks(of: samples, count: TrackAnalysis.peakCount)
         )
+    }
+
+    /// `count` slices' loudest samples, square-rooted and scaled to 0...255. The last slice takes
+    /// the remainder, so the whole track is covered.
+    static func peaks(of samples: [Float], count: Int) -> [UInt8] {
+        guard count > 0, samples.count >= count else { return [] }
+        let size = samples.count / count
+        return (0 ..< count).map { i in
+            let start = i * size
+            let length = i == count - 1 ? samples.count - start : size
+            var peak: Float = 0
+            samples.withUnsafeBufferPointer { vDSP_maxmgv($0.baseAddress! + start, 1, &peak, vDSP_Length(length)) }
+            return UInt8((min(peak, 1).squareRoot() * 255).rounded())
+        }
     }
 
     // MARK: - Decoding

@@ -291,7 +291,9 @@ public final class PlaybackEngine {
               let item = player.currentItem, let end = Self.end(of: item)
         else { return }
         let fade = spec.overlap
-        if spec.style == .beatBlend, let start = spec.startTime {
+        // An explicit start time (AutoMix's beat blend, or a saved edit of any style) opens the
+        // incoming track at its cue on that moment of this one; without it the fade ends with the track.
+        if let start = spec.startTime {
             startAlignedIfDue(spec, start: start, at: seconds, end: end)
             return
         }
@@ -428,7 +430,10 @@ public final class PlaybackEngine {
     private func rampFade(from outgoing: AVPlayer, to incoming: AVPlayer, over fade: Double, plan: TransitionSpec, aligned: Bool) -> Bool {
         guard let outgoingItem = outgoing.currentItem, let incomingItem = incoming.currentItem else { return false }
         let outgoingMix = ItemMix.of(outgoingItem), incomingMix = ItemMix.of(incomingItem)
-        guard outgoingMix.isReady, incomingMix.isReady else { return false }
+        guard outgoingMix.isReady, incomingMix.isReady else {
+            PerfLog.warning("[AUTOMIX] volume ramps not applied: outgoing audio track \(outgoingMix.isReady ? "loaded" : "not loaded"), incoming \(incomingMix.isReady ? "loaded" : "not loaded")")
+            return false
+        }
         let start = aligned ? (plan.startTime ?? outgoing.currentTime().seconds) : outgoing.currentTime().seconds
         let cue = aligned ? plan.incomingCue : incoming.currentTime().seconds
         // Turned down to match the track it follows; the cut stays after the fade, for the whole track.

@@ -184,5 +184,9 @@ public protocol PlaybackCommands: AnyObject, Sendable {
     /// caller, PlaybackCore owns the format) and where to save new ones. Call right after
     /// `setQueue`; any later `setQueue` or `load` that replaces the queue ends the mix.
     func setMixContext(recipes: Data?, save: @escaping @MainActor (Data?) -> Void)
+
+    /// Plays `from` then `to` with the stored recipe for that pair, starting a few seconds before
+    /// the transition, so an edit is heard through the same scheduler that plays it for real.
+    func previewMix(from: PlayableRef, to: PlayableRef, recipes: Data?)
 }
 

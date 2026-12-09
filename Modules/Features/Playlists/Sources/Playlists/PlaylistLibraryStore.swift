@@ -1,5 +1,6 @@
 import Foundation
 import Models
+import PlaybackCore
 import SwiftData
 import SwiftUI
 import Utilities
@@ -340,6 +341,16 @@ public actor PlaylistLibraryStore {
     public func saveMixRecipes(playlistID: String, data: Data?) {
         guard let playlist = playlist(playlistID: playlistID) else { return }
         playlist.mixRecipeData = data
+        saveContext()
+    }
+
+    /// Keeps one pair's recipe (an edit from the Mixing editor), or with `nil` forgets it so the
+    /// next play lets AutoMix plan the pair again.
+    public func setMixRecipe(_ recipe: MixRecipe?, from fromKey: String, to toKey: String, playlistID: String) {
+        guard let playlist = playlist(playlistID: playlistID) else { return }
+        var book = MixBook(data: playlist.mixRecipeData)
+        if let recipe { book.set(recipe) } else { book.remove(from: fromKey, to: toKey) }
+        playlist.mixRecipeData = book.data
         saveContext()
     }
 

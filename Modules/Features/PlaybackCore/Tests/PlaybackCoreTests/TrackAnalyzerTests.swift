@@ -140,3 +140,20 @@ struct TrackAnalyzerTests {
         }
     }
 }
+
+@Suite("Waveform peaks")
+struct WaveformPeakTests {
+    @Test func peaksFollowTheLoudestSampleOfEachSlice() {
+        // Four slices of 100 samples: silent, 0.25, 1.0, and a final slice that takes the remainder.
+        var samples = [Float](repeating: 0, count: 410)
+        samples[150] = -0.25
+        samples[250] = 1
+        samples[405] = 0.04
+        let peaks = TrackAnalyzer.peaks(of: samples, count: 4)
+        #expect(peaks == [0, 128, 255, 51])
+    }
+
+    @Test func tooShortAudioHasNoPeaks() {
+        #expect(TrackAnalyzer.peaks(of: [0.5, 0.5], count: 4).isEmpty)
+    }
+}

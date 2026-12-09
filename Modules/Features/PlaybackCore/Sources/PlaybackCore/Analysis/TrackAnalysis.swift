@@ -30,7 +30,7 @@ public struct MusicalKey: Equatable, Sendable, Codable {
 
 public struct TrackAnalysis: Equatable, Sendable, Codable {
     /// Bumped when the analyzer changes what it returns, so stored results are redone.
-    public static let version = 3
+    public static let version = 4
 
     public var duration: Double
     /// Beats per minute, folded to the usual 55...215 range with a lean towards about 115.
@@ -53,6 +53,9 @@ public struct TrackAnalysis: Equatable, Sendable, Codable {
     /// What found the beats. Two tracks' grids only line up when the same engine made both: the
     /// DSP analyzer marks the onset and the model marks where listeners tap, about 38 ms later.
     public var engine: Engine = .dsp
+    /// The loudest sample in each of `peakCount` equal slices of the track, 0...255 of full scale
+    /// (square-rooted so quiet passages stay visible). What the Mixing editor draws.
+    public var peaks: [UInt8] = []
 
     public enum Engine: String, Equatable, Sendable, Codable {
         case dsp
@@ -61,6 +64,8 @@ public struct TrackAnalysis: Equatable, Sendable, Codable {
 }
 
 extension TrackAnalysis {
+    public static let peakCount = 600
+
     /// Below this the tempo is probably a guess (X0: wrong readings scored 0.39 to 0.53, so this
     /// only hides the clearly aimless ones).
     static let minimumTempoStrength = 0.3

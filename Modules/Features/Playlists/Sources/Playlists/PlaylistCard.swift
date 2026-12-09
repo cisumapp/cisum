@@ -2,6 +2,7 @@
 import Aesthetics
 import Kingfisher
 import Models
+import PlaybackCore
 import Player
 import ProviderSDK
 import SwiftData
@@ -126,6 +127,8 @@ struct PlaylistTrackListView: View {
     @State private var renameText = ""
     @State private var shareURL: IdentifiableURL?
     @State private var coverViewModel = PlaylistViewModel()
+    @State private var mixBook = MixBook()
+    @State private var editingMix: MixPair?
 
     @Query private var savedTracks: [PlaylistItem]
     @State private var remoteTracks: [PlaylistItem]?
@@ -265,8 +268,80 @@ struct PlaylistTrackListView: View {
 
                     Divider()
                         .padding(.horizontal)
+
+                    if let pair = mixPair(after: track) {
+                        mixRow(pair)
+                    }
                 }
             }
+        }
+        .task(id: playlist.isMixed) { await refreshMixBook() }
+        .sheet(item: $editingMix) { pair in
+            MixEditorView(
+                pair: pair,
+                recipe: mixBook.recipe(from: PlaybackQueue.songKey(pair.from), to: PlaybackQueue.songKey(pair.to)),
+                onPreview: { recipe in
+                    var book = MixBook()
+                    book.set(recipe)
+                    playbackCommands?.previewMix(from: pair.from, to: pair.to, recipes: book.data)
+                },
+                onSave: { recipe in saveMixRecipe(recipe, for: pair) },
+                onReset: { saveMixRecipe(nil, for: pair) }
+            )
+            .presentationDetents([.large])
+        }
+    }
+
+    /// The transition between `track` and the one after it, in a mixed playlist.
+    private func mixPair(after track: PlaylistItem) -> MixPair? {
+        guard remote == nil, playlist.isMixed == true,
+              let index = tracks.firstIndex(where: { $0.itemKey == track.itemKey }), tracks.indices.contains(index + 1),
+              let from = track.playableRef(preferring: preferredSourceIDs),
+              let to = tracks[index + 1].playableRef(preferring: preferredSourceIDs)
+        else { return nil }
+        return MixPair(from: from, to: to)
+    }
+
+    private func mixRow(_ pair: MixPair) -> some View {
+        let recipe = mixBook.recipe(from: PlaybackQueue.songKey(pair.from), to: PlaybackQueue.songKey(pair.to))
+        return Button { editingMix = pair } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "waveform.path")
+                Text(Self.summary(of: recipe))
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption2)
+            }
+            .font(.caption.weight(.medium))
+            .legibleForeground(.secondary)
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private static func summary(of recipe: MixRecipe?) -> String {
+        guard let recipe else { return "Mix · decided when it plays" }
+        let style = switch recipe.style {
+        case .beatBlend: "Beat match"
+        case .filterSweep: "Rise"
+        case .equalPower: "Fade"
+        case .gapless: "Gapless"
+        }
+        return "Mix · \(style) \(String(format: "%.0f", recipe.overlap)) s\(recipe.origin == .edited ? " · edited" : "")"
+    }
+
+    private func refreshMixBook() async {
+        guard remote == nil, let store = playlistLibraryStore else { return }
+        mixBook = MixBook(data: await store.mixState(playlistID: playlist.playlistID).recipes)
+    }
+
+    private func saveMixRecipe(_ recipe: MixRecipe?, for pair: MixPair) {
+        guard let store = playlistLibraryStore else { return }
+        let id = playlist.playlistID
+        let from = PlaybackQueue.songKey(pair.from), to = PlaybackQueue.songKey(pair.to)
+        Task {
+            await store.setMixRecipe(recipe, from: from, to: to, playlistID: id)
+            await refreshMixBook()
         }
     }
 
