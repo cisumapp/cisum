@@ -56,6 +56,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
     private var capturedScroll = CGPoint.zero
     private var capturedSize = CGSize.zero
     private var lastSize = CGSize.zero
+    private var validRect = CGRect.zero
     private weak var trackedScroll: UIScrollView?
 
     init() {
@@ -253,6 +254,8 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         let space = (window?.screen ?? UIScreen.main).coordinateSpace
         let region = source.convert(convert(bounds, to: space), from: space).insetBy(dx: -margin, dy: -marginY)
         let pw = Int((region.width * scale).rounded(.up)), ph = Int((region.height * scale).rounded(.up))
+        let clip = region.intersection(source.bounds)
+        validRect = clip.isNull ? .zero : CGRect(x: clip.minX - region.minX, y: clip.minY - region.minY, width: clip.width, height: clip.height)
         guard pw > 0, ph > 0, pw < 4096, ph < 4096 else { return false }
 
         if bitmap == nil || bitmap!.width != pw || bitmap!.height != ph {
@@ -295,7 +298,8 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
             margin: Float(margin), scale: scale,
             radius: Float(style.cornerRadius ?? min(bounds.width, bounds.height) / 2),
             bevel: style.bevel, refraction: style.refraction, dispersion: style.dispersion, blur: style.blur, adapt: 0.9, texScale: Float(snapshotScale), ringOnly: style.ringOnly ? 1 : 0,
-            tint: style.tint, look: style.look, shift: SIMD2(Float(shift.x), Float(shift.y)), marginY: Float(marginY)
+            tint: style.tint, look: style.look, shift: SIMD2(Float(shift.x), Float(shift.y)), marginY: Float(marginY),
+            valid: SIMD4(Float(validRect.minX), Float(validRect.minY), Float(validRect.maxX), Float(validRect.maxY))
         )
         enc.setRenderPipelineState(pipeline)
         enc.setFragmentBytes(&u, length: MemoryLayout<GlassUniforms>.stride, index: 0)
@@ -324,6 +328,7 @@ private struct GlassUniforms {
     var look: SIMD4<Float>
     var shift: SIMD2<Float>
     var marginY: Float
+    var valid: SIMD4<Float>
 }
 
 private final class WeakBox<T: AnyObject> {

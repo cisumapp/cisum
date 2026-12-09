@@ -27,6 +27,7 @@ struct GlassUniforms {
     float4 look;          // x lift towards white, y rim light, z magnification, w saturation
     float2 shift;         // where the page is now relative to when the snapshot was taken, points
     float marginY;        // snapshot margin above and below the view, points
+    float4 valid;         // the part of the snapshot that holds page (x0, y0, x1, y1, points)
 };
 
 struct VOut { float4 position [[position]]; };
@@ -91,10 +92,14 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
         float2 pr = p + off * (1.0 + u.dispersion) + o + u.shift;
         float2 pg = p + off + o + u.shift;
         float2 pb = p + off * (1.0 - u.dispersion) + o + u.shift;
+        // Past the edge of the page (a glass near the bottom of the screen) the snapshot is empty:
+        // hold the last row of real content instead.
         float2 m = float2(u.margin, u.marginY);
-        acc += float3(tex.sample(smp, (pr + m) * u.texScale / u.texSize, level(lod)).r,
-                      tex.sample(smp, (pg + m) * u.texScale / u.texSize, level(lod)).g,
-                      tex.sample(smp, (pb + m) * u.texScale / u.texSize, level(lod)).b);
+        float2 lo = u.valid.xy + 1.0, hi = u.valid.zw - 1.0;
+        float2 qr = clamp(pr + m, lo, hi), qg = clamp(pg + m, lo, hi), qb = clamp(pb + m, lo, hi);
+        acc += float3(tex.sample(smp, qr * u.texScale / u.texSize, level(lod)).r,
+                      tex.sample(smp, qg * u.texScale / u.texSize, level(lod)).g,
+                      tex.sample(smp, qb * u.texScale / u.texSize, level(lod)).b);
     }
     float3 col = acc / 5.0;
 
