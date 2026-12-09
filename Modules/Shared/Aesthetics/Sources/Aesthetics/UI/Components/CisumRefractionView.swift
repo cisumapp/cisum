@@ -31,6 +31,9 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
     var onLive: ((Bool) -> Void)?
 
     private let margin: CGFloat = 40
+    /// Extra snapshot above and below the glass: while the page scrolls, the shader slides over this
+    /// instead of re-rendering, so the refraction follows the scroll without any per-frame render.
+    private let marginY: CGFloat = 160
     /// The snapshot is blurred, so half the screen's pixel density is plenty and renders ~4x cheaper.
     private var snapshotScale: CGFloat { max(1, ((window?.screen.scale ?? 2) / 2).rounded(.up)) }
     private var queue: MTLCommandQueue?
@@ -49,6 +52,11 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
     private var fadeTarget: CGFloat = 0
     private let settleDelay: CFTimeInterval = 0.2
     private var isLive = false
+    private var capturedOrigin = CGPoint.zero
+    private var capturedScroll = CGPoint.zero
+    private var capturedSize = CGSize.zero
+    private var lastSize = CGSize.zero
+    private weak var trackedScroll: UIScrollView?
 
     init() {
         let device = MTLCreateSystemDefaultDevice()
@@ -99,36 +107,74 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         guard window != nil, bounds.width > 1, bounds.height > 1, !isHiddenInHierarchy else { return }
         guard let source = resolveSource() else { setLive(false); return }
 
-        // Rendering the page on the CPU is the expensive part, so it never happens while anything
-        // behind the glass moves: a scroll view's offset, or the glass's own place on screen.
-        // Moving fades the refraction out (the live blur underneath carries the glass), and once
-        // everything has been still for `settleDelay` one snapshot is taken and faded back in.
+        // Rendering the page on the CPU is the expensive part, so it only happens once everything
+        // has been still for `settleDelay`. In between, the page behind the glass is a pure
+        // translation (a scroll, or the bar sliding away), so the last snapshot is slid by that
+        // distance in the shader every tick and the refraction follows in real time.
         let now = CACurrentMediaTime()
-        var signature = 0.0
-        for box in scrollViews {
-            guard let sv = box.value else { continue }
-            signature += Double(sv.contentOffset.y) * 1.0003 + Double(sv.contentOffset.x)
-            if sv.isTracking || sv.isDecelerating { signature += now }
+        let space = (window?.screen ?? UIScreen.main).coordinateSpace
+        let origin = convert(bounds.origin, to: space)
+        let scroll = trackedScroll?.contentOffset ?? .zero
+        var signature = Double(origin.x) * 7.1 + Double(origin.y) * 3.7 + Double(scroll.x) * 1.0003 + Double(scroll.y) * 1.3
+        for box in scrollViews { if let sv = box.value, sv.isTracking || sv.isDecelerating { signature += now } }
+        let resized = bounds.size != capturedSize
+        if bounds.size != lastSize {
+            // Being resized (a menu opening): nothing to slide, wait for it to settle.
+            lastSize = bounds.size
+            lastChange = now
+            needsCapture = true
+            setShown(false)
         }
-        let origin = convert(bounds.origin, to: nil)
-        signature += Double(origin.x) * 7.1 + Double(origin.y) * 3.7 + Double(bounds.width) * 0.31 + Double(bounds.height) * 0.17
         if signature != lastSignature {
             lastSignature = signature
             lastChange = now
             needsCapture = true
-            setShown(false)
+            guard isLive, !resized else { return }
+            let shift = CGPoint(x: origin.x - capturedOrigin.x + scroll.x - capturedScroll.x,
+                                y: origin.y - capturedOrigin.y + scroll.y - capturedScroll.y)
+            // Slid past the snapshot's margin: nothing valid to sample. Take a fresh one (at most
+            // 4 per second) rather than smear the edge; the live blur carries the glass meanwhile.
+            if abs(shift.x) > margin - 24 || abs(shift.y) > marginY - 24 {
+                if now - lastRefresh > 0.25, recapture(source, origin: origin) { return }
+                setShown(false)
+                return
+            }
+            draw(shift: shift)
+            setShown(true)
             return
         }
         // Images that load in while still: look again every couple of seconds.
         if !needsCapture, now - lastRefresh > 2 { needsCapture = true }
         guard needsCapture, now - lastChange >= settleDelay else { return }
-
         needsCapture = false
-        lastRefresh = now
-        guard capture(from: source) else { setLive(false); return }
+        if recapture(source, origin: origin) { setShown(true) } else { setLive(false) }
+    }
+
+    private func recapture(_ source: UIView, origin: CGPoint) -> Bool {
+        lastRefresh = CACurrentMediaTime()
+        trackedScroll = pickScrollView()
+        guard capture(from: source) else { return false }
+        capturedOrigin = convert(bounds.origin, to: (window?.screen ?? UIScreen.main).coordinateSpace)
+        capturedScroll = trackedScroll?.contentOffset ?? .zero
+        capturedSize = bounds.size
         setLive(true)
-        draw()
+        draw(shift: .zero)
         setShown(true)
+        return true
+    }
+
+    /// The scroll view the glass sits over: the largest one on screen that contains its centre.
+    private func pickScrollView() -> UIScrollView? {
+        let space = (window?.screen ?? UIScreen.main).coordinateSpace
+        let centre = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: space)
+        var best: UIScrollView?
+        var bestArea: CGFloat = 0
+        for box in scrollViews {
+            guard let sv = box.value, sv.window != nil, !sv.isHidden else { continue }
+            let f = sv.convert(sv.bounds, to: space)
+            if f.contains(centre), f.width * f.height > bestArea { best = sv; bestArea = f.width * f.height }
+        }
+        return best
     }
 
     private func setShown(_ shown: Bool) {
@@ -205,7 +251,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         guard let device else { return false }
         let scale = snapshotScale
         let space = (window?.screen ?? UIScreen.main).coordinateSpace
-        let region = source.convert(convert(bounds, to: space), from: space).insetBy(dx: -margin, dy: -margin)
+        let region = source.convert(convert(bounds, to: space), from: space).insetBy(dx: -margin, dy: -marginY)
         let pw = Int((region.width * scale).rounded(.up)), ph = Int((region.height * scale).rounded(.up))
         guard pw > 0, ph > 0, pw < 4096, ph < 4096 else { return false }
 
@@ -235,7 +281,9 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
 
     // MARK: - Draw
 
-    func draw(in view: MTKView) {
+    func draw(in view: MTKView) { draw(shift: .zero) }
+
+    private func draw(shift: CGPoint) {
         guard let queue, let pipeline, let texture, let drawable = currentDrawable,
               let pass = currentRenderPassDescriptor, let cmd = queue.makeCommandBuffer() else { return }
         cmd.makeBlitCommandEncoder().map { $0.generateMipmaps(for: texture); $0.endEncoding() }
@@ -247,7 +295,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
             margin: Float(margin), scale: scale,
             radius: Float(style.cornerRadius ?? min(bounds.width, bounds.height) / 2),
             bevel: style.bevel, refraction: style.refraction, dispersion: style.dispersion, blur: style.blur, adapt: 0.9, texScale: Float(snapshotScale), ringOnly: style.ringOnly ? 1 : 0,
-            tint: style.tint, look: style.look
+            tint: style.tint, look: style.look, shift: SIMD2(Float(shift.x), Float(shift.y)), marginY: Float(marginY)
         )
         enc.setRenderPipelineState(pipeline)
         enc.setFragmentBytes(&u, length: MemoryLayout<GlassUniforms>.stride, index: 0)
@@ -274,6 +322,8 @@ private struct GlassUniforms {
     var ringOnly: Float
     var tint: SIMD4<Float>
     var look: SIMD4<Float>
+    var shift: SIMD2<Float>
+    var marginY: Float
 }
 
 private final class WeakBox<T: AnyObject> {

@@ -25,6 +25,8 @@ struct GlassUniforms {
     float ringOnly;       // 1: draw only the bent rim band (the interior is a live backdrop layer)
     float4 tint;          // rgb = theme surface colour, a = how much of it washes over the glass
     float4 look;          // x lift towards white, y rim light, z magnification, w saturation
+    float2 shift;         // where the page is now relative to when the snapshot was taken, points
+    float marginY;        // snapshot margin above and below the view, points
 };
 
 struct VOut { float4 position [[position]]; };
@@ -86,12 +88,13 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
     float3 acc = float3(0.0);
     for (int k = 0; k < 5; k++) {
         float2 o = disc[k] * u.blur * 0.5;
-        float2 pr = p + off * (1.0 + u.dispersion) + o;
-        float2 pg = p + off + o;
-        float2 pb = p + off * (1.0 - u.dispersion) + o;
-        acc += float3(tex.sample(smp, (pr + u.margin) * u.texScale / u.texSize, level(lod)).r,
-                      tex.sample(smp, (pg + u.margin) * u.texScale / u.texSize, level(lod)).g,
-                      tex.sample(smp, (pb + u.margin) * u.texScale / u.texSize, level(lod)).b);
+        float2 pr = p + off * (1.0 + u.dispersion) + o + u.shift;
+        float2 pg = p + off + o + u.shift;
+        float2 pb = p + off * (1.0 - u.dispersion) + o + u.shift;
+        float2 m = float2(u.margin, u.marginY);
+        acc += float3(tex.sample(smp, (pr + m) * u.texScale / u.texSize, level(lod)).r,
+                      tex.sample(smp, (pg + m) * u.texScale / u.texSize, level(lod)).g,
+                      tex.sample(smp, (pb + m) * u.texScale / u.texSize, level(lod)).b);
     }
     float3 col = acc / 5.0;
 
