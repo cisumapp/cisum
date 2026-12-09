@@ -79,7 +79,9 @@ struct PlayerBackground: View {
                                     CoverHero(
                                         url: playerViewModel.currentImageURL,
                                         showsCover: playerViewModel.nowPlayingMode == .artwork,
-                                        ascii: themeSettings.asciiArtwork
+                                        ascii: themeSettings.asciiArtwork,
+                                        // An album with no video breathes while it plays.
+                                        animates: isPlayerExpanded && playerViewModel.isPlaying
                                     )
                                     .transition(.opacity)
                                 }
@@ -255,7 +257,9 @@ private struct CoverHero: View {
     let url: URL?
     let showsCover: Bool
     let ascii: Bool
+    let animates: Bool
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var backdrop: Color?
     @State private var isLightBackdrop = false
 
@@ -269,6 +273,7 @@ private struct CoverHero: View {
 
                 ArtworkImage(url: url, size: proxy.size.width)
                     .frame(width: proxy.size.width, height: proxy.size.height * Self.coverHeight)
+                    .coverMotion(!reduceMotion, isPaused: !animates || !showsCover)
                     .asciiArt(ascii)
                     .mask {
                         LinearGradient(
