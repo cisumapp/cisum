@@ -54,7 +54,8 @@ public actor MotionArtworkStore {
 
     /// One video per album: the album when it is known, the track otherwise.
     nonisolated static func key(_ request: MotionArtworkRequest) -> String {
-        let name = "\(request.artist)|\(request.album ?? request.title)"
+        // ponytail: "v2" retires the videos kept from the lookup that took any release of the artist.
+        let name = "v2|\(request.artist)|\(request.album ?? request.title)"
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         // FNV-1a: stable across launches, unlike `hashValue`.
         var hash: UInt64 = 0xCBF2_9CE4_8422_2325
@@ -109,7 +110,7 @@ public actor MotionArtworkStore {
         }
         for name in terms where data == nil {
             do {
-                if let resolution = try await itunes.resolveMotionArtwork(term: "\(name) \(request.artist)", artist: request.artist) {
+                if let resolution = try await itunes.resolveMotionArtwork(term: "\(name) \(request.artist)", artist: request.artist, title: request.title, album: request.album) {
                     data = try await Self.downloadHLS(resolution.sourceURL)
                     PerfLog.info("MotionArtwork: Apple Music motion artwork for '\(name)' (\(data?.count ?? 0) bytes)")
                 }

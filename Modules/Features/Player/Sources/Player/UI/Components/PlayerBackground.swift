@@ -119,6 +119,13 @@ struct PlayerBackground: View {
                             )
                             }
 
+                            // Over a busy video the controls can sink into it: a colour-matched haze
+                            // and a progressive blur rise from the bottom, never fully opaque.
+                            if showsMotionArtwork, !showsCoverHero, !blursVideo {
+                                ControlsHaze(url: playerViewModel.currentImageURL, fallback: playerViewModel.currentAccentColor)
+                                    .transition(.opacity)
+                            }
+
                             // The cover hero brings its own contrast: its colour is darkened for
                             // white text, and dimming it as well would grey the cover out.
                             if dimsBackdrop {
@@ -182,6 +189,63 @@ struct PlayerBackground: View {
     }
 }
 
+/// The album's palette colour for a cover: the one the cover hero fades into.
+private func albumBackdrop(for url: URL) async -> Color? {
+    guard let value = try? await KingfisherManager.shared.retrieveImage(with: ImageColorExtractor.paletteURL(from: url)),
+          let data = value.image.pngData(),
+          let palette = await ImageColorExtractor.shared.extractPalette(from: data, cacheKey: url.absoluteString)
+    else { return nil }
+    return palette.background
+}
+
+/// The lower half of the Animated Artwork player: two blur layers that each fade in over a different
+/// stretch (so the blur grows towards the bottom) under the song's colour, which stays translucent so
+/// the video still reads through. Ignores touches.
+private struct ControlsHaze: View {
+    let url: URL?
+    let fallback: Color
+
+    @State private var palette: Color?
+
+    private func fade(from start: CGFloat) -> LinearGradient {
+        LinearGradient(
+            stops: [.init(color: .clear, location: start), .init(color: .black, location: min(start + 0.35, 1))],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial).mask(fade(from: 0))
+                Rectangle().fill(.ultraThinMaterial).mask(fade(from: 0.5))
+                // The black keeps white controls readable over a bright video, whose blur would
+                // otherwise turn to flat grey; the album's colour goes over it so the palette stays.
+                LinearGradient(
+                    colors: [.clear, Color.black.opacity(0.2), Color.black.opacity(0.4)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                LinearGradient(
+                    colors: [.clear, (palette ?? fallback).opacity(0.4), (palette ?? fallback).opacity(0.7)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .frame(height: proxy.size.height * 0.5)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .animation(.easeInOut(duration: 0.5), value: palette)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: url) {
+            guard let url else { palette = nil; return }
+            palette = await albumBackdrop(for: url)
+        }
+    }
+}
+
 /// The Animated Artwork theme when the album has no video, or before it arrives: the cover
 /// full-bleed across the top, fading into its own edge colour (`ImageColorExtractor`). In lyrics
 /// and queue the cover fades away and the colour fills the player.
@@ -224,13 +288,10 @@ private struct CoverHero: View {
         .task(id: url) {
             // The palette's edge colour: what the cover's last rows already are, so the fade has no seam.
             guard let url else { backdrop = nil; return }
-            guard let value = try? await KingfisherManager.shared.retrieveImage(with: ImageColorExtractor.paletteURL(from: url)),
-                  let data = value.image.pngData(),
-                  let palette = await ImageColorExtractor.shared.extractPalette(from: data, cacheKey: url.absoluteString)
-            else { return }
-            backdrop = palette.background
+            guard let color = await albumBackdrop(for: url) else { return }
+            backdrop = color
             // A light edge (a white cover) would sink the player's white text: dim it to stay readable.
-            isLightBackdrop = PlatformColor(palette.background).perceivedBrightness > 125
+            isLightBackdrop = PlatformColor(color).perceivedBrightness > 125
         }
     }
 }
