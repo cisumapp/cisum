@@ -1,0 +1,90 @@
+[
+  {
+    "metadataOutputVersion" : "3.0",
+    "storagePrecision" : "Float16",
+    "outputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float16",
+        "formattedType" : "MultiArray (Float16 1 × 1500)",
+        "shortDescription" : "",
+        "shape" : "[1, 1500]",
+        "name" : "beat",
+        "type" : "MultiArray"
+      },
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float16",
+        "formattedType" : "MultiArray (Float16 1 × 1500)",
+        "shortDescription" : "",
+        "shape" : "[1, 1500]",
+        "name" : "downbeat",
+        "type" : "MultiArray"
+      }
+    ],
+    "modelParameters" : [
+
+    ],
+    "specificationVersion" : 8,
+    "mlProgramOperationTypeHistogram" : {
+      "Ios16.reduceL2Norm" : 25,
+      "Ios17.reshape" : 98,
+      "Ios16.softmax" : 12,
+      "Ios17.matmul" : 24,
+      "Ios17.transpose" : 47,
+      "Ios17.maximum" : 25,
+      "Split" : 36,
+      "Ios17.add" : 49,
+      "Ios16.sigmoid" : 12,
+      "Ios17.sliceByIndex" : 2,
+      "Tile" : 25,
+      "Ios17.squeeze" : 84,
+      "Ios17.batchNorm" : 1,
+      "Ios17.conv" : 4,
+      "Ios16.gelu" : 16,
+      "Ios17.realDiv" : 25,
+      "Ios17.linear" : 62,
+      "Stack" : 24,
+      "Ios17.concat" : 24,
+      "Ios17.mul" : 146
+    },
+    "computePrecision" : "Mixed (Float16, Int32)",
+    "isUpdatable" : "0",
+    "stateSchema" : [
+
+    ],
+    "availability" : {
+      "macOS" : "14.0",
+      "tvOS" : "17.0",
+      "visionOS" : "1.0",
+      "watchOS" : "10.0",
+      "iOS" : "17.0",
+      "macCatalyst" : "17.0"
+    },
+    "modelType" : {
+      "name" : "MLModelType_mlProgram"
+    },
+    "userDefinedMetadata" : {
+      "com.github.apple.coremltools.conversion_date" : "2026-12-09",
+      "com.github.apple.coremltools.source" : "torch==2.7.0",
+      "com.github.apple.coremltools.version" : "9.0",
+      "com.github.apple.coremltools.source_dialect" : "TorchScript"
+    },
+    "inputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float16",
+        "formattedType" : "MultiArray (Float16 1 × 1500 × 128)",
+        "shortDescription" : "",
+        "shape" : "[1, 1500, 128]",
+        "name" : "spect",
+        "type" : "MultiArray"
+      }
+    ],
+    "generatedClassName" : "BeatThis",
+    "method" : "predict"
+  }
+]
