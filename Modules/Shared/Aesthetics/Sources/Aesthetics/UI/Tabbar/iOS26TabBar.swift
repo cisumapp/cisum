@@ -151,6 +151,9 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
                 : 21 * screenScale
         )
         .padding(.bottom, isKeyboardActive ? 10 * screenScale : 0)
+        // The glass pill overhangs its 56pt frame; measured against the iOS 27 system bar it sat 6pt
+        // too high (28pt above the screen edge, the system's is 22pt).
+        .offset(y: isKeyboardActive ? 0 : 6)
         .animation(bouncyAnimation, value: animationState)
     }
 

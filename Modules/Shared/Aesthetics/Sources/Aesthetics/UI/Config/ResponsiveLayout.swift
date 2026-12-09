@@ -214,11 +214,11 @@ public enum ResponsiveLayout {
             switch state.placement {
             case .inline:
                 if tabBarHeight > 0 {
-                    // iOS 17/18: derive from the real custom bar height so the
-                    // accessory always clears it. Note this lands ~7 pt lower than
-                    // native iOS 26 (iPhone 14: 34 + 56 + 8 = 98 vs measured 91) —
-                    // closing that gap needs the custom bar resized, not a constant.
-                    self.bottomOffset = safeAreaBottom + tabBarHeight + 8
+                    // iOS 17/18: derive from the real custom bar height so the accessory
+                    // clears it. The -7 lines it up with the measured native 91 pt on a
+                    // 34 pt safe area (34 + 56 + 8 - 7); the custom bar is drawn 6 pt lower
+                    // (iOS26TabBar) to match the system bar, so the gap between them holds.
+                    self.bottomOffset = safeAreaBottom + tabBarHeight + 1
                         + (state.effectiveSearchActive ? -7 : 0)
                 } else {
                     self.bottomOffset = inlineBottom
