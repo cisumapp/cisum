@@ -18,6 +18,10 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         var tint: SIMD4<Float>           // rgb surface colour, a wash amount
         var look: SIMD4<Float>           // lift, rim light, magnification, saturation
         var ringOnly = false             // draw only the rim band over a live backdrop
+        var bevel: Float = 20            // width of the bent band, points
+        var refraction: Float = 12       // how far the rim bends the sample point, points
+        var dispersion: Float = 0.22
+        var blur: Float = 4.5
     }
 
     var style = Style(cornerRadius: nil, tint: .zero, look: SIMD4(0.2, 0.6, 1.06, 1.3)) {
@@ -241,7 +245,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
             texSize: SIMD2(Float(texture.width), Float(texture.height)),
             margin: Float(margin), scale: scale,
             radius: Float(style.cornerRadius ?? min(bounds.width, bounds.height) / 2),
-            bevel: 20, refraction: 12, dispersion: 0.22, blur: 4.5, adapt: 0.9, texScale: Float(snapshotScale), ringOnly: style.ringOnly ? 1 : 0,
+            bevel: style.bevel, refraction: style.refraction, dispersion: style.dispersion, blur: style.blur, adapt: 0.9, texScale: Float(snapshotScale), ringOnly: style.ringOnly ? 1 : 0,
             tint: style.tint, look: style.look
         )
         enc.setRenderPipelineState(pipeline)

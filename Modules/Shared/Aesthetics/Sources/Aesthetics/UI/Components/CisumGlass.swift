@@ -99,6 +99,16 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
     @State private var refracting = false
 
     private var isDark: Bool { scheme == .dark }
+
+    /// The uniform corner radius the shaders should use for this shape; nil means capsule.
+    private var cornerRadiusHint: CGFloat? {
+        if let r = shape as? RoundedRectangle { return r.cornerSize.width }
+        if let u = shape as? UnevenRoundedRectangle {
+            let c = u.cornerRadii
+            return (c.topLeading + c.topTrailing + c.bottomLeading + c.bottomTrailing) / 4
+        }
+        return nil
+    }
     private var privateTier: Bool {
         #if CISUM_PRIVATE_GLASS && os(iOS)
         !CisumGlassPolicy.publicOnly
@@ -131,21 +141,23 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         } else {
             #if CISUM_PRIVATE_GLASS && os(iOS)
             if !CisumGlassPolicy.publicOnly {
-                let radius = (shape as? RoundedRectangle).map { $0.cornerSize.width }
+                let radius = cornerRadiusHint
                 ZStack {
-                    // Base: the render server's live backdrop (blur, saturation, range compression).
+                    // Base: the render server's live backdrop, lightly blurred. Nothing else
+                    // changes its colour: the system glass is the scene plus a flat white lift.
                     CisumBackdropGlassRepresentable(style: .init(
                         cornerRadius: radius,
-                        blur: CGFloat(CisumGlassPolicy.tune("cisumGlassBlur", 4)),
-                        saturation: CGFloat(CisumGlassPolicy.tune("cisumGlassSat", 1.2)),
-                        contrast: CGFloat(CisumGlassPolicy.tune("cisumGlassContrast", isDark ? 0.45 : 0.5)),
-                        brightness: CGFloat(CisumGlassPolicy.tune("cisumGlassBright", isDark ? -0.2 : 0.12))
+                        blur: CGFloat(CisumGlassPolicy.tune("cisumGlassBlur", 2)),
+                        saturation: CGFloat(CisumGlassPolicy.tune("cisumGlassSat", 1.05))
                     ))
-                    // Displacement: our Metal shader bends and splits a snapshot of the page, but
-                    // only in the bevel band at the rim; the interior stays the live backdrop.
+                    // A faint bend at the rim only: our Metal shader displaces a snapshot of the
+                    // page inside a narrow band; the interior stays the live backdrop.
                     CisumRefractionRepresentable(style: ringStyle(radius)) { _ in }
-                    if variant == .regular { shape.fill(Color.cisumBg.opacity(CisumGlassPolicy.tune("cisumGlassWash", isDark ? 0.2 : 0.08))) }
-                    CisumRimRepresentable(style: .init(cornerRadius: radius, rim: isDark ? 0.55 : 0.9))
+                    // The lift. Measured on the system glass: about 13% white per layer in dark,
+                    // invisible over a bright page in light.
+                    shape.fill(Color.white.opacity(CisumGlassPolicy.tune("cisumGlassLift", variant == .regular ? (isDark ? 0.13 : 0.28) : 0.05)))
+                    // A hairline rim, nothing more.
+                    CisumRimRepresentable(style: .init(cornerRadius: radius, rim: isDark ? 0.30 : 0.55, fringe: isDark ? 0.10 : 0.15, shade: 0.10, gloss: 0))
                 }
                 .clipShape(shape)
             } else { publicStack }
@@ -171,14 +183,15 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
 
     #if os(iOS)
     private func ringStyle(_ radius: CGFloat?) -> CisumRefractionView.Style {
-        .init(cornerRadius: radius, tint: .zero, look: SIMD4(0, 0, 1.06, 1.2), ringOnly: true)
+        .init(cornerRadius: radius, tint: .zero, look: SIMD4(0, 0, 1.0, 1.05), ringOnly: true,
+               bevel: 14, refraction: 7, dispersion: 0.14, blur: 4)
     }
 
     private var refractionStyle: CisumRefractionView.Style {
         let bg = Color.cisumBg.resolve(in: environment)
         let wash: Float = variant == .regular ? (isDark ? 0.30 : 0.42) : 0
         return .init(
-            cornerRadius: (shape as? RoundedRectangle).map { $0.cornerSize.width },
+            cornerRadius: cornerRadiusHint,
             tint: SIMD4(bg.red, bg.green, bg.blue, wash),
             look: SIMD4(0, isDark ? 0.3 : 0.45, 1.06, 1.2)
         )

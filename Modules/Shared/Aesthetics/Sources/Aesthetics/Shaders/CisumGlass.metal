@@ -1,7 +1,11 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// Refractive glass for cisum below iOS 26. The CPU hands this a snapshot of what is behind the
+// Refractive glass for cisum below iOS 26.
+//
+// The edge profile follows the Snell's-law approach published in iyinchao/liquid-glass-studio
+// (MIT, Copyright (c) 2024 Charles Yin): the bend is strong in the outermost few points of the
+// rim and falls to nothing inside, so the interior can stay a plain live backdrop. The CPU hands this a snapshot of what is behind the
 // glass; the shader bends and blurs it. Recipe: a signed-distance rounded rectangle gives a
 // depth map, the depth map gives a bevel, the bevel bends the sample point, and the three colour
 // channels bend by slightly different amounts. Clean-room; no code taken from other projects.
@@ -55,11 +59,20 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
                       sdRoundRect(p + float2(0, e), c, h, r) - sdRoundRect(p - float2(0, e), c, h, r));
     n = n / max(length(n), 1e-4);
 
-    // 1 at the rim, 0 once `bevel` points inside. Squared, so the middle stays flat and the bend
-    // piles up at the edge like the dome of a drop.
+    // Snell edge profile. x runs 1 at the rim to 0 at `bevel` points inside; the surface slope is
+    // x^2, the ray bends by refraction index 1.4, and the bend is -tan(thetaT - thetaI): about
+    // 0.98 at the rim, 0.07 halfway in, 0 past the bevel.
+    float depthIn = max(-d, 0.0);
     float bevel = min(u.bevel, min(h.x, h.y) * 0.55);   // small shapes get a narrower band
     float t = clamp(1.0 + d / max(bevel, 1.0), 0.0, 1.0);
-    float2 off = n * (u.refraction * t * t);
+    float ef = 0.0;
+    if (depthIn < bevel) {
+        float xx = 1.0 - depthIn / max(bevel, 1.0);
+        float thetaI = asin(clamp(xx * xx, 0.0, 1.0));
+        float thetaT = asin(sin(thetaI) / 1.4);
+        ef = -tan(thetaT - thetaI);
+    }
+    float2 off = n * (u.refraction * ef);
 
     // The whole drop also magnifies a little around its centre.
     float2 mag = (c - p) * (1.0 - 1.0 / max(u.look.z, 1.0));
@@ -149,18 +162,14 @@ fragment float4 cisumRimFragment(VOut in [[stage_in]], constant RimUniforms &u [
     float3 col = float3(1.0) * spec * u.rim;
     float a = spec * u.rim;
 
-    // Dispersion fringes: warm on the light side, cool on the far side, a few points inside.
-    float band = smoothstep(0.0, 2.0, depth) * smoothstep(9.0, 3.0, depth);
-    float3 warm = float3(1.0, 0.62, 0.28);
-    float3 cool = float3(0.30, 0.62, 1.0);
-    float fa = band * u.fringe;
-    col += warm * toward * toward * fa + cool * away * away * fa;
-    a += (toward * toward + away * away) * fa;
+    // Fresnel lift: the rim catches a little extra light, a few points wide.
+    float fres = pow(1.0 - smoothstep(0.0, 4.0, depth), 3.0) * u.fringe;
+    col += float3(1.0) * fres;
+    a += fres;
 
-    // Inner shade away from the light: a dark falloff that reads as thickness.
-    float shade = away * smoothstep(14.0, 0.0, depth) * u.shade;
-    // Premultiplied: black contributes alpha only.
-    a += shade;
+    // Thin dark edge (the system glass has one since iOS 27): a hairline of black just inside.
+    float dark = smoothstep(1.6, 0.0, depth) * u.shade;
+    a += dark;
 
     // Gloss: a soft white wash across the top third.
     float g = smoothstep(0.65, 0.0, (p.y / u.size.y)) * u.gloss;
