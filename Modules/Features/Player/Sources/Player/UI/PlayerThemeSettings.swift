@@ -23,6 +23,15 @@ public final class PlayerThemeSettings {
         }
     }
 
+    /// The Animated Artwork theme redrawn as ASCII art: its video, or the cover standing in for
+    /// one. The Vinyl theme ignores it.
+    public var asciiArtwork: Bool {
+        didSet {
+            guard asciiArtwork != oldValue else { return }
+            defaults.set(asciiArtwork, forKey: Key.asciiArtwork)
+        }
+    }
+
     private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
@@ -31,10 +40,12 @@ public final class PlayerThemeSettings {
         // Falling back is correct; the raw values are fixed precisely so this stays rare.
         self.selected = (defaults.string(forKey: Key.selected))
             .flatMap(PlayerThemeID.init(rawValue:)) ?? .default
+        self.asciiArtwork = defaults.bool(forKey: Key.asciiArtwork)
     }
 
     private enum Key {
         static let selected = "player.theme.selected"
+        static let asciiArtwork = "player.artwork.ascii"
     }
 }
 
@@ -83,8 +94,11 @@ enum PlayerThemeRenderer {
         namespace: Namespace.ID
     ) -> some View {
         switch id {
-        case .default, .animatedArtwork:
+        case .default:
             DefaultPlayerTheme().expanded(expanded: expanded, size: size, namespace: namespace)
+                .modifier(OnMediaAppearance(active: true))
+        case .animatedArtwork:
+            ArtworkNowPlayingView(isPlayerExpanded: expanded, size: size, namespace: namespace)
                 .modifier(OnMediaAppearance(active: true))
         }
     }

@@ -16,6 +16,8 @@ import Utilities
 struct PlayerBackground: View {
     @Environment(PlayerViewModel.self) private var playerViewModel
     @Environment(\.motionArtwork) private var motionArtwork
+    @Environment(PlayerThemeSettings.self) private var themeSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The current album's animated artwork, once it is on the device.
     @State private var motionVideo: URL?
 
@@ -50,15 +52,36 @@ struct PlayerBackground: View {
 
                             // The Animated Artwork theme: the video, or the cover until there is
                             // one, under the same dimming as the record so the controls read
-                            // the same.
+                            // the same. ASCII art is this theme's alone; the record stays a record.
                             if showsMotionArtwork {
                                 if let motionVideo, isPlayerExpanded {
-                                    LoopingVideo(url: motionVideo)
-                                        .transition(.opacity)
+                                    // A shader cannot read the player layer, so under ASCII the video is
+                                    // drawn by SwiftUI instead. The shader modifier stays off the player
+                                    // layer entirely: even disabled, it turns a UIKit-backed view into
+                                    // SwiftUI's red "prohibited" placeholder.
+                                    Group {
+                                        if themeSettings.asciiArtwork {
+                                            VideoFrames(url: motionVideo)
+                                                .asciiArt()
+                                        } else {
+                                            LoopingVideo(url: motionVideo)
+                                        }
+                                    }
+                                    // Behind the lyrics and the queue the video keeps playing, blurred.
+                                    // Scaled up so the blur's soft edge falls outside the screen. A
+                                    // critically damped spring, so a quick tap back reverses from where
+                                    // the blur is instead of restarting.
+                                    .blur(radius: blursVideo ? 40 : 0)
+                                    .scaleEffect(blursVideo && !reduceMotion ? 1.2 : 1)
+                                    .animation(.smooth(duration: 0.5), value: blursVideo)
+                                    .transition(.opacity)
                                 } else {
-                                    ArtworkImage(url: playerViewModel.currentImageURL, size: 600)
-                                        .scaledToFill()
-                                        .transition(.opacity)
+                                    CoverHero(
+                                        url: playerViewModel.currentImageURL,
+                                        showsCover: playerViewModel.nowPlayingMode == .artwork,
+                                        ascii: themeSettings.asciiArtwork
+                                    )
+                                    .transition(.opacity)
                                 }
                             } else {
                             Aesthetics.Vinyl(
@@ -96,14 +119,18 @@ struct PlayerBackground: View {
                             )
                             }
 
-                            ZStack {
-                                Color.black.opacity(0.1)
-                                    .scaleEffect(1.8)
-                                    .blur(radius: 100)
+                            // The cover hero brings its own contrast: its colour is darkened for
+                            // white text, and dimming it as well would grey the cover out.
+                            if dimsBackdrop {
+                                ZStack {
+                                    Color.black.opacity(0.1)
+                                        .scaleEffect(1.8)
+                                        .blur(radius: 100)
 
-                                Color.black.opacity(0.35)
+                                    Color.black.opacity(0.35)
+                                }
+                                .compositingGroup()
                             }
-                            .compositingGroup()
                         }
                         .compositingGroup()
                     }
@@ -129,6 +156,21 @@ struct PlayerBackground: View {
         }
     }
 
+    private var blursVideo: Bool { playerViewModel.nowPlayingMode != .artwork }
+
+    /// The Animated Artwork theme with no video playing: the cover fading into its own colour.
+    private var showsCoverHero: Bool {
+        showsMotionArtwork && !(motionVideo != nil && isPlayerExpanded)
+    }
+
+    /// The black scrim under the controls. Skipped for the cover hero, and for the sharp ASCII
+    /// video: its glyphs already sit on black, so dimming them again only greys them out. Behind
+    /// lyrics and the queue the blurred ASCII is a colour wash again and gets the scrim back.
+    private var dimsBackdrop: Bool {
+        if showsCoverHero { return false }
+        return !(showsMotionArtwork && themeSettings.asciiArtwork && !blursVideo)
+    }
+
     private var motionRequest: MotionArtworkRequest? {
         guard let ref = playerViewModel.nowPlaying.ref, !ref.title.isEmpty else { return nil }
         return MotionArtworkRequest(
@@ -137,6 +179,59 @@ struct PlayerBackground: View {
             album: ref.album,
             spotifyTrackID: ref.sourceID == "spotify" ? ref.sourceTrackID : nil
         )
+    }
+}
+
+/// The Animated Artwork theme when the album has no video, or before it arrives: the cover
+/// full-bleed across the top, fading into its own edge colour (`ImageColorExtractor`). In lyrics
+/// and queue the cover fades away and the colour fills the player.
+///
+/// Replaces a drifting, blurred cover that read as a generic Apple Music copy.
+private struct CoverHero: View {
+    let url: URL?
+    let showsCover: Bool
+    let ascii: Bool
+
+    @State private var backdrop: Color?
+    @State private var isLightBackdrop = false
+
+    /// How far down the screen the cover reaches; its last quarter is the fade.
+    static let coverHeight = 0.62
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                (backdrop ?? Color.black).overlay(Color.black.opacity(isLightBackdrop ? 0.45 : 0))
+
+                ArtworkImage(url: url, size: proxy.size.width)
+                    .frame(width: proxy.size.width, height: proxy.size.height * Self.coverHeight)
+                    .asciiArt(ascii)
+                    .mask {
+                        LinearGradient(
+                            stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    // Leaves the way the video does: softening as it fades into its colour.
+                    .blur(radius: showsCover ? 0 : 24)
+                    .opacity(showsCover ? 1 : 0)
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.smooth(duration: 0.45), value: showsCover)
+        .animation(.easeInOut(duration: 0.5), value: backdrop)
+        .task(id: url) {
+            // The palette's edge colour: what the cover's last rows already are, so the fade has no seam.
+            guard let url else { backdrop = nil; return }
+            guard let value = try? await KingfisherManager.shared.retrieveImage(with: ImageColorExtractor.paletteURL(from: url)),
+                  let data = value.image.pngData(),
+                  let palette = await ImageColorExtractor.shared.extractPalette(from: data, cacheKey: url.absoluteString)
+            else { return }
+            backdrop = palette.background
+            // A light edge (a white cover) would sink the player's white text: dim it to stay readable.
+            isLightBackdrop = PlatformColor(palette.background).perceivedBrightness > 125
+        }
     }
 }
 

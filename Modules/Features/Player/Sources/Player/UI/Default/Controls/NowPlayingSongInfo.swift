@@ -19,43 +19,9 @@ struct NowPlayingSongInfo: View, Equatable {
     let isExplicit: Bool
     let videoId: String?
 
-    @State private var isAddToPlaylistPresented = false
-    @State private var isEqualizerPresented = false
-    @Environment(PlayerViewModel.self) private var playerViewModel
-    @Environment(\.savedLibrary) private var savedLibrary
-    @Environment(\.router) private var router
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.router) private var router
     @Environment(PlayerPresentationController.self) private var presentation
-    @State private var isSaved = false
-
-    private var savableTrack: SavableTrack {
-        SavableTrack(
-            title: title,
-            artist: artist,
-            artworkURL: playerViewModel.currentImageURL,
-            isExplicit: isExplicit,
-            sourceTrackID: videoId,
-            youtubeMusicID: videoId
-        )
-    }
-
-    private var playbackModeTitle: String {
-        switch playerViewModel.playbackMode {
-        case .off: "Shuffle Off"
-        case .shuffle: "Shuffle On"
-        case .repeatAll: "Repeat Queue"
-        case .repeatOne: "Repeat Song"
-        }
-    }
-
-    private var playbackModeIcon: String {
-        switch playerViewModel.playbackMode {
-        case .off: "arrow.right"
-        case .shuffle: "shuffle"
-        case .repeatAll: "repeat"
-        case .repeatOne: "repeat.1"
-        }
-    }
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.title == rhs.title &&
@@ -107,58 +73,7 @@ struct NowPlayingSongInfo: View, Equatable {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: 12) {
-                Button {
-                    Task {
-                        guard let savedLibrary, videoId != nil else { return }
-                        isSaved = await savedLibrary.toggleSaved(savableTrack)
-                    }
-                } label: {
-                    Image(systemName: isSaved ? "star.fill" : "star")
-                }
-                .sensoryFeedback(.impact, trigger: videoId)
-                .disabled(videoId == nil)
-
-                Menu {
-                    // Cycles off → shuffle → repeat queue → repeat one. Stays open so it can
-                    // be tapped repeatedly (Apple Music style) via menuActionDismissBehavior.
-                    Button {
-                        playerViewModel.cyclePlaybackMode()
-                    } label: {
-                        Label(playbackModeTitle, systemImage: playbackModeIcon)
-                    }
-                    .menuActionDismissBehavior(.disabled)
-
-                    if let sharedSong = SharedSong(savable: savableTrack), let shareURL = CisumLink.song(sharedSong).webURL() {
-                        ShareLink(item: shareURL) {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                        }
-                    }
-
-                    Button {
-                        isAddToPlaylistPresented = true
-                    } label: {
-                        Label("Add to Playlist", systemImage: "text.badge.plus")
-                    }
-                    .disabled(videoId == nil)
-
-                    Button {
-                        isEqualizerPresented = true
-                    } label: {
-                        Label("Equalizer", systemImage: "slider.vertical.3")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                }
-                .sheet(isPresented: $isAddToPlaylistPresented) {
-                    AddToPlaylistSheet(track: savableTrack)
-                }
-                .sheet(isPresented: $isEqualizerPresented) {
-                    NavigationStack { EqualizerView() }
-                        // The player's white title2 styling would otherwise carry into the sheet.
-                        .foregroundStyle(Color.primary)
-                        .font(.body)
-                        .presentationDetents([.medium, .large])
-                }
+                SongActionButtons(title: title, artist: artist, isExplicit: isExplicit, videoId: videoId)
             }
             .foregroundStyle(Color.white)
             .font(.title2)
@@ -166,13 +81,6 @@ struct NowPlayingSongInfo: View, Equatable {
         }
         .frame(height: 60)
         .padding(.top, 80)
-        .task(id: videoId) {
-            guard let savedLibrary, videoId != nil else {
-                isSaved = false
-                return
-            }
-            isSaved = await savedLibrary.isSaved(fingerprint: savableTrack.fingerprint)
-        }
     }
 }
 #endif

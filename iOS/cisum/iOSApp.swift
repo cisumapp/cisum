@@ -20,6 +20,7 @@ struct iOSApp: App {
 
     init() {
         PerfLog.info("cisum iOS app initializing")
+        MainThreadWatchdog.start()
         let timer = PerfLog.start("ios-app-init")
         self.cisum = cisumModule()
         PerfLog.end(timer)

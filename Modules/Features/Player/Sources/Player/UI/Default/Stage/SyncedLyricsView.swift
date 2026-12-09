@@ -22,6 +22,8 @@ struct SyncedLyricsView: View {
                         let active = isLineActive(line)
                         LyricLineView(
                             line: line,
+                            gapToNext: playerViewModel.syncedLyricsLines.indices.contains(index + 1)
+                                ? playerViewModel.syncedLyricsLines[index + 1].timestamp - line.timestamp : 0,
                             isActive: active,
                             // Capped where the styling stops changing, so a line change re-renders
                             // the few lines around it rather than every line of the song.
@@ -67,14 +69,17 @@ struct SyncedLyricsView: View {
 
 struct LyricLineView: View {
     let line: TimedLyricLine
+    /// Seconds to the next line, 0 for the last; bounds the sweep of a line with no word timing.
+    var gapToNext: TimeInterval = 0
     let isActive: Bool
     let distance: Int
     @Environment(PlayerViewModel.self) private var playerViewModel
+    @Environment(\.artworkTheme) private var artwork
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sung(line.syllables, fallback: line.text, dimmed: 1)
-                .font(.system(size: 34, weight: .heavy, design: .rounded))
+            sung(line.syllables ?? (isActive ? Self.estimatedSyllables(line.text, start: line.timestamp, gap: gapToNext) : nil), fallback: line.text, dimmed: 1)
+                .font(artwork ? .system(size: 32, weight: .bold) : .system(size: 34, weight: .heavy, design: .rounded))
             // Backing vocals sit under the line, smaller and quieter, as in Apple Music.
             if let background = line.backgroundSyllables, !background.isEmpty {
                 sung(background, fallback: Self.joined(background), dimmed: 0.7)
@@ -135,8 +140,29 @@ struct LyricLineView: View {
         return combinedText
     }
 
+    /// Word timing for a line that only has a start time, after vitrine's karaoke estimate: a line takes
+    /// about 350 ms plus 75 ms a letter, at least 60 % of the gap to the next line (but never more than
+    /// 1.8x the estimate, so a long instrumental after it does not stretch the last word), and never
+    /// longer than the gap. Each word gets its share by letters, plus 2 for the breath between words.
+    static func estimatedSyllables(_ text: String, start: TimeInterval, gap: TimeInterval) -> [LyricSyllable]? {
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return nil }
+        let letters = words.map { $0.filter { $0.isLetter || $0.isNumber }.count }
+        let weight = Double(letters.reduce(0, +) + 2 * words.count)
+        let estimate = 0.35 + 0.075 * Double(letters.reduce(0, +))
+        var sung = estimate
+        if gap > 0 { sung = min(max(gap * 0.6, estimate), estimate * 1.8, gap) }
+        var at = start
+        return words.enumerated().map { index, word in
+            let end = at + sung * Double(letters[index] + 2) / weight
+            defer { at = end }
+            return LyricSyllable(text: word, timestamp: at, endTime: end, isPartOfWord: false)
+        }
+    }
+
     private var opacityForDistance: Double {
-        switch distance {
+        if artwork { return 0.3 }
+        return switch distance {
         case 0: 1.0
         case 1: 0.5
         case 2: 0.25
@@ -145,7 +171,9 @@ struct LyricLineView: View {
     }
 
     private var blurForDistance: CGFloat {
-        switch distance {
+        // Figma: the lines around the active one are soft, not just dim.
+        if artwork { return min(CGFloat(distance) * 2.5, 7.5) }
+        return switch distance {
         case 0: 0
         case 1: 1.5
         case 2: 3.0

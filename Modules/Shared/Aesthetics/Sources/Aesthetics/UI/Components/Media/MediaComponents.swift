@@ -297,21 +297,53 @@ public struct MediaArtwork: View {
 // MARK: - Glass pills
 
 /// A capsule of glass holding a few controls, like the design's action pills.
+///
+/// The defaults are the 32 pt page pill. The Animated Artwork player passes 50 pt and bigger type,
+/// and a `width` equal to the height makes it a circle.
 public struct GlassPill<Content: View>: View {
+    let height: CGFloat
+    let width: CGFloat?
+    let spacing: CGFloat
+    let padding: CGFloat
+    let font: Font
+    let foreground: Color
+    /// Brightens the fill, for a toggle that is on.
+    let isOn: Bool
+    /// The clear glass variant, with no tint: for pills over a picture or video that should show
+    /// through. The regular glass frosts what is behind it, and the page tint greys it.
+    let clear: Bool
     @ViewBuilder let content: Content
 
-    public init(@ViewBuilder content: () -> Content) {
+    public init(
+        height: CGFloat = 32,
+        width: CGFloat? = nil,
+        spacing: CGFloat = 8,
+        padding: CGFloat = 10,
+        font: Font = .system(size: 11, weight: .medium),
+        foreground: Color = .secondary,
+        isOn: Bool = false,
+        clear: Bool = false,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.height = height
+        self.width = width
+        self.spacing = spacing
+        self.padding = padding
+        self.font = font
+        self.foreground = foreground
+        self.isOn = isOn
+        self.clear = clear
         self.content = content()
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: spacing) {
             content
         }
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 10)
-        .frame(height: 32)
+        .font(font)
+        .foregroundStyle(foreground)
+        .padding(.horizontal, width == nil ? padding : 0)
+        .frame(width: width, height: height)
         .background { pillBackground }
     }
 
@@ -319,12 +351,18 @@ public struct GlassPill<Content: View>: View {
     private var pillBackground: some View {
         let shape = Capsule(style: .continuous)
         if #available(iOS 26.0, macOS 26.0, *) {
-            shape.glassEffect(.regular, in: shape)
-                .overlay { shape.fill(Color.cisumBg.opacity(0.4)) }
-                .overlay { shape.strokeBorder(Color.cisumChromeSubtle, lineWidth: 1) }
-                .shadow(color: .black.opacity(0.3), radius: 2.5, y: 3)
+            shape.glassEffect(clear ? .clear : .regular, in: shape)
+                .overlay { if !clear { shape.fill(Color.cisumBg.opacity(0.4)) } }
+                .overlay { shape.fill(.white.opacity(isOn ? 0.25 : 0)) }
+                .overlay { shape.strokeBorder(clear ? .white.opacity(0.15) : Color.cisumChromeSubtle, lineWidth: 1) }
+                .shadow(color: .black.opacity(clear ? 0 : 0.3), radius: 2.5, y: 3)
+        } else if clear {
+            shape.fill(.ultraThinMaterial)
+                .overlay { shape.fill(.white.opacity(isOn ? 0.25 : 0)) }
+                .overlay { shape.strokeBorder(.white.opacity(0.15), lineWidth: 1) }
         } else {
             CisumGlassSurface(in: shape)
+                .overlay { shape.fill(.white.opacity(isOn ? 0.25 : 0)) }
         }
     }
 }

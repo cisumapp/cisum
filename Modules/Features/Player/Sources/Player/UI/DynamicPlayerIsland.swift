@@ -54,10 +54,10 @@ public struct DynamicPlayerIsland: View {
                             // horizontal swipe
                             if width > threshold {
                                 // right swipe
-                                playerViewModel.skipToNext()
+                                playerViewModel.skipToPrevious()
                             } else if width < -threshold {
                                 // left swipe
-                                playerViewModel.skipToPrevious()
+                                playerViewModel.skipToNext()
                             }
                         } else {
                             // vertical swipe

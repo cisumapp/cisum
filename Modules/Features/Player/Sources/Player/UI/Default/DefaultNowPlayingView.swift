@@ -4,19 +4,17 @@
 //
 //  cisum's own now-playing layout: the vinyl theme.
 //
-//  Renamed from NowPlayingView and moved here as the first player theme. Layout, spacing and
-//  every child view are unchanged — the differences from the original are that `import Models`
-//  no longer sits above the file header, the stage takes a single `NowPlayingMode` instead of two
-//  booleans, and a downcast of a value that was already the right type is gone.
-//
 
 #if os(iOS)
 import SwiftUI
-import Utilities
 
+/// The Vinyl theme's now-playing layer: the Animated Artwork layout over the record.
+///
+/// The record is the background (`PlayerBackground`) and stays where it is, the hero of the
+/// screen. Everything drawn on top, the stage for lyrics and the queue, the centred title, the
+/// glass action row, the progress bar and the transport, is the Animated Artwork theme's own view,
+/// so the two themes share one design language and differ only in what sits behind it.
 public struct DefaultNowPlayingView: View {
-    @Environment(PlayerViewModel.self) private var playerViewModel
-
     public var isPlayerExpanded: Bool
     public var size: CGSize
     public var namespace: Namespace.ID
@@ -28,36 +26,9 @@ public struct DefaultNowPlayingView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 12) {
-            header
-
-            NowPlayingArtwork(mode: playerViewModel.nowPlayingMode)
-
-            NowPlayingSongInfo(
-                title: playerViewModel.currentTitle,
-                artist: playerViewModel.currentArtist,
-                isExplicit: playerViewModel.isExplicit,
-                videoId: playerViewModel.currentVideoId
-            )
-
-            GeometryReader { proxy in
-                NowPlayingControls(size: proxy.size, safeArea: proxy.safeAreaInsets)
-            }
-        }
-        .padding(.horizontal, 15)
-        .padding(.top, AppConstants.safeAreaInsets.top)
-        .padding(.bottom, AppConstants.safeAreaInsets.bottom)
-    }
-}
-
-private extension DefaultNowPlayingView {
-    var header: some View {
-        Capsule()
-            .fill(.secondary.opacity(0.55))
-            .blendMode(.overlay)
-            .opacity(isPlayerExpanded ? 1 : 0)
-            .frame(width: 40, height: 5)
-            .offset(y: 10)
+        // 30 pt: with the safe area, the queue and lyrics start at the record's top edge, below the
+        // side discs' labels.
+        ArtworkNowPlayingView(isPlayerExpanded: isPlayerExpanded, size: size, namespace: namespace, stageTopInset: 30)
     }
 }
 #endif

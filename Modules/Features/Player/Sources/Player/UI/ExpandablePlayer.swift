@@ -289,6 +289,10 @@ private extension ExpandablePlayerInner {
                 size: size,
                 namespace: namespace
             )
+            // The stack is as wide as its widest child, and the hidden expanded layout is wider than
+            // the collapsed slot, so the pill ran about 10 pt past the tab bar's right edge on
+            // iOS 17/18. Cap it to the slot while collapsed.
+            .frame(maxWidth: isPlayerExpanded ? nil : max(size.width - collapsedHorizontalPadding * 2, 0))
             .opacity(isPlayerExpanded ? 1 : 0)
 
             ProgressTracker(progress: progressTrackState)

@@ -70,7 +70,10 @@ public actor MotionArtworkStore {
     }
 
     private nonisolated func missURL(_ key: String) -> URL {
-        directory.appendingPathComponent("\(key).miss")
+        // ponytail: `.miss2`, not `.miss`, so the misses the single-release lookup wrote (it missed
+        // most albums) are ignored rather than holding those albums back for a week. Bump again if
+        // the lookup changes what it can find.
+        directory.appendingPathComponent("\(key).miss2")
     }
 
     // MARK: Fetch
@@ -98,15 +101,31 @@ public actor MotionArtworkStore {
             data = try? await URLSession.shared.data(from: canvas).0
             PerfLog.info("MotionArtwork: Spotify Canvas for '\(request.title)' (\(data?.count ?? 0) bytes)")
         }
-        if data == nil,
-           let resolution = try? await itunes.resolveMotionArtwork(term: "\(request.album ?? request.title) \(request.artist)")
-        {
-            data = try? await Self.downloadHLS(resolution.sourceURL)
-            PerfLog.info("MotionArtwork: Apple Music motion artwork for '\(request.album ?? request.title)' (\(data?.count ?? 0) bytes)")
+        // The album name finds the album's video; the title is the fallback for a row whose album is
+        // missing or named the way YouTube files it rather than Apple.
+        var failed = false
+        let terms = [request.album, request.title].compactMap { $0 }.reduce(into: [String]()) { terms, name in
+            if !terms.contains(name) { terms.append(name) }
+        }
+        for name in terms where data == nil {
+            do {
+                if let resolution = try await itunes.resolveMotionArtwork(term: "\(name) \(request.artist)", artist: request.artist) {
+                    data = try await Self.downloadHLS(resolution.sourceURL)
+                    PerfLog.info("MotionArtwork: Apple Music motion artwork for '\(name)' (\(data?.count ?? 0) bytes)")
+                }
+            } catch {
+                failed = true
+                PerfLog.warning("MotionArtwork: Apple Music lookup for '\(name)' failed: \(error.localizedDescription)")
+            }
         }
 
         guard let data, !data.isEmpty else {
-            FileManager.default.createFile(atPath: missURL(key).path, contents: nil)
+            // Only a clean "no video" is remembered. A lookup that failed (offline, a timeout) is
+            // asked again next play rather than written off for a week.
+            if !failed {
+                PerfLog.info("MotionArtwork: none for '\(request.album ?? request.title)' by '\(request.artist)'")
+                FileManager.default.createFile(atPath: missURL(key).path, contents: nil)
+            }
             return nil
         }
         let file = videoURL(key)

@@ -39,6 +39,10 @@ public struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
+                    if playerThemeSettings.selected == .animatedArtwork {
+                        Toggle("ASCII Artwork", isOn: Bindable(playerThemeSettings).asciiArtwork)
+                    }
+
                     // add slider for managing vinyl speed
                 }
                 #endif

@@ -174,7 +174,8 @@ public extension PlayerViewModel {
                 title: ref.title,
                 subtitle: ref.artist,
                 artworkURL: ref.artworkURL,
-                isAutoplay: autoplayKeys.contains(key)
+                isAutoplay: autoplayKeys.contains(key),
+                analysisChip: TrackAnalysisLibrary.shared.analysis(for: ref)?.chip
             )
         }
     }
@@ -187,6 +188,8 @@ public extension PlayerViewModel {
         public let subtitle: String
         public let artworkURL: URL?
         public let isAutoplay: Bool
+        /// "128 · 8A" once the track is cached and analysed.
+        public let analysisChip: String?
     }
 
     func playQueueEntry(at index: Int) {

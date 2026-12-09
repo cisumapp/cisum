@@ -113,9 +113,11 @@ public struct RootView: View {
                     ))
                     .matchedTransitionSource(id: PlayerZoomID.miniPlayer, in: playerAnimationNamespace)
                     .contentShape(.rect)
-                    .highPriorityGesture(TapGesture().onEnded {
+                    // Not a high-priority gesture: that one beat the island's own play, pause and
+                    // skip buttons, so tapping them opened the player instead of acting.
+                    .onTapGesture {
                         isPlayerCoverPresented.toggle()
-                    })
+                    }
                 }
             } else {
                 iOSTabView(
