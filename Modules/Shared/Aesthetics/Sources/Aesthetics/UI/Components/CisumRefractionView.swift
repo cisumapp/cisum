@@ -160,14 +160,17 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         guard now - lastSearch > 0.25, let window else { return nil }
         lastSearch = now
         // The page is the view of a navigation controller. The tab bar and the mini player are
-        // drawn by the hosting view above it, so they are not in this snapshot.
-        let centre = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: window)
+        // drawn by the hosting view above it, so they are not in this snapshot. It may live in a
+        // different window than the glass (the player is hosted in an overlay window), so match
+        // in screen coordinates across every window of the scene.
+        let space = window.screen.coordinateSpace
+        let centre = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: space)
         var best: UIView?
         var bestArea: CGFloat = 0
         func visit(_ v: UIView) {
             if v === self { return }
             if v.next is UINavigationController, !v.isHidden, v.alpha > 0.01 {
-                let f = v.convert(v.bounds, to: window)
+                let f = v.convert(v.bounds, to: space)
                 if f.contains(centre), f.width * f.height > bestArea, !isDescendant(of: v) {
                     best = v; bestArea = f.width * f.height
                 }
@@ -175,7 +178,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
             }
             for s in v.subviews { visit(s) }
         }
-        visit(window)
+        for w in window.windowScene?.windows ?? [window] { visit(w) }
         source = best
         if let best { scrollViews = collectScrollViews(in: best) } else { scrollViews = [] }
         return best
@@ -196,7 +199,8 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
     private func capture(from source: UIView) -> Bool {
         guard let device else { return false }
         let scale = snapshotScale
-        let region = source.convert(bounds, from: self).insetBy(dx: -margin, dy: -margin)
+        let space = (window?.screen ?? UIScreen.main).coordinateSpace
+        let region = source.convert(convert(bounds, to: space), from: space).insetBy(dx: -margin, dy: -margin)
         let pw = Int((region.width * scale).rounded(.up)), ph = Int((region.height * scale).rounded(.up))
         guard pw > 0, ph > 0, pw < 4096, ph < 4096 else { return false }
 

@@ -19,12 +19,13 @@ public enum CisumGlassVariant: Sendable {
 
 /// Debug-only switches for the pre-26 tiers. Nothing here touches the iOS 26+ native path.
 enum CisumGlassPolicy {
-    /// Debug only: skip the private-API tier even when it is compiled in (`-cisumPublicGlassOnly YES`).
+    /// Skip the private-API tier even when it is compiled in. Debug builds only (`-cisumPublicGlassOnly YES`);
+    /// release builds always use it when `CISUM_PRIVATE_GLASS` is defined.
     static var publicOnly: Bool {
         #if DEBUG
         UserDefaults.standard.bool(forKey: "cisumPublicGlassOnly")
         #else
-        true
+        false
         #endif
     }
 

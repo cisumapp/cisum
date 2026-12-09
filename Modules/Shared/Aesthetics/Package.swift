@@ -23,9 +23,9 @@ let package = Package(
                 .product(name: "Kingfisher", package: "Kingfisher"),
             ],
             swiftSettings: [
-                // Private-API glass tier (CABackdropLayer / CAFilter). Debug builds only; release
-                // builds contain none of it. See CisumBackdropGlassView.swift.
-                .define("CISUM_PRIVATE_GLASS", .when(configuration: .debug)),
+                // Private-API glass tier (CABackdropLayer / CAFilter), on in every configuration
+                // by the owner's decision. Remove this line to build without it.
+                .define("CISUM_PRIVATE_GLASS"),
             ]
         ),
         .testTarget(

@@ -86,8 +86,7 @@ public struct ImportProgressToastView: View {
             .font(.subheadline.weight(.medium))
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(.ultraThinMaterial, in: Capsule())
-            .shadow(radius: 4, y: 2)
+            .cisumGlass(in: Capsule(style: .continuous))
     }
 
     private func show(_ text: String) {

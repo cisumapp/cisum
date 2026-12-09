@@ -31,8 +31,13 @@ struct PlayerBackground: View {
 
     var body: some View {
         ZStack {
-            Rectangle()
-                .fill(.bar)
+            if #unavailable(iOS 26.0), !isPlayerExpanded {
+                // The collapsed mini player on iOS 17/18: the same glass as the tab bar.
+                Color.clear.cisumGlass(in: Capsule(style: .continuous))
+            } else {
+                Rectangle()
+                    .fill(.bar)
+            }
 
             if canBeExpanded {
                 Rectangle()
