@@ -71,6 +71,8 @@ public struct MixEditor: Equatable, Sendable {
     /// Play the incoming track at the rate that lines its beats up with the outgoing one's.
     public private(set) var matchTempo: Bool
     public private(set) var preset: MixPreset
+    /// Lanes drawn by hand; a lane in here ignores its menu choice until the choice is made again.
+    public private(set) var curves: [Lane: LaneCurve] = [:]
 
     /// Starts from `recipe` if there is one, otherwise from AutoMix's plan, otherwise a plain fade at the end.
     public init(
@@ -96,9 +98,12 @@ public struct MixEditor: Equatable, Sendable {
         eq = start?.filter == .bassSwap ? .bassSwap : .off
         effect = start?.filter == .sweep ? .lowPass : (start?.effect ?? .none)
         matchTempo = start?.style == .beatBlend
+        if let c = start?.volumeCurve, c.isValid { curves[.volume] = c }
+        if let c = start?.eqCurve, c.isValid { curves[.eq] = c }
+        if let c = start?.effectCurve, c.isValid { curves[.effect] = c }
         preset = .custom
         if !availableMatch { matchTempo = false }
-        preset = recipe == nil || recipe?.origin == .auto ? (self.auto == nil ? .fade : .auto) : Self.preset(volume, eq, effect)
+        preset = recipe == nil || recipe?.origin == .auto ? (self.auto == nil ? .fade : .auto) : currentPreset
         if recipe == nil, self.auto == nil { applyLanes(.fade) }
         clamp()
     }
@@ -168,14 +173,44 @@ public struct MixEditor: Equatable, Sendable {
     /// A change of cue or length is no longer what AutoMix planned.
     private mutating func leaveAuto() { if preset == .auto { preset = .custom } }
 
-    public mutating func setVolume(_ new: VolumeShape) { volume = new; preset = Self.preset(volume, eq, effect) }
-    public mutating func setEQ(_ new: EQLane) { eq = new; preset = Self.preset(volume, eq, effect) }
-    public mutating func setEffect(_ new: EffectStyle) { effect = new; preset = Self.preset(volume, eq, effect) }
+    public mutating func setVolume(_ new: VolumeShape) { volume = new; curves[.volume] = nil; preset = currentPreset }
+    public mutating func setEQ(_ new: EQLane) { eq = new; curves[.eq] = nil; preset = currentPreset }
+    public mutating func setEffect(_ new: EffectStyle) { effect = new; curves[.effect] = nil; preset = currentPreset }
+
+    /// Draws one point of a lane's curve: `level` 0...1 at `index` of the outgoing or incoming
+    /// track. The first outgoing and last incoming point stay at 1. The lane then follows the drawn
+    /// curve instead of its menu choice.
+    public mutating func setNode(_ lane: Lane, outgoing: Bool, index: Int, level: Double) {
+        let last = LaneCurve.nodes - 1
+        guard (0 ... last).contains(index), outgoing ? index != 0 : index != last else { return }
+        var curve = nodes(lane)
+        let value = Float(min(max(level, 0), 1))
+        if outgoing { curve.outgoing[index] = value } else { curve.incoming[index] = value }
+        curves[lane] = curve
+        preset = .custom
+    }
+
+    /// The lane's curves as nodes: the drawn ones, or its shape sampled at the same points.
+    public func nodes(_ lane: Lane) -> LaneCurve {
+        if let drawn = curves[lane] { return drawn }
+        let samples = (0 ..< LaneCurve.nodes).map { shapeCurve(lane, at: Double($0) / Double(LaneCurve.nodes - 1)) }
+        return LaneCurve(outgoing: samples.map { Float($0.outgoing) }, incoming: samples.map { Float($0.incoming) })
+    }
+
+    private var currentPreset: MixPreset {
+        guard curves.isEmpty else { return .custom }
+        return Self.preset(volume, eq, effect)
+    }
 
     /// The in-overlap curve of each lane for the editor to draw: level 0...1 of the outgoing and
     /// incoming track at `t`, 0...1 across the overlap. A drawing aid, not what the engine runs
     /// (the engine ramps volume in segments and sweeps filters in the tap).
     public func curve(_ lane: Lane, at t: Double) -> (outgoing: Double, incoming: Double) {
+        guard let drawn = curves[lane] else { return shapeCurve(lane, at: t) }
+        return (Double(drawn.level(drawn.outgoing, at: t)), Double(drawn.level(drawn.incoming, at: t)))
+    }
+
+    private func shapeCurve(_ lane: Lane, at t: Double) -> (outgoing: Double, incoming: Double) {
         switch lane {
         case .volume:
             if volume == .hold { return (t > 1 - 0.4 / max(overlap, 0.4) ? max(1 - (t - (1 - 0.4 / max(overlap, 0.4))) / (0.4 / max(overlap, 0.4)), 0) : 1, 1) }
@@ -203,6 +238,7 @@ public struct MixEditor: Equatable, Sendable {
     }
 
     public mutating func setPreset(_ new: MixPreset) {
+        if new != .custom { curves = [:] }
         switch new {
         case .custom: break
         case .fade, .blend:
@@ -275,7 +311,8 @@ public struct MixEditor: Equatable, Sendable {
         let spec = TransitionSpec(
             style: matchTempo ? .beatBlend : .equalPower, overlap: overlap, startTime: outCue, incomingCue: inCue,
             incomingRate: Float(incomingRate), incomingGain: gain,
-            filter: eq == .bassSwap ? .bassSwap : .none, volume: volume, effect: effect
+            filter: eq == .bassSwap ? .bassSwap : .none, volume: volume, effect: effect,
+            volumeCurve: curves[.volume], eqCurve: curves[.eq], effectCurve: curves[.effect]
         )
         return MixRecipe(from: fromKey, to: toKey, spec: spec, origin: .edited)
     }

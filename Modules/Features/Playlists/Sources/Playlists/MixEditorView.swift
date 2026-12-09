@@ -212,7 +212,10 @@ struct MixEditorView: View {
                 Spacer()
                 laneMenu(lane)
             }
-            CurveBox(editor: editor, lane: lane, tint: tint).frame(height: 54)
+            CurveBox(editor: editor, lane: lane, tint: tint) { outgoing, index, level in
+                editor.setNode(lane, outgoing: outgoing, index: index, level: level)
+            }
+            .frame(height: 64)
         }
     }
 
@@ -341,24 +344,65 @@ private struct WaveRow: View {
 }
 
 /// The two songs' curves for one lane across the overlap: the outgoing one solid, the incoming
-/// one lighter.
+/// one lighter. Drag a point up or down to draw the curve; the first outgoing and last incoming
+/// point are fixed at full.
 private struct CurveBox: View {
     let editor: MixEditor
     let lane: MixEditor.Lane
     let tint: Color
+    let onNode: (_ outgoing: Bool, _ index: Int, _ level: Double) -> Void
+
+    @State private var active: (outgoing: Bool, index: Int)?
+
+    private static let inset = 0.12
+
+    /// A level's y in the box, and back.
+    private func y(_ level: Double, _ height: CGFloat) -> CGFloat { height * (Self.inset + (1 - 2 * Self.inset) * (1 - level)) }
+    private func level(_ y: CGFloat, _ height: CGFloat) -> Double { 1 - (Double(y / height) - Self.inset) / (1 - 2 * Self.inset) }
 
     var body: some View {
-        Canvas { context, size in
-            for outgoing in [true, false] {
-                var path = Path()
-                for step in 0 ... 48 {
-                    let t = Double(step) / 48
-                    let level = outgoing ? editor.curve(lane, at: t).outgoing : editor.curve(lane, at: t).incoming
-                    let point = CGPoint(x: size.width * t, y: size.height * (0.1 + 0.8 * (1 - level)))
-                    if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        GeometryReader { geometry in
+            let size = geometry.size
+            let nodes = editor.nodes(lane)
+            let last = LaneCurve.nodes - 1
+            let x = { (index: Int) -> CGFloat in size.width * CGFloat(index) / CGFloat(last) }
+            Canvas { context, size in
+                for outgoing in [true, false] {
+                    var path = Path()
+                    for step in 0 ... 48 {
+                        let t = Double(step) / 48
+                        let level = outgoing ? editor.curve(lane, at: t).outgoing : editor.curve(lane, at: t).incoming
+                        let point = CGPoint(x: size.width * t, y: y(level, size.height))
+                        if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    }
+                    context.stroke(path, with: .color(tint.opacity(outgoing ? 1 : 0.55)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    let levels = outgoing ? nodes.outgoing : nodes.incoming
+                    for index in 0 ... last {
+                        let fixed = outgoing ? index == 0 : index == last
+                        let dot = CGRect(x: x(index) - 5, y: y(Double(levels[index]), size.height) - 5, width: 10, height: 10)
+                        context.fill(Path(ellipseIn: dot), with: .color(fixed ? tint.opacity(0.3) : tint.opacity(outgoing ? 1 : 0.7)))
+                    }
                 }
-                context.stroke(path, with: .color(tint.opacity(outgoing ? 1 : 0.55)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    if active == nil {
+                        // The nearest point of either curve to where the finger landed.
+                        var best: (outgoing: Bool, index: Int, distance: CGFloat)?
+                        for outgoing in [true, false] {
+                            let levels = outgoing ? nodes.outgoing : nodes.incoming
+                            for index in 0 ... last where outgoing ? index != 0 : index != last {
+                                let dx = x(index) - value.startLocation.x, dy = y(Double(levels[index]), size.height) - value.startLocation.y
+                                let distance = dx * dx + dy * dy
+                                if distance < (best?.distance ?? .infinity) { best = (outgoing, index, distance) }
+                            }
+                        }
+                        active = best.map { ($0.outgoing, $0.index) }
+                    }
+                    if let active { onNode(active.outgoing, active.index, level(value.location.y, size.height)) }
+                }
+                .onEnded { _ in active = nil })
         }
         .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.5)))
     }

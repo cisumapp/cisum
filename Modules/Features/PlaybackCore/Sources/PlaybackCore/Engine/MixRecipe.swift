@@ -30,6 +30,9 @@ public struct MixRecipe: Codable, Equatable, Sendable {
     /// Optional so recipes stored before these lanes existed still decode: `nil` is the old behaviour.
     public var volume: VolumeShape?
     public var effect: EffectStyle?
+    public var volumeCurve: LaneCurve?
+    public var eqCurve: LaneCurve?
+    public var effectCurve: LaneCurve?
     public var origin: Origin
 
     public init(from fromKey: String, to toKey: String, spec: TransitionSpec, origin: Origin = .auto) {
@@ -44,6 +47,9 @@ public struct MixRecipe: Codable, Equatable, Sendable {
         filter = spec.filter
         volume = spec.volume == .fade ? nil : spec.volume
         effect = spec.effect == .none ? nil : spec.effect
+        volumeCurve = spec.volumeCurve
+        eqCurve = spec.eqCurve
+        effectCurve = spec.effectCurve
         self.origin = origin
     }
 
@@ -51,7 +57,8 @@ public struct MixRecipe: Codable, Equatable, Sendable {
         TransitionSpec(
             style: style, overlap: overlap, startTime: startTime, incomingCue: incomingCue,
             incomingRate: incomingRate, incomingGain: incomingGain, filter: filter,
-            volume: volume ?? .fade, effect: effect ?? .none
+            volume: volume ?? .fade, effect: effect ?? .none,
+            volumeCurve: volumeCurve, eqCurve: eqCurve, effectCurve: effectCurve
         )
     }
 }

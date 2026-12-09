@@ -42,6 +42,13 @@ public struct TransitionSpec: Equatable, Sendable {
     public var volume: VolumeShape
     /// An effect on both tracks across the overlap (the editor's Effect lane), on top of `filter`.
     public var effect: EffectStyle
+    /// Hand-drawn curves; when set they replace the lane's shape (`volume`, the bass swap, `effect`).
+    public var volumeCurve: LaneCurve?
+    public var eqCurve: LaneCurve?
+    public var effectCurve: LaneCurve?
+
+    /// Whether the tap has anything to run.
+    public var usesFilters: Bool { filter != .none || effect != .none || eqCurve != nil || effectCurve != nil }
 
     public init(
         style: Style? = nil,
@@ -52,7 +59,10 @@ public struct TransitionSpec: Equatable, Sendable {
         incomingGain: Float = 1,
         filter: FilterStyle = .none,
         volume: VolumeShape = .fade,
-        effect: EffectStyle = .none
+        effect: EffectStyle = .none,
+        volumeCurve: LaneCurve? = nil,
+        eqCurve: LaneCurve? = nil,
+        effectCurve: LaneCurve? = nil
     ) {
         self.overlap = max(overlap, 0)
         self.style = style ?? (self.overlap > 0 ? .equalPower : .gapless)
@@ -63,9 +73,38 @@ public struct TransitionSpec: Equatable, Sendable {
         self.filter = filter
         self.volume = volume
         self.effect = effect
+        self.volumeCurve = volumeCurve
+        self.eqCurve = eqCurve
+        self.effectCurve = effectCurve
     }
 
     public static let gapless = TransitionSpec(overlap: 0)
+}
+
+/// A lane's two curves drawn by hand: each track's level (0...1) at `nodes` evenly spaced points
+/// across the overlap, joined by straight lines. The first outgoing and the last incoming node are
+/// 1 (nothing changes before the overlap or is left cut after it), which the editor enforces and
+/// `isValid` checks.
+public struct LaneCurve: Equatable, Sendable, Codable {
+    public static let nodes = 9
+    public var outgoing: [Float]
+    public var incoming: [Float]
+
+    public init(outgoing: [Float], incoming: [Float]) {
+        self.outgoing = outgoing
+        self.incoming = incoming
+    }
+
+    public var isValid: Bool { outgoing.count == Self.nodes && incoming.count == Self.nodes }
+
+    /// `values` at `t`, 0...1 across the overlap.
+    public func level(_ values: [Float], at t: Double) -> Float {
+        guard values.count == Self.nodes else { return 1 }
+        let position = min(max(t, 0), 1) * Double(Self.nodes - 1)
+        let low = min(Int(position), Self.nodes - 2)
+        let fraction = Float(position - Double(low))
+        return values[low] + (values[low + 1] - values[low]) * fraction
+    }
 }
 
 /// How the two tracks' volume moves across an overlap.
@@ -105,6 +144,26 @@ struct VolumeRamp: Equatable, Sendable {
         guard duration > 0 else { return ([], []) }
         let length = min(tail, duration)
         return ([VolumeRamp(from: outgoingGain, to: 0, start: outgoingStart + duration - length, duration: length)], [])
+    }
+
+    /// A hand-drawn volume curve as one ramp per segment, in the same terms as `fade`.
+    static func curve(
+        _ curve: LaneCurve,
+        over duration: Double,
+        outgoingStart: Double,
+        incomingStart: Double = 0,
+        outgoingGain: Float = 1,
+        incomingGain: Float = 1,
+        incomingSpeed: Double = 1
+    ) -> (outgoing: [VolumeRamp], incoming: [VolumeRamp]) {
+        guard duration > 0, curve.isValid else { return ([], []) }
+        let step = duration / Double(LaneCurve.nodes - 1)
+        var outgoing: [VolumeRamp] = [], incoming: [VolumeRamp] = []
+        for k in 0 ..< LaneCurve.nodes - 1 {
+            outgoing.append(VolumeRamp(from: curve.outgoing[k] * outgoingGain, to: curve.outgoing[k + 1] * outgoingGain, start: outgoingStart + Double(k) * step, duration: step))
+            incoming.append(VolumeRamp(from: curve.incoming[k] * incomingGain, to: curve.incoming[k + 1] * incomingGain, start: incomingStart + Double(k) * step * incomingSpeed, duration: step * incomingSpeed))
+        }
+        return (outgoing, incoming)
     }
 
     /// The fade as short ramps, `start` seconds into each item: the outgoing item from full to

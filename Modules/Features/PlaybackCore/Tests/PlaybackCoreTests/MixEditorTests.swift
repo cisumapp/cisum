@@ -152,4 +152,49 @@ struct MixEditorTests {
         let rate = e.incomingRate
         #expect(abs(e.windowTime(position: e.inCue + 2 * rate, isOutgoing: false) - 2) < 1e-9)
     }
+
+    @Test("drawing a node starts from the lane's shape, keeps the end nodes at 1, and survives a store round trip")
+    func drawnCurve() throws {
+        var e = editor(analysis(bpm: 120), analysis(bpm: 90))
+        e.setNode(.volume, outgoing: true, index: 4, level: 0.9)
+        #expect(e.preset == .custom)
+        let curve = try #require(e.recipe.spec.volumeCurve)
+        #expect(abs(curve.outgoing[4] - 0.9) < 1e-6)
+        // Untouched nodes are the fade's values.
+        #expect(abs(Double(curve.incoming[2]) - sin(0.25 * .pi / 2)) < 1e-5)
+        e.setNode(.volume, outgoing: true, index: 0, level: 0.2)
+        e.setNode(.volume, outgoing: false, index: LaneCurve.nodes - 1, level: 0.2)
+        #expect(e.nodes(.volume).outgoing[0] == 1 && e.nodes(.volume).incoming[LaneCurve.nodes - 1] == 1)
+        var book = MixBook()
+        book.set(e.recipe)
+        let again = editor(analysis(bpm: 120), analysis(bpm: 90), recipe: MixBook(data: book.data).recipe(from: "a", to: "b"))
+        #expect(again.curves[.volume] == e.curves[.volume] && again.preset == .custom)
+        // Choosing a shape again takes the lane back from the drawing.
+        e.setVolume(.hold)
+        #expect(e.curves[.volume] == nil && e.recipe.spec.volumeCurve == nil)
+    }
+
+    @Test("a drawn volume curve becomes one ramp per segment, over the whole overlap")
+    func drawnRamps() {
+        let c = LaneCurve(outgoing: [1, 1, 0.5, 0.5, 0, 0, 0, 0, 0], incoming: [0, 0, 0, 0, 0.5, 1, 1, 1, 1])
+        let r = VolumeRamp.curve(c, over: 8, outgoingStart: 100, incomingStart: 2, incomingSpeed: 0.5)
+        #expect(r.outgoing.count == 8 && r.incoming.count == 8)
+        #expect(r.outgoing[7].start + r.outgoing[7].duration == 108)
+        #expect(abs(r.incoming[7].start + r.incoming[7].duration - (2 + 8 * 0.5)) < 1e-9)
+        #expect(r.outgoing[2].from == 0.5 && r.outgoing[2].to == 0.5)
+        #expect(VolumeRamp.curve(LaneCurve(outgoing: [1], incoming: [1]), over: 8, outgoingStart: 0).outgoing.isEmpty)
+    }
+
+    @Test("drawn EQ and effect curves become cutoff sweeps; a flat cut still filters")
+    func drawnFilters() {
+        let down: [Float] = [1, 1, 0.5, 0, 0, 0, 0, 0, 0], up: [Float] = [0, 0, 0, 0, 0, 0.5, 1, 1, 1]
+        let f = FilterAutomation.transition(.none, eqCurve: LaneCurve(outgoing: down, incoming: up), over: 8, outgoingStart: 100)
+        #expect(!f.outgoing.highPass.isEmpty && f.outgoing.lowPass.isEmpty)
+        #expect(f.outgoing.highPass.last!.to == FilterAutomation.bassCut)
+        #expect(f.incoming.highPass.last!.to == FilterAutomation.openHighPass)
+        let flat = FilterAutomation.transition(.none, effectCurve: LaneCurve(outgoing: [1] + Array(repeating: 0.5, count: 8), incoming: Array(repeating: 0.5, count: 8) + [1]), over: 8, outgoingStart: 0)
+        #expect(!flat.incoming.lowPass.isEmpty)
+        let open = FilterAutomation.transition(.none, effectCurve: LaneCurve(outgoing: Array(repeating: 1, count: 9), incoming: Array(repeating: 1, count: 9)), over: 8, outgoingStart: 0)
+        #expect(open.outgoing.lowPass.isEmpty && open.incoming.lowPass.isEmpty)
+    }
 }

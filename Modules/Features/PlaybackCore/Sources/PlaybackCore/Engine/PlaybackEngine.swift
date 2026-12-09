@@ -209,7 +209,7 @@ public final class PlaybackEngine {
         // Both items' audio tracks are loaded ahead, so the handover can set their volume ramps in
         // the same instant it starts rather than waiting on a load.
         if transition.overlap > 0 {
-            loadMixes(of: [next, player.currentItem], tapped: transition.filter != .none || transition.effect != .none)
+            loadMixes(of: [next, player.currentItem], tapped: transition.usesFilters)
         }
     }
 
@@ -228,7 +228,7 @@ public final class PlaybackEngine {
         preparedTransition = transition
         if transition.style == .beatBlend { idle.currentItem?.audioTimePitchAlgorithm = .spectral }
         if transition.overlap > 0 {
-            loadMixes(of: [idle.currentItem, player.currentItem], tapped: transition.filter != .none || transition.effect != .none)
+            loadMixes(of: [idle.currentItem, player.currentItem], tapped: transition.usesFilters)
         }
     }
 
@@ -438,24 +438,32 @@ public final class PlaybackEngine {
         let cue = aligned ? plan.incomingCue : incoming.currentTime().seconds
         // Turned down to match the track it follows; the cut stays after the fade, for the whole track.
         incomingMix.setBaseGain(plan.incomingGain)
-        let ramps = plan.volume == .hold
-            ? VolumeRamp.hold(over: fade, outgoingStart: start, outgoingGain: outgoingMix.baseGain)
-            : VolumeRamp.fade(
-                over: fade, outgoingStart: start, incomingStart: cue,
-                outgoingGain: outgoingMix.baseGain, incomingGain: plan.incomingGain,
-                incomingSpeed: aligned ? Double(plan.incomingRate) : 1
+        let speed = aligned ? Double(plan.incomingRate) : 1
+        let ramps: (outgoing: [VolumeRamp], incoming: [VolumeRamp])
+        if let drawn = plan.volumeCurve, drawn.isValid {
+            ramps = VolumeRamp.curve(
+                drawn, over: fade, outgoingStart: start, incomingStart: cue,
+                outgoingGain: outgoingMix.baseGain, incomingGain: plan.incomingGain, incomingSpeed: speed
             )
+        } else if plan.volume == .hold {
+            ramps = VolumeRamp.hold(over: fade, outgoingStart: start, outgoingGain: outgoingMix.baseGain)
+        } else {
+            ramps = VolumeRamp.fade(
+                over: fade, outgoingStart: start, incomingStart: cue,
+                outgoingGain: outgoingMix.baseGain, incomingGain: plan.incomingGain, incomingSpeed: speed
+            )
+        }
         outgoingMix.setRamps(ramps.outgoing)
         incomingMix.setRamps(ramps.incoming)
-        if plan.filter != .none || plan.effect != .none {
+        if plan.usesFilters {
             let filters = FilterAutomation.transition(
-                plan.filter, effect: plan.effect, over: fade, outgoingStart: start, incomingStart: cue,
+                plan.filter, effect: plan.effect, eqCurve: plan.eqCurve, effectCurve: plan.effectCurve, over: fade, outgoingStart: start, incomingStart: cue,
                 incomingSpeed: aligned ? Double(plan.incomingRate) : 1
             )
             outgoingMix.setFilters(filters.outgoing)
             incomingMix.setFilters(filters.incoming)
         }
-        PerfLog.info("[AUTOMIX] ramps applied: volume \(plan.volume.rawValue), filter \(plan.filter.rawValue), effect \(plan.effect.rawValue), over \(String(format: "%.1f", fade)) s")
+        PerfLog.info("[AUTOMIX] ramps applied: volume \(plan.volume.rawValue), filter \(plan.filter.rawValue), effect \(plan.effect.rawValue), drawn curves volume \(plan.volumeCurve != nil) eq \(plan.eqCurve != nil) effect \(plan.effectCurve != nil), over \(String(format: "%.1f", fade)) s")
         rampedFade = (start, fade)
         return true
     }

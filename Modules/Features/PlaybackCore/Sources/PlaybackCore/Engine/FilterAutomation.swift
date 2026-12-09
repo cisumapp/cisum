@@ -68,6 +68,8 @@ struct FilterAutomation: Equatable, Sendable {
     static func transition(
         _ style: FilterStyle,
         effect: EffectStyle = .none,
+        eqCurve: LaneCurve? = nil,
+        effectCurve: LaneCurve? = nil,
         over duration: Double,
         outgoingStart: Double,
         incomingStart: Double = 0,
@@ -79,7 +81,40 @@ struct FilterAutomation: Equatable, Sendable {
             out.lowPass.append(FilterSweep(from: openLowPass, to: sweepFloor, start: outgoingStart, duration: duration))
             into.lowPass.append(FilterSweep(from: sweepFloor, to: openLowPass, start: incomingStart, duration: duration * incomingSpeed))
         }
+        // Drawn curves replace the lane's shape: EQ is the high-pass (bass), effect the low-pass.
+        let step = duration / Double(LaneCurve.nodes - 1)
+        if let curve = eqCurve, curve.isValid {
+            out.highPass = sweeps(curve.outgoing, start: outgoingStart, step: step, cutoff: bassCutoff)
+            into.highPass = sweeps(curve.incoming, start: incomingStart, step: step * incomingSpeed, cutoff: bassCutoff)
+        }
+        if let curve = effectCurve, curve.isValid {
+            out.lowPass = sweeps(curve.outgoing, start: outgoingStart, step: step, cutoff: lowPassCutoff)
+            into.lowPass = sweeps(curve.incoming, start: incomingStart, step: step * incomingSpeed, cutoff: lowPassCutoff)
+        }
         return (out, into)
+    }
+
+    /// High-pass cutoff for an EQ level: 1 keeps the bass, 0 cuts it at `bassCut`.
+    static func bassCutoff(_ level: Float) -> Float {
+        level >= 1 ? openHighPass : openHighPass * pow(bassCut / openHighPass, 1 - max(level, 0))
+    }
+
+    /// Low-pass cutoff for an effect level: 1 is open, 0 is closed down to `sweepFloor`.
+    static func lowPassCutoff(_ level: Float) -> Float {
+        level >= 1 ? openLowPass : sweepFloor * pow(openLowPass / sweepFloor, max(level, 0))
+    }
+
+    /// One sweep per stretch of a drawn curve that moves. A curve that never moves but sits away from
+    /// open still needs a (flat) sweep, or the filter would be bypassed.
+    static func sweeps(_ levels: [Float], start: Double, step: Double, cutoff: (Float) -> Float) -> [FilterSweep] {
+        let found: [FilterSweep] = (0 ..< levels.count - 1).compactMap { k in
+            let from = cutoff(levels[k]), to = cutoff(levels[k + 1])
+            return from == to ? nil : FilterSweep(from: from, to: to, start: start + Double(k) * step, duration: step)
+        }
+        if found.isEmpty, let level = levels.first, cutoff(level) != cutoff(1) {
+            return [FilterSweep(from: cutoff(level), to: cutoff(level), start: start, duration: step)]
+        }
+        return found
     }
 
     private static func transition(
