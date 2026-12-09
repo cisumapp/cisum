@@ -32,6 +32,9 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
     @State private var lastDragOffset: CGFloat?
     @State private var lastVisibleSelection: SelectionValue?
 
+    @State private var squash: CGFloat = 0
+    @Environment(\.colorScheme) private var colorScheme
+
     @FocusState private var isKeyboardActive: Bool
 
     private var isSearchExpanded: Bool {
@@ -86,19 +89,9 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
                             }
                         }
                         .background(alignment: .leading) {
-                            ZStack {
-                                Capsule(style: .continuous)
-                                    .stroke(Color.cisumChromeBorder, lineWidth: 3)
-                                    .opacity(isActive ? 1 : 0)
-
-                                Capsule(style: .continuous)
-                                    .fill(.background)
-                            }
-                            .compositingGroup()
-                            .frame(width: tabItemWidth, height: tabItemHeight)
-                            .scaleEffect(isActive ? 1.3 : 1)
-                            .offset(x: isSearchExpanded ? 0 : dragOffset)
-                            .opacity(isSearchExpanded ? 0 : 1)
+                            selectionLens(width: tabItemWidth, height: tabItemHeight)
+                                .offset(x: isSearchExpanded ? 0 : dragOffset)
+                                .opacity(isSearchExpanded ? 0 : 1)
                         }
                         .padding(isSearchExpanded ? 0 : 3)
                         .background(tabBarBackground())
@@ -222,11 +215,14 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
         // and the selected tab vanished on its own highlight. The highlight marks the selection.
         .foregroundStyle(activeTab == tab.value ? Color.textPrimary : Color.textSecondary)
         .frame(width: width, height: height)
+        // The lens magnifies what sits under it while pressed.
+        .scaleEffect(isActive && !isSearchExpanded && Int((dragOffset / max(width, 1)).rounded()) == visibleTabs.firstIndex(where: { $0.value == tab.value }) ? 1.15 : 1)
         .contentShape(.capsule)
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .updating($isActive, body: { _, out, _ in out = true })
                 .onChanged { value in
+                    squash = min(abs(value.velocity.width) / 1200, 1)
                     let xOffset = value.translation.width
                     if let lastDragOffset {
                         let newDragOffset = xOffset + lastDragOffset
@@ -236,6 +232,7 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
                     }
                 }
                 .onEnded { _ in
+                    squash = 0
                     lastDragOffset = nil
                     let landingIndex = Int((dragOffset / width).rounded())
                     if visibleTabs.indices.contains(landingIndex) {
@@ -259,6 +256,24 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
                 }
         )
         .geometryGroup()
+    }
+
+    /// The selected-tab lens. At rest a faint translucent capsule (Telegram's resting values: white 10%
+    /// in dark, black 7.5% in light). Pressed, it lifts into a clear glass bubble that bends the page
+    /// under it, and while it is dragged it squashes and stretches with the finger's speed.
+    private func selectionLens(width: CGFloat, height: CGFloat) -> some View {
+        let shape = Capsule(style: .continuous)
+        let lift: CGFloat = isActive ? 1.2 : 1
+        let stretch = 1 + 0.2 * squash
+        return ZStack {
+            shape.fill(colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.075))
+                .opacity(isActive ? 0 : 1)
+            CisumGlassSurface(in: shape, variant: .clear)
+                .opacity(isActive ? 1 : 0)
+        }
+        .frame(width: width, height: height)
+        .scaleEffect(x: lift * stretch, y: lift / stretch)
+        .animation(.spring(response: 0.3, dampingFraction: 0.55), value: squash)
     }
 
     private func tabBarBackground() -> some View {

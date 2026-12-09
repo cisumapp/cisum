@@ -149,14 +149,20 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
                         cornerRadius: radius,
                         blur: CGFloat(CisumGlassPolicy.tune("cisumGlassBlur", 2)),
                         saturation: CGFloat(CisumGlassPolicy.tune("cisumGlassSat", 1.05)),
-                        bend: CGFloat(CisumGlassPolicy.tune("cisumGlassBend", 16)),
-                        bendBand: 20
+                        bend: CGFloat(CisumGlassPolicy.tune("cisumGlassBend", variant == .clear ? 24 : 16)),
+                        bendBand: variant == .clear ? 26 : 20
                     ))
                     // The lift. Measured on the system glass: about 13% white per layer in dark,
                     // invisible over a bright page in light.
                     shape.fill(Color.white.opacity(CisumGlassPolicy.tune("cisumGlassLift", variant == .regular ? (isDark ? 0.13 : 0.28) : 0.05)))
                     // A hairline rim, nothing more.
-                    CisumRimRepresentable(style: .init(cornerRadius: radius, rim: isDark ? 0.30 : 0.55, fringe: isDark ? 0.10 : 0.15, shade: 0.10, gloss: 0))
+                    // The clear variant is the lifted lens: it has no body tint, so the rim carries it.
+                    CisumRimRepresentable(style: .init(
+                        cornerRadius: radius,
+                        rim: variant == .clear ? (isDark ? 0.55 : 0.75) : (isDark ? 0.30 : 0.55),
+                        fringe: variant == .clear ? 0.22 : (isDark ? 0.10 : 0.15),
+                        shade: variant == .clear ? 0.2 : 0.10,
+                        gloss: 0))
                 }
                 .clipShape(shape)
             } else { publicStack }
