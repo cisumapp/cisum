@@ -70,9 +70,9 @@ extension TrackAnalysis {
 
     /// Below this the tempo is probably a guess (X0: wrong readings scored 0.39 to 0.53, so this
     /// only hides the clearly aimless ones).
-    static let minimumTempoStrength = 0.3
+    public static let minimumTempoStrength = 0.3
     /// Below this the key is ambiguous (X0: about half of real tracks were under 0.5).
-    static let minimumKeyConfidence = 0.5
+    public static let minimumKeyConfidence = 0.5
 
     /// "128 · 8A" for a row, leaving out whichever half is not trustworthy; `nil` if neither is.
     public var chip: String? {

@@ -67,12 +67,28 @@ struct FilterAutomation: Equatable, Sendable {
     /// `incomingSpeed` is the incoming track's playback rate: its timeline passes that much faster.
     static func transition(
         _ style: FilterStyle,
+        effect: EffectStyle = .none,
         over duration: Double,
         outgoingStart: Double,
         incomingStart: Double = 0,
         incomingSpeed: Double = 1
     ) -> (outgoing: FilterAutomation, incoming: FilterAutomation) {
         guard duration > 0 else { return (FilterAutomation(), FilterAutomation()) }
+        var (out, into) = transition(style, over: duration, outgoingStart: outgoingStart, incomingStart: incomingStart, incomingSpeed: incomingSpeed)
+        if effect == .lowPass {
+            out.lowPass.append(FilterSweep(from: openLowPass, to: sweepFloor, start: outgoingStart, duration: duration))
+            into.lowPass.append(FilterSweep(from: sweepFloor, to: openLowPass, start: incomingStart, duration: duration * incomingSpeed))
+        }
+        return (out, into)
+    }
+
+    private static func transition(
+        _ style: FilterStyle,
+        over duration: Double,
+        outgoingStart: Double,
+        incomingStart: Double,
+        incomingSpeed: Double
+    ) -> (outgoing: FilterAutomation, incoming: FilterAutomation) {
         switch style {
         case .none:
             return (FilterAutomation(), FilterAutomation())

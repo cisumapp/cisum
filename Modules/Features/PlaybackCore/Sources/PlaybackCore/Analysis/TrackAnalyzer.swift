@@ -55,7 +55,14 @@ public enum TrackAnalyzer {
 
     // MARK: - Decoding
 
-    static func decode(_ url: URL) async throws -> [Float] {
+    /// Peaks of `length` seconds from `start`, for the editor's zoomed waveform: decoded on demand
+    /// because the 600 whole-track peaks are far too coarse to place a beat. Empty if unreadable.
+    public static func windowPeaks(url: URL, start: Double, length: Double, count: Int) async -> [UInt8] {
+        guard length > 0, let samples = try? await decode(url, from: max(start, 0), length: length) else { return [] }
+        return peaks(of: samples, count: count)
+    }
+
+    static func decode(_ url: URL, from start: Double? = nil, length: Double? = nil) async throws -> [Float] {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return [] }
         let reader = try AVAssetReader(asset: asset)
@@ -68,6 +75,9 @@ public enum TrackAnalyzer {
             AVNumberOfChannelsKey: 1,
             AVSampleRateKey: TempoAnalyzer.sampleRate,
         ])
+        if let start, let length {
+            reader.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), duration: CMTime(seconds: length, preferredTimescale: 600))
+        }
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
         var samples: [Float] = []

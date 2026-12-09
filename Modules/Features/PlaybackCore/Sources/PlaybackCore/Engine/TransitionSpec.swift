@@ -38,6 +38,10 @@ public struct TransitionSpec: Equatable, Sendable {
     public var incomingGain: Float
     /// Filters that move during the overlap, run in the tap (`FilterAutomation`).
     public var filter: FilterStyle
+    /// The shape of the two tracks' volume across the overlap (the Mixing editor's Volume lane).
+    public var volume: VolumeShape
+    /// An effect on both tracks across the overlap (the editor's Effect lane), on top of `filter`.
+    public var effect: EffectStyle
 
     public init(
         style: Style? = nil,
@@ -46,7 +50,9 @@ public struct TransitionSpec: Equatable, Sendable {
         incomingCue: Double = 0,
         incomingRate: Float = 1,
         incomingGain: Float = 1,
-        filter: FilterStyle = .none
+        filter: FilterStyle = .none,
+        volume: VolumeShape = .fade,
+        effect: EffectStyle = .none
     ) {
         self.overlap = max(overlap, 0)
         self.style = style ?? (self.overlap > 0 ? .equalPower : .gapless)
@@ -55,9 +61,26 @@ public struct TransitionSpec: Equatable, Sendable {
         self.incomingRate = incomingRate
         self.incomingGain = incomingGain
         self.filter = filter
+        self.volume = volume
+        self.effect = effect
     }
 
     public static let gapless = TransitionSpec(overlap: 0)
+}
+
+/// How the two tracks' volume moves across an overlap.
+public enum VolumeShape: String, Equatable, Sendable, Codable, CaseIterable {
+    /// The outgoing track fades out as the incoming one fades in, at equal power.
+    case fade
+    /// Both tracks stay at full volume; the outgoing one is cut off at the very end of the overlap.
+    case hold
+}
+
+/// An effect applied to both tracks across an overlap.
+public enum EffectStyle: String, Equatable, Sendable, Codable, CaseIterable {
+    case none
+    /// A low-pass that closes on the outgoing track while it opens on the incoming one.
+    case lowPass
 }
 
 /// A straight-line change of an item's volume over a stretch of its own timeline.
@@ -70,6 +93,19 @@ struct VolumeRamp: Equatable, Sendable {
     /// Seconds into the item.
     var start: Double
     var duration: Double
+
+    /// Both tracks at full volume across the overlap: the incoming track starts at its level and
+    /// the outgoing one is taken down over `tail` seconds as the overlap ends, so it does not click off.
+    static func hold(
+        over duration: Double,
+        outgoingStart: Double,
+        outgoingGain: Float = 1,
+        tail: Double = 0.4
+    ) -> (outgoing: [VolumeRamp], incoming: [VolumeRamp]) {
+        guard duration > 0 else { return ([], []) }
+        let length = min(tail, duration)
+        return ([VolumeRamp(from: outgoingGain, to: 0, start: outgoingStart + duration - length, duration: length)], [])
+    }
 
     /// The fade as short ramps, `start` seconds into each item: the outgoing item from full to
     /// silent, the incoming item from silent to full.

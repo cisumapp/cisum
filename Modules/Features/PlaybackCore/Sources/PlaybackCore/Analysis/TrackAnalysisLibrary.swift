@@ -37,6 +37,8 @@ public final class TrackAnalysisLibrary {
     @ObservationIgnored private var finished: Set<String> = []
     @ObservationIgnored private var running: Set<String> = []
     @ObservationIgnored private var started = false
+    /// Song → file name of its cached audio, so the editor can read the audio again.
+    @ObservationIgnored private var audioName: [String: String] = [:]
 
     /// Called after each new result, so a plan made without it can be made again.
     @ObservationIgnored public var onUpdate: (@MainActor () -> Void)?
@@ -49,6 +51,19 @@ public final class TrackAnalysisLibrary {
     public func analysis(for ref: PlayableRef) -> TrackAnalysis? {
         start()
         return bySong[PlaybackQueue.songKey(ref)]
+    }
+
+    /// Peaks of `length` seconds of the song from `start`, read from its cached audio. Empty when the
+    /// song is not cached (or not analysed yet): the editor then draws a flat line.
+    public func windowPeaks(for ref: PlayableRef, start: Double, length: Double, count: Int) async -> [UInt8] {
+        self.start()
+        guard let name = audioName[PlaybackQueue.songKey(ref)] else { return [] }
+        // AVFoundation chooses a reader by file extension, and `.audio` is not one it knows.
+        let link = FileManager.default.temporaryDirectory.appendingPathComponent("window-\(UUID().uuidString).m4a")
+        let source = cache.store.directory.appendingPathComponent(name + ".audio")
+        guard (try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: source)) != nil else { return [] }
+        defer { try? FileManager.default.removeItem(at: link) }
+        return await TrackAnalyzer.windowPeaks(url: link, start: start, length: length, count: count)
     }
 
     /// Says a track is playing or about to, from the cache entry `cacheKey`. It is analysed as soon
@@ -85,6 +100,7 @@ public final class TrackAnalysisLibrary {
         for (name, value) in stored {
             finished.insert(name)
             bySong[value.songKey] = value.analysis
+            audioName[value.songKey] = name
         }
     }
 
@@ -109,6 +125,7 @@ public final class TrackAnalysisLibrary {
             return
         }
         bySong[songKey] = result
+        audioName[songKey] = name
         onUpdate?()
         PerfLog.info("[ANALYSIS] '\(songKey)' \(Int(result.bpm.rounded())) BPM (strength \(String(format: "%.2f", result.tempoStrength))), \(result.key?.camelot ?? "no key"), \(result.engine.rawValue) in \(ms) ms")
     }

@@ -27,6 +27,9 @@ public struct MixRecipe: Codable, Equatable, Sendable {
     public var incomingRate: Float
     public var incomingGain: Float
     public var filter: FilterStyle
+    /// Optional so recipes stored before these lanes existed still decode: `nil` is the old behaviour.
+    public var volume: VolumeShape?
+    public var effect: EffectStyle?
     public var origin: Origin
 
     public init(from fromKey: String, to toKey: String, spec: TransitionSpec, origin: Origin = .auto) {
@@ -39,13 +42,16 @@ public struct MixRecipe: Codable, Equatable, Sendable {
         incomingRate = spec.incomingRate
         incomingGain = spec.incomingGain
         filter = spec.filter
+        volume = spec.volume == .fade ? nil : spec.volume
+        effect = spec.effect == .none ? nil : spec.effect
         self.origin = origin
     }
 
     public var spec: TransitionSpec {
         TransitionSpec(
             style: style, overlap: overlap, startTime: startTime, incomingCue: incomingCue,
-            incomingRate: incomingRate, incomingGain: incomingGain, filter: filter
+            incomingRate: incomingRate, incomingGain: incomingGain, filter: filter,
+            volume: volume ?? .fade, effect: effect ?? .none
         )
     }
 }
