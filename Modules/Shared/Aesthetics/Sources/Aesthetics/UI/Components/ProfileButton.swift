@@ -220,9 +220,8 @@ public struct ProfileButton: View {
                                     .fixedSize(horizontal: true, vertical: true)
                             }
                     } else {
-                        RoundedRectangle(cornerRadius: Layout.menuCornerRadius)
-                            .stroke(Color.cisumChromeSubtle, lineWidth: 1.5)
-                            .foregroundStyle(.ultraThinMaterial)
+                        Color.clear
+                            .cisumGlass(in: RoundedRectangle(cornerRadius: Layout.menuCornerRadius, style: .continuous))
                             .overlay {
                                 Text("Profile")
                                     .fixedSize(horizontal: true, vertical: true)
@@ -310,12 +309,20 @@ public struct ProfileButton: View {
                 .frame(height: Layout.menuHeight)
                 .overlay { Text(title) }
         } else {
+            #if os(iOS)
+            Color.clear
+                .cisumGlass(in: RoundedRectangle(cornerRadius: Layout.menuCornerRadius, style: .continuous))
+                .padding(.horizontal, 10)
+                .frame(height: Layout.menuHeight)
+                .overlay { Text(title) }
+            #else
             RoundedRectangle(cornerRadius: Layout.menuCornerRadius)
                 .stroke(Color.cisumChromeSubtle, lineWidth: 1.5)
                 .foregroundStyle(.ultraThinMaterial)
                 .padding(.horizontal, 10)
                 .frame(height: Layout.menuHeight)
                 .overlay { Text(title) }
+            #endif
         }
     }
 }

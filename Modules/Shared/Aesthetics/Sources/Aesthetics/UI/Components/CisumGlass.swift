@@ -17,6 +17,28 @@ public enum CisumGlassVariant: Sendable {
     case clear
 }
 
+/// Debug-only switches for the pre-26 tiers. Nothing here touches the iOS 26+ native path.
+enum CisumGlassPolicy {
+    /// Debug only: skip the private-API tier even when it is compiled in (`-cisumPublicGlassOnly YES`).
+    static var publicOnly: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "cisumPublicGlassOnly")
+        #else
+        true
+        #endif
+    }
+
+    /// Debug tuning knobs from launch arguments (`-cisumGlassWash 0.3`); release returns the default.
+    static func tune(_ key: String, _ fallback: Double) -> Double {
+        #if DEBUG
+        UserDefaults.standard.object(forKey: key) == nil ? fallback : UserDefaults.standard.double(forKey: key)
+        #else
+        fallback
+        #endif
+    }
+
+}
+
 /// The glass itself, meant for `.background { }`. Its native branch is the exact call cisum made
 /// before (`fill(.clear)` first, because an unfilled shape is painted in the inherited text colour).
 public struct CisumGlassSurface<S: InsettableShape>: View {
@@ -76,14 +98,21 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
     @State private var refracting = false
 
     private var isDark: Bool { scheme == .dark }
+    private var privateTier: Bool {
+        #if CISUM_PRIVATE_GLASS
+        !CisumGlassPolicy.publicOnly
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         base
             // Rim: light catches the top-left edge, the far edge only keeps a hairline. While the
             // Metal view is refracting it lights the rim itself.
-            .overlay { if !refracting || reduceTransparency { shape.strokeBorder(rim, lineWidth: 1) } }
+            .overlay { if !privateTier || reduceTransparency { shape.strokeBorder(rim, lineWidth: 1) } }
             // Inner highlight, one point inside the rim, fading out by the middle.
-            .overlay { if !refracting || reduceTransparency { shape.inset(by: 1).stroke(innerHighlight, lineWidth: 1) } }
+            .overlay { if !privateTier || reduceTransparency { shape.inset(by: 1).stroke(innerHighlight, lineWidth: 1) } }
             .overlay {
                 if contrast == .increased {
                     shape.strokeBorder(Color.cisumChromeStrong, lineWidth: 1.5)
@@ -99,30 +128,58 @@ private struct CisumFrostedGlass<S: InsettableShape>: View {
         if reduceTransparency {
             shape.fill(Color.cisumSurface)
         } else {
+            #if CISUM_PRIVATE_GLASS
+            if !CisumGlassPolicy.publicOnly {
+                let radius = (shape as? RoundedRectangle).map { $0.cornerSize.width }
+                ZStack {
+                    // Base: the render server's live backdrop (blur, saturation, range compression).
+                    CisumBackdropGlassRepresentable(style: .init(
+                        cornerRadius: radius,
+                        blur: CGFloat(CisumGlassPolicy.tune("cisumGlassBlur", 4)),
+                        saturation: CGFloat(CisumGlassPolicy.tune("cisumGlassSat", 1.2)),
+                        contrast: CGFloat(CisumGlassPolicy.tune("cisumGlassContrast", isDark ? 0.45 : 0.5)),
+                        brightness: CGFloat(CisumGlassPolicy.tune("cisumGlassBright", isDark ? -0.2 : 0.12))
+                    ))
+                    // Displacement: our Metal shader bends and splits a snapshot of the page, but
+                    // only in the bevel band at the rim; the interior stays the live backdrop.
+                    CisumRefractionRepresentable(style: ringStyle(radius)) { _ in }
+                    if variant == .regular { shape.fill(Color.cisumBg.opacity(CisumGlassPolicy.tune("cisumGlassWash", isDark ? 0.2 : 0.08))) }
+                    CisumRimRepresentable(style: .init(cornerRadius: radius, rim: isDark ? 0.55 : 0.9))
+                }
+                .clipShape(shape)
+            } else { publicStack }
+            #else
+            publicStack
+            #endif
+        }
+    }
+
+    private var publicStack: some View {
             ZStack {
                 // Until the Metal view reports a page behind it, the blur and wash stand in.
-                if !refracting {
-                    frost
-                        .overlay {
-                            if variant == .regular { shape.fill(Color.cisumBg.opacity(isDark ? 0.66 : 0.88)) }
-                        }
-                }
+                frost
+                    .overlay {
+                        if variant == .regular { shape.fill(Color.cisumBg.opacity(isDark ? 0.42 : 0.40)) }
+                    }
                 #if os(iOS)
                 CisumRefractionRepresentable(style: refractionStyle) { refracting = $0 }
                     .clipShape(shape)
                 #endif
             }
-        }
     }
 
     #if os(iOS)
+    private func ringStyle(_ radius: CGFloat?) -> CisumRefractionView.Style {
+        .init(cornerRadius: radius, tint: .zero, look: SIMD4(0, 0, 1.06, 1.2), ringOnly: true)
+    }
+
     private var refractionStyle: CisumRefractionView.Style {
         let bg = Color.cisumBg.resolve(in: environment)
         let wash: Float = variant == .regular ? (isDark ? 0.30 : 0.42) : 0
         return .init(
             cornerRadius: (shape as? RoundedRectangle).map { $0.cornerSize.width },
             tint: SIMD4(bg.red, bg.green, bg.blue, wash),
-            look: SIMD4(isDark ? 0.04 : 0.08, isDark ? 0.55 : 0.9, 1.06, 1.3)
+            look: SIMD4(0, isDark ? 0.3 : 0.45, 1.06, 1.2)
         )
     }
     #endif

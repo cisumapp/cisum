@@ -18,6 +18,7 @@ struct GlassUniforms {
     float blur;           // blur radius, points
     float adapt;          // extra wash per unit of luminance gap to the surface colour
     float texScale;       // snapshot pixels per point (lower than `scale`: it is blurred anyway)
+    float ringOnly;       // 1: draw only the bent rim band (the interior is a live backdrop layer)
     float4 tint;          // rgb = theme surface colour, a = how much of it washes over the glass
     float4 look;          // x lift towards white, y rim light, z magnification, w saturation
 };
@@ -56,7 +57,8 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
 
     // 1 at the rim, 0 once `bevel` points inside. Squared, so the middle stays flat and the bend
     // piles up at the edge like the dome of a drop.
-    float t = clamp(1.0 + d / max(u.bevel, 1.0), 0.0, 1.0);
+    float bevel = min(u.bevel, min(h.x, h.y) * 0.55);   // small shapes get a narrower band
+    float t = clamp(1.0 + d / max(bevel, 1.0), 0.0, 1.0);
     float2 off = n * (u.refraction * t * t);
 
     // The whole drop also magnifies a little around its centre.
@@ -82,13 +84,20 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
 
     float luma = dot(col, float3(0.299, 0.587, 0.114));
     col = mix(float3(luma), col, u.look.w);
-    col = mix(col, float3(1.0), u.look.x);
+    if (u.ringOnly < 0.5) { col = mix(col, float3(1.0), u.look.x); }
     // Wash towards the theme surface colour. Where the backdrop is far from that colour in
     // brightness (a dark or vivid patch under pale text, or the reverse) the wash grows, so labels
     // keep their contrast; calm areas stay clear.
     float gap = abs(dot(col, float3(0.299, 0.587, 0.114)) - dot(u.tint.rgb, float3(0.299, 0.587, 0.114)));
-    float wash = u.tint.a > 0.0 ? min(u.tint.a + u.adapt * gap, 0.9) : 0.0;
+    float wash = (u.tint.a > 0.0 && u.ringOnly < 0.5) ? min(u.tint.a + u.adapt * gap, 0.9) : 0.0;
     col = mix(col, u.tint.rgb, wash);
+    if (u.ringOnly > 0.5) {
+        // Over a live backdrop: output just the displaced rim band, fading to nothing inside,
+        // with no wash (the caller lays one over both) and no rim light (the rim view draws it).
+        float band = t * t * (3.0 - 2.0 * t);
+        float cov = smoothstep(0.75, -0.75, d);
+        return float4(saturate(mix(col, float3(luma), 0.0)) * band * cov, band * cov);
+    }
 
     // Rim light from the edge normal: strong facing the top-left, weaker facing the far corner,
     // quiet along the sides between them.
@@ -99,4 +108,66 @@ fragment float4 cisumGlassFragment(VOut in [[stage_in]],
 
     float cover = smoothstep(0.75, -0.75, d);
     return float4(saturate(col) * cover, cover);
+}
+
+// MARK: - Rim shading (no backdrop needed)
+// The light a glass lens adds on its own: a specular rim, warm and cool dispersion fringes just
+// inside the edge, a dark inner shade on the side facing away from the light, and a faint gloss.
+// Drawn once per size, over a live backdrop supplied by the render server.
+
+struct RimUniforms {
+    float2 size;
+    float scale;
+    float radius;
+    float rim;        // specular strength
+    float fringe;     // dispersion fringe strength
+    float shade;      // inner shade strength
+    float gloss;      // top gloss strength
+};
+
+fragment float4 cisumRimFragment(VOut in [[stage_in]], constant RimUniforms &u [[buffer(0)]])
+{
+    float2 p = in.position.xy / u.scale;
+    float2 c = u.size * 0.5;
+    float2 h = u.size * 0.5;
+    float r = min(u.radius, min(h.x, h.y));
+    float d = sdRoundRect(p, c, h, r);
+    if (d > 0.75) { return float4(0.0); }
+
+    const float e = 0.75;
+    float2 n = float2(sdRoundRect(p + float2(e, 0), c, h, r) - sdRoundRect(p - float2(e, 0), c, h, r),
+                      sdRoundRect(p + float2(0, e), c, h, r) - sdRoundRect(p - float2(0, e), c, h, r));
+    n = n / max(length(n), 1e-4);
+
+    const float2 L = normalize(float2(-0.6, -0.8));
+    float toward = max(dot(n, L), 0.0);
+    float away = max(dot(n, -L), 0.0);
+    float depth = -d;
+
+    // Specular rim: crisp hairline plus a soft band, strongest facing the light.
+    float spec = (pow(toward, 1.5) + 0.55 * pow(away, 1.5)) * (smoothstep(1.6, 0.0, depth) + 0.22 * smoothstep(7.0, 0.0, depth));
+    float3 col = float3(1.0) * spec * u.rim;
+    float a = spec * u.rim;
+
+    // Dispersion fringes: warm on the light side, cool on the far side, a few points inside.
+    float band = smoothstep(0.0, 2.0, depth) * smoothstep(9.0, 3.0, depth);
+    float3 warm = float3(1.0, 0.62, 0.28);
+    float3 cool = float3(0.30, 0.62, 1.0);
+    float fa = band * u.fringe;
+    col += warm * toward * toward * fa + cool * away * away * fa;
+    a += (toward * toward + away * away) * fa;
+
+    // Inner shade away from the light: a dark falloff that reads as thickness.
+    float shade = away * smoothstep(14.0, 0.0, depth) * u.shade;
+    // Premultiplied: black contributes alpha only.
+    a += shade;
+
+    // Gloss: a soft white wash across the top third.
+    float g = smoothstep(0.65, 0.0, (p.y / u.size.y)) * u.gloss;
+    col += float3(1.0) * g;
+    a += g;
+
+    a = saturate(a);
+    float cover = smoothstep(0.75, -0.75, d);
+    return float4(saturate(col) * cover, a * cover);
 }

@@ -17,10 +17,11 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         var cornerRadius: CGFloat?       // nil = capsule
         var tint: SIMD4<Float>           // rgb surface colour, a wash amount
         var look: SIMD4<Float>           // lift, rim light, magnification, saturation
+        var ringOnly = false             // draw only the rim band over a live backdrop
     }
 
     var style = Style(cornerRadius: nil, tint: .zero, look: SIMD4(0.2, 0.6, 1.06, 1.3)) {
-        didSet { if style != oldValue { lastSignature = nil } }
+        didSet { if style != oldValue { lastSignature = nil; needsCapture = true } }
     }
     /// Called when refraction starts or stops being live (a page was found behind the glass).
     var onLive: ((Bool) -> Void)?
@@ -38,6 +39,11 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
     private var lastSearch: CFTimeInterval = 0
     private var lastSignature: Double?
     private var lastRefresh: CFTimeInterval = 0
+    private var lastChange: CFTimeInterval = 0
+    private var needsCapture = true
+    private var isFading = false
+    private var fadeTarget: CGFloat = 0
+    private let settleDelay: CFTimeInterval = 0.2
     private var isLive = false
 
     init() {
@@ -52,6 +58,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         enableSetNeedsDisplay = true
         isPaused = true
         isUserInteractionEnabled = false
+        alpha = 0
         delegate = self
         guard let device, let library = try? device.makeDefaultLibrary(bundle: .module) else { return }
         queue = device.makeCommandQueue()
@@ -88,8 +95,10 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         guard window != nil, bounds.width > 1, bounds.height > 1, !isHiddenInHierarchy else { return }
         guard let source = resolveSource() else { setLive(false); return }
 
-        // Redraw only when something behind the glass is moving: a scroll view's offset, or the
-        // glass's own place on screen. A slow refresh covers images that load in.
+        // Rendering the page on the CPU is the expensive part, so it never happens while anything
+        // behind the glass moves: a scroll view's offset, or the glass's own place on screen.
+        // Moving fades the refraction out (the live blur underneath carries the glass), and once
+        // everything has been still for `settleDelay` one snapshot is taken and faded back in.
         let now = CACurrentMediaTime()
         var signature = 0.0
         for box in scrollViews {
@@ -99,14 +108,33 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
         }
         let origin = convert(bounds.origin, to: nil)
         signature += Double(origin.x) * 7.1 + Double(origin.y) * 3.7 + Double(bounds.width) * 0.31 + Double(bounds.height) * 0.17
-        let stale = now - lastRefresh > 0.5
-        guard signature != lastSignature || stale || !isLive else { return }
-        lastSignature = signature
-        lastRefresh = now
+        if signature != lastSignature {
+            lastSignature = signature
+            lastChange = now
+            needsCapture = true
+            setShown(false)
+            return
+        }
+        // Images that load in while still: look again every couple of seconds.
+        if !needsCapture, now - lastRefresh > 2 { needsCapture = true }
+        guard needsCapture, now - lastChange >= settleDelay else { return }
 
+        needsCapture = false
+        lastRefresh = now
         guard capture(from: source) else { setLive(false); return }
         setLive(true)
         draw()
+        setShown(true)
+    }
+
+    private func setShown(_ shown: Bool) {
+        let target: CGFloat = shown ? 1 : 0
+        guard alpha != target, !isFading || fadeTarget != target else { return }
+        isFading = true
+        fadeTarget = target
+        UIView.animate(withDuration: shown ? 0.25 : 0.1, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.alpha = target
+        } completion: { _ in self.isFading = false }
     }
 
     private var isHiddenInHierarchy: Bool {
@@ -209,7 +237,7 @@ final class CisumRefractionView: MTKView, MTKViewDelegate {
             texSize: SIMD2(Float(texture.width), Float(texture.height)),
             margin: Float(margin), scale: scale,
             radius: Float(style.cornerRadius ?? min(bounds.width, bounds.height) / 2),
-            bevel: 20, refraction: 12, dispersion: 0.22, blur: 4.5, adapt: 0.9, texScale: Float(snapshotScale),
+            bevel: 20, refraction: 12, dispersion: 0.22, blur: 4.5, adapt: 0.9, texScale: Float(snapshotScale), ringOnly: style.ringOnly ? 1 : 0,
             tint: style.tint, look: style.look
         )
         enc.setRenderPipelineState(pipeline)
@@ -234,6 +262,7 @@ private struct GlassUniforms {
     var blur: Float
     var adapt: Float
     var texScale: Float
+    var ringOnly: Float
     var tint: SIMD4<Float>
     var look: SIMD4<Float>
 }
