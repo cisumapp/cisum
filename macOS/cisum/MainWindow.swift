@@ -29,9 +29,9 @@ enum MainWindowFactory {
     /// The window's opening size, in points.
     ///
     /// Chosen to frame the shell well: enough width that the sidebar and the record band sit
-    /// side by side without the content columns going cramped, and a height that shows a
-    /// couple of rows of the grid below the transport.
-    static let defaultSize = NSSize(width: 1098, height: 851)
+    /// side by side without the content columns going cramped, and a height (about 16:10)
+    /// that shows the transport and a row of the grid below it.
+    static let defaultSize = NSSize(width: 1098, height: 690)
 
     /// Smallest the window is allowed to get, in points.
     ///
@@ -63,8 +63,11 @@ enum MainWindowFactory {
         // floating sidebar is drawn concentric with (`RootView.sidebarCornerRadius`).
         window.toolbar = NSToolbar()
         window.toolbarStyle = .unified
-        // With the title bar's contents gone, dragging has to come from the content.
-        window.isMovableByWindowBackground = true
+        // Dragging comes from `WindowDragRegion` strips (the sidebar header and the strip above the
+        // player bar), not from the whole background: with `isMovableByWindowBackground` a press on
+        // a control that sat near the top could start a window drag instead of the click, so the
+        // side player's top-bar buttons did nothing.
+        window.isMovableByWindowBackground = false
         window.isReleasedWhenClosed = false
         window.contentMinSize = minimumSize
 

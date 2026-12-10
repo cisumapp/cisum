@@ -505,6 +505,11 @@ public struct RootView: View {
                     }
                 }
 
+            // The record above the player bar is the detail column's title bar: the window drags by
+            // it. Under the chrome, over the content (which starts below it), so nothing here is
+            // covered.
+            WindowDragRegion()
+                .frame(height: Self.chromeTop)
 
             VStack(spacing: 14) {
                 cisum.playerBar()
