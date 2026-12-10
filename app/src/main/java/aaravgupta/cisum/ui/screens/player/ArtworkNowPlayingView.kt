@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Explicit
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -156,7 +157,7 @@ fun ArtworkNowPlayingView(
             }
 
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(40.dp)) // AirPlay's place: Android's output switcher is not wired yet.
+                OutputSwitcherButton()
                 Spacer(Modifier.weight(1f))
                 Transport(Icons.Default.FastRewind, "Previous", 40, uiState.canSkipPrevious, onSkipPrevious)
                 Spacer(Modifier.weight(1f))
@@ -188,3 +189,15 @@ private fun Transport(icon: ImageVector, label: String, size: Int, enabled: Bool
 }
 
 private fun Modifier.clip50() = this.then(Modifier.graphicsLayer { shape = CircleShape; clip = true })
+
+/** AirPlayButton: Android's system output switcher (Android 14+); an empty slot before that. */
+@Composable
+internal fun OutputSwitcherButton() {
+    val context = LocalContext.current
+    if (android.os.Build.VERSION.SDK_INT >= 34) {
+        Icon(
+            Icons.Default.Cast, "Audio output", tint = Color.White,
+            modifier = Modifier.size(40.dp).clickable { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.padding(8.dp),
+        )
+    } else Spacer(Modifier.width(40.dp))
+}

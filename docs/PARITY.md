@@ -44,10 +44,10 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Glass segmented control, matched selection pill | `CisumGlassControls.swift` | — | missing | |
 | Liquid glass slider and switch | `LiquidGlassKit/LiquidGlassSlider.swift`, `LiquidGlassSwitch.swift` | `ui/components/Form.kt` `CisumSlider`, Material `Switch` | partial | Material slider/switch tinted to iOS colours. No stretch, no Metal lens. |
 | Stretchy slider / music scrubber | `Slider/StretchySlider.swift`, `MusicProgressScrubber.swift` | `NowPlayingView.kt` `MusicProgressScrubber` | partial | Built before this pass; motion values not yet checked against iOS. |
-| Marquee text (linear, width/30 s) | `Components/MarqueeText.swift` | — | missing | Plan: `Modifier.basicMarquee(velocity = 30.dp)`. |
+| Marquee text (linear, width/30 s) | `Components/MarqueeText.swift` | — | done | Only used in its own `#Preview` on iOS. Nothing to port. |
 | Navigation bar, large title collapse (spring 0.5/0.9) | `Navigationbar/*` | `CisumComponents.kt` `NavigationBarView` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Variable blur under nav bar | `VariableBlur/*` | — | missing | Plan: `RenderEffect` blur masked by a gradient (API 31+). |
-| Palette scroll view (hero art, palette background, easeOut 0.35) | `Media/PaletteScrollView.swift` | — | missing | Palette maths is ported (`Palette.kt`); the scroll view itself is not. |
+| Palette scroll view (hero art, palette background, easeOut 0.35) | `Media/PaletteScrollView.swift` | `ui/components/PaletteScrollView.kt` | partial | Held hero, dim to 0.3, palette page colour (easeOut 0.35), 48 dp seam fade. No pull-down stretch (Android stretch overscroll instead). |
 | Image palette extraction | `ImageColorExtractor.swift` | `ui/components/Palette.kt` | done | `ImageColorExtractor` ported as is: 36×36 thumbnail, edge background, YUV buckets, W3C contrast, dark/light regulation. |
 | Profile button, profile menu, matched "PROFILE" morph (smooth 0.3/0.32/0.2) | `Components/ProfileButton.swift` | `CisumComponents.kt` `ProfileButton` | partial | Button exists. The morph into the profile sheet is not ported. |
 | Tab bar, show/hide (bouncy 0.3; spring 0.4/0.82) | `Tabbar/iOSTabView.swift` | `cisumApp.kt` `TabBar` | partial | Built before this pass; motion values not yet checked against iOS. |
@@ -72,10 +72,10 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Discover | `Features/Discover/DiscoverView.swift` | `ui/screens/discover/*` | partial | Built before this pass; layout not compared screen by screen. |
 | Search: results, top result, sections | `Features/Search/SearchView.swift`, `SearchResultsList.swift` | `ui/screens/search/*` | partial | Built before this pass; layout not compared screen by screen. |
 | Search suggestions | `Search/SuggestionRanker.swift` | `SearchViewModel.kt` | partial | Built before this pass; ranking not compared to `SuggestionRanker`. |
-| Search history | `Search/SearchHistoryStore.swift` | — | missing | |
+| Search history | `Search/SearchHistoryStore.swift` | `data/settings/AppSettings.kt`, `SearchViewModel.kt` | partial | Persisted, newest first, 20, case-insensitive dedup. iOS also ranks by play count; not ported. |
 | Track card / list item / skeletons | `Features/Tracks/*` | `CisumComponents.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Track card "out" animation (easeOut 0.6, delay 0.1) | `Tracks/TrackCard.swift:95` | `CisumComponents.kt` `TrackCard` | partial | Built before this pass; motion values not yet checked against iOS. |
-| Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | — | missing | Next step. Tracks: `itunes.lookup` for iTunes albums; others need `catalog.albumTracks`. |
+| Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | `ui/screens/album/AlbumScreen.kt` | partial | Layout, palette, cover hero, Play/Shuffle, numbered rows match. Opened by long-pressing a search song. Tracks are a YouTube Music search filtered to the album: no track order, can miss songs. `catalog.albumTracks` fixes it. |
 | Album card (extrusion shape) | `Albums/AlbumCard.swift`, `ExtrusionShape.swift` | — | missing | |
 | Artist page | `Features/Artists/ArtistView.swift`, `ArtistCatalogSections.swift` | — | blocked | Needs `catalog.artist` for discography, singles, similar artists. Not started. |
 | Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | — | missing | Comes with the artist page. |
@@ -100,14 +100,14 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Mini player | `Player/UI/ExpandablePlayer.swift` | `cisumApp.kt` `MiniPlayer` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Player expand/collapse pan, collapsed padding (spring 0.4/0.82, smooth 0.3) | `ExpandablePlayer.swift:161,177` | `cisumApp.kt` `PlayerOverlay` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Player background: palette (easeInOut 0.5), cover (smooth 0.45), video blur (smooth 0.5) | `Components/PlayerBackground.swift` | `ui/screens/player/CoverHero.kt` | partial | Cover hero (palette edge easeInOut 0.5, cover smooth 0.45) done. Video layer missing with Animated Artwork. |
-| Animated Artwork theme (Spotify Canvas) | `UI/AnimatedArtwork/ArtworkNowPlayingView.swift` | — | missing | Setting and preview exist; the full-screen theme (`ArtworkNowPlayingView`, 237 lines) is not ported. `spotify.canvas` is exported. |
-| Animated Artwork mode spring (0.42/1) | `ArtworkNowPlayingView.swift:36` | — | missing | Comes with the theme. |
-| Theme picker (Vinyl / Animated Artwork) | `UI/PlayerTheme.swift`, `PlayerThemeSettings.swift` | `data/settings/AppSettings.kt`, `PlayerAppearanceScreen.kt` | partial | Stored and editable; the player does not switch theme yet (only Vinyl renders). |
+| Animated Artwork theme (Spotify Canvas) | `UI/AnimatedArtwork/ArtworkNowPlayingView.swift` | `ui/screens/player/ArtworkNowPlayingView.kt` | partial | Layout, CoverHero (breathing/ASCII), lyrics-left/queue-right strip, title/capsule swap. No motion video (Apple Music only on iOS); pills are translucent fills, not glass; capsule actions are Share only. |
+| Animated Artwork mode spring (0.42/1) | `ArtworkNowPlayingView.swift:36` | `ArtworkNowPlayingView.kt` | done | `IOSMotion.spring(0.42, 1)` on stage, title and capsule. |
+| Theme picker (Vinyl / Animated Artwork) | `UI/PlayerTheme.swift`, `PlayerThemeSettings.swift` | `data/settings/AppSettings.kt`, `PlayerAppearanceScreen.kt` | done | Saved in Player Appearance; `PlayerScreen` switches between Vinyl and Animated Artwork. |
 | Player Appearance (live preview, ASCII detail, grain, breathing speed, Save/Cancel/discard) | `UI/PlayerAppearanceView.swift` | `ui/screens/settings/PlayerAppearanceScreen.kt` | done | Draft + Save/Cancel/discard dialog, 393×560 preview at 0.4, reversed detail slider, grain %, breathing ×, Reset. Not screenshot-verified (no emulator on this Mac). |
 | Active stream label | `Components/ActiveStreamLabel.swift` | `NowPlayingView.kt` `InfoBadge` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Song action buttons (like, add to playlist, share) | `Components/SongActionButtons.swift` | — | missing | |
 | Volume slider | `Components/Slider/VolumeSlider.swift` | `NowPlayingView.kt` `VolumeSlider` | partial | Built before this pass; motion values not yet checked against iOS. |
-| AirPlay button | `Components/Buttons/AirPlayButton.swift` | — | missing | Plan: Android output switcher (`MediaRouter`). |
+| AirPlay button | `Components/Buttons/AirPlayButton.swift` | `ArtworkNowPlayingView.kt` `OutputSwitcherButton` | partial | System output switcher (`MediaRouter2`, Android 14+) in the Animated Artwork theme. Vinyl theme has no button yet. |
 | Lock screen / now playing center | `Player/NowPlayingCenter.swift` | `service/MediaPlaybackService.kt` | done | |
 | Dynamic Island / Live Activity | `UI/DynamicPlayerIsland.swift` | — | blocked | iOS only. The media notification covers it. |
 | macOS player bar, island | `PlayerBar+macOS.swift`, `DynamicPlayerIsland+macOS.swift` | — | blocked | macOS only. |
@@ -126,7 +126,7 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Radio (world stations) | `Features/Radio/Radio.swift` | — | done | iOS 2.1 ships Radio as an empty module (a header comment, no views). Nothing to port. |
 | Song radio (endless queue) | `Core/StationMixer` | — | missing | |
 | Plugins list, detail, sort | `Features/Plugins/UI/*` | — | blocked | Needs `plugins.registry` / `plugins.install`. ProviderSDK modules are Swift. |
-| Onboarding | `Features/Onboarding/OnboardingView.swift` | — | missing | iOS is a two-line placeholder; trivial to port. |
+| Onboarding | `Features/Onboarding/OnboardingView.swift` | — | done | iOS `OnboardingView` is a two-line placeholder that no screen presents. Nothing to port. |
 | Sign in (steps, spring 0.4/0.85 & 0.45/0.85, disabled easeInOut 0.2) | `Authentication/LoginView.swift` | `ProfileScreen.kt` `GoogleSignInWebView` | partial | Google sign-in WebView works. Apple sign-in is iOS only. The stepped flow and its springs aren't ported. |
 | Spotify connect | `Profile/SpotifyLoginView.swift`, `Authentication/Streaming/*` | — | blocked | Needs `spotify.session.*`. |
 | Streaming provider settings | `Authentication/Streaming/StreamingProviderSettings.swift` | — | blocked | Comes with Spotify connect. |
