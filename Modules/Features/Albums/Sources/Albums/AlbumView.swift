@@ -141,6 +141,10 @@ private struct AlbumTrackRow: View {
                         } label: {
                             Image(systemName: "ellipsis")
                                 .legibleForeground(.secondary)
+                                #if os(iOS)
+                                .frame(width: 44, height: 44)
+                                .contentShape(.rect)
+                                #endif
                         }
                         .menuStyle(.button)
                         .buttonStyle(.plain)

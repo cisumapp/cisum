@@ -234,21 +234,28 @@ struct PlaylistTrackListView: View {
                     .padding(.bottom, 8)
 
                 ForEach(tracks, id: \.itemKey) { track in
-                    Button {
-                        Task {
-                            let index = tracks.firstIndex(where: { $0.itemKey == track.itemKey }) ?? 0
-                            await playPlaylist(startingAt: index)
+                    ZStack(alignment: .trailing) {
+                        Button {
+                            Task {
+                                let index = tracks.firstIndex(where: { $0.itemKey == track.itemKey }) ?? 0
+                                await playPlaylist(startingAt: index)
+                            }
+                        } label: {
+                            TrackListItem(
+                                trackName: track.title,
+                                artistName: track.artistName ?? "",
+                                duration: formatDuration(track.durationSeconds),
+                                artworkURL: track.artworkURLString.flatMap { URL(string: $0) },
+                                reservesMenuSpace: true
+                            )
                         }
-                    } label: {
-                        TrackListItem(
-                            trackName: track.title,
-                            artistName: track.artistName ?? "",
-                            duration: formatDuration(track.durationSeconds),
-                            artworkURL: track.artworkURLString.flatMap { URL(string: $0) }
-                        )
+                        .buttonStyle(.plain)
+                        .contextMenu { trackMenu(for: track) }
+
+                        // The row's padding (8) plus the "…" slot's own (10).
+                        TrackRowMenu { trackMenu(for: track) }
+                            .padding(.trailing, 18)
                     }
-                    .buttonStyle(.plain)
-                    .contextMenu { trackMenu(for: track) }
 
                     Divider()
                         .padding(.horizontal)
@@ -581,6 +588,10 @@ struct PlaylistTrackListView: View {
         } label: {
             Image(systemName: "ellipsis")
                 .legibleForeground(.secondary)
+                #if os(iOS)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+                #endif
         }
     }
 

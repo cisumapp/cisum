@@ -11,6 +11,9 @@ public struct TrackListItem: View {
     let duration: String
     let artworkURL: URL?
     let isExplicit: Bool
+    /// Leaves a 44 pt slot where the "…" sits, for a `TrackRowMenu` laid over it. Without it the "…"
+    /// is a glyph in the row's play button, so it plays the song instead of opening a menu.
+    let reservesMenuSpace: Bool
 
     #if os(macOS)
     /// Artwork never grows past this on macOS.
@@ -26,13 +29,15 @@ public struct TrackListItem: View {
         artistName: String,
         duration: String = "",
         artworkURL: URL? = nil,
-        isExplicit: Bool = false
+        isExplicit: Bool = false,
+        reservesMenuSpace: Bool = false
     ) {
         self.trackName = trackName
         self.artistName = artistName
         self.duration = duration
         self.artworkURL = artworkURL
         self.isExplicit = isExplicit
+        self.reservesMenuSpace = reservesMenuSpace
     }
 
     public var body: some View {
@@ -87,9 +92,13 @@ public struct TrackListItem: View {
                             .fontWeight(.semibold)
                     }
 
-                    Image(systemName: "ellipsis")
-                        .font(.title2)
-                        .legibleForeground(.secondary)
+                    if reservesMenuSpace {
+                        Color.clear.frame(width: 44, height: 44)
+                    } else {
+                        Image(systemName: "ellipsis")
+                            .font(.title2)
+                            .legibleForeground(.secondary)
+                    }
                 }
                 .padding(.trailing, 10 * scale)
             }
@@ -118,6 +127,29 @@ public struct TrackListItem: View {
         #else
         70 * scale
         #endif
+    }
+}
+
+/// The "…" of a track row, as a real menu with a 44 pt target. Lay it over a `TrackListItem` made
+/// with `reservesMenuSpace`, trailing, so the row's own button does not take the tap.
+public struct TrackRowMenu<Items: View>: View {
+    @ViewBuilder let items: Items
+
+    public init(@ViewBuilder items: () -> Items) {
+        self.items = items()
+    }
+
+    public var body: some View {
+        Menu {
+            items
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.title2)
+                .legibleForeground(.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("More")
     }
 }
 
