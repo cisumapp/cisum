@@ -20,6 +20,7 @@ let package = Package(
         .package(path: "../../Shared/Models"),
         .package(path: "../../Shared/Utilities"),
         .package(path: "../../../Packages/StreamingKit/AirbudsKit"),
+        .package(path: "../../../Packages/StreamingKit/SpotifySDK"),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
@@ -30,6 +31,7 @@ let package = Package(
                 .product(name: "Models", package: "Models"),
                 .product(name: "Utilities", package: "Utilities"),
                 .product(name: "AirbudsKit", package: "AirbudsKit"),
+                .product(name: "SpotifySDK", package: "SpotifySDK"),
             ],
             resources: [
                 .copy("Resources"),

@@ -41,6 +41,11 @@ public enum HistoryBackfill {
     public static let youtubeMusicOptInKey = "rechords.import.youtubeMusic"
     /// UserDefaults flag for "include my Spotify recently-played in Rechords" (off by default).
     public static let spotifyOptInKey = "rechords.import.spotify"
+    /// UserDefaults flag for "show my Spotify Wrapped in Rechords" (off by default).
+    public static let wrappedOptInKey = "rechords.import.wrapped"
+    /// JSON of the last decoded Wrapped (the user's own data, on this device only), and a one-line status.
+    public static let wrappedCacheKey = "rechords.wrapped.cache"
+    public static let wrappedStatusKey = "rechords.wrapped.status"
 
     /// Day a history section header names: "Today", "Yesterday", a weekday ("Monday", last 7 days),
     /// or an absolute date ("Dec 1", "1 Dec", "December 1, 2025"). nil for anything else, so an

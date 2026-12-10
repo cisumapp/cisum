@@ -34,4 +34,25 @@ enum SpotifyHistoryImport {
         return await store.importPlays(plays(from: played))
     }
 }
+
+enum SpotifyWrappedImport {
+    /// Opt-in: fetches Spotify's Wrapped and caches the decoded result on this device for the Rechords screen.
+    @MainActor
+    static func run() async {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: HistoryBackfill.wrappedOptInKey) else { return }
+        func status(_ text: String) { defaults.set(text, forKey: HistoryBackfill.wrappedStatusKey) }
+        guard let sdk = SpotifySessionCoordinator.shared.sdk else { return status("Sign in to Spotify to load Wrapped") }
+        do {
+            let wrapped = try await sdk.spclient.wrapped()
+            guard !wrapped.isEmpty else { return status("Spotify has no Wrapped live right now") }
+            defaults.set(try JSONEncoder().encode(wrapped), forKey: HistoryBackfill.wrappedCacheKey)
+            status("Wrapped loaded")
+        } catch {
+            // The message names the HTTP status, never a token.
+            status("Couldn't load Wrapped: \(error.localizedDescription)")
+        }
+    }
+}
 #endif
+

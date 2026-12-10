@@ -390,6 +390,7 @@ enum AppBootstrap {
         Task(priority: .utility) { await YouTubeHistoryImport.run(youtube: youtube, store: listeningHistoryStore) }
         #if canImport(SpotifySDK)
         Task(priority: .utility) { await SpotifyHistoryImport.run(store: listeningHistoryStore) }
+        Task(priority: .utility) { await SpotifyWrappedImport.run() }
         #endif
 
         // Every finished play is kept, so cisum's own listening feeds the station too. Under a

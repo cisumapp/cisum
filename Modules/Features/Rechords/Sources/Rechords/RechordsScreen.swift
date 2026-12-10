@@ -1,5 +1,6 @@
 import AirbudsKit
 import Models
+import SpotifySDK
 import SwiftData
 import SwiftUI
 
@@ -12,6 +13,9 @@ public struct RechordsScreen: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage(HistoryBackfill.youtubeMusicOptInKey) private var importYouTube = false
     @AppStorage(HistoryBackfill.spotifyOptInKey) private var importSpotify = false
+    @AppStorage(HistoryBackfill.wrappedOptInKey) private var showWrapped = false
+    @AppStorage(HistoryBackfill.wrappedCacheKey) private var wrappedCache = Data()
+    @AppStorage(HistoryBackfill.wrappedStatusKey) private var wrappedStatus = ""
     #if DEBUG
     @State private var showDevToken = false
     @State private var devToken = ""
@@ -36,6 +40,9 @@ public struct RechordsScreen: View {
     private var recap: RechordsRecap {
         // Tunesimo only serves weeks; every other period (and no connection) falls back to cisum's own data.
         if period == .week, let remote = tunesimo?.recap { return remote }
+        if period == .year, showWrapped, let wrapped = try? JSONDecoder().decode(SpotifyWrapped.self, from: wrappedCache), !wrapped.isEmpty {
+            return RechordsRecap(wrapped: wrapped)
+        }
         return RechordsRecap.make(from: entries, period: period)
     }
 
@@ -65,6 +72,11 @@ public struct RechordsScreen: View {
                         .font(.subheadline).foregroundStyle(RechordsPalette.textSecondary)
                     Toggle("Include my Spotify listening", isOn: $importSpotify)
                         .font(.subheadline).foregroundStyle(RechordsPalette.textSecondary)
+                    Toggle("Show my Spotify Wrapped (Year)", isOn: $showWrapped)
+                        .font(.subheadline).foregroundStyle(RechordsPalette.textSecondary)
+                    if showWrapped, !wrappedStatus.isEmpty {
+                        Text(wrappedStatus).font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
+                    }
                     Text("Read from your signed-in accounts when cisum opens. Spotify only keeps your last 50 plays, so open cisum often. Turning a switch off removes what it imported.")
                         .font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
                     #if DEBUG
@@ -81,6 +93,9 @@ public struct RechordsScreen: View {
         }
         .onChange(of: importYouTube) { _, on in if !on { removeImported(service: "youtube_music") } }
         .onChange(of: importSpotify) { _, on in if !on { removeImported(service: "spotify") } }
+        .onChange(of: showWrapped) { _, on in
+            if !on { wrappedCache = Data(); wrappedStatus = "" }
+        }
         // Not preferredColorScheme: inside a sheet it flips the whole window dark.
         .environment(\.colorScheme, .dark)
         .task { await refreshTunesimo() }
@@ -129,7 +144,7 @@ private struct RecapContent: View {
     let recap: RechordsRecap
 
     var body: some View {
-        if recap.totalPlays == 0 {
+        if recap.totalPlays == 0, recap.totalMinutes == 0, recap.topTracks.isEmpty {
             Text("Start listening to see your Rechords")
                 .foregroundStyle(RechordsPalette.textSecondary)
                 .padding(.top, 40)
@@ -137,8 +152,8 @@ private struct RecapContent: View {
             VStack(spacing: 20) {
                 HStack(spacing: 10) {
                     Stat(value: minutes(recap.totalMinutes), label: "listened")
-                    Stat(value: "\(recap.totalPlays)", label: "plays")
-                    Stat(value: "\(recap.distinctArtists)", label: "artists")
+                    if recap.totalPlays > 0 { Stat(value: "\(recap.totalPlays)", label: "plays") }
+                    if recap.distinctArtists > 0 { Stat(value: "\(recap.distinctArtists)", label: "artists") }
                 }
                 if let day = recap.busiestDay {
                     Text("Busiest day: \(day.date.formatted(.dateTime.month().day())) (\(day.plays) plays) · Longest streak: \(recap.longestStreakDays) days")
@@ -188,7 +203,10 @@ private struct RankedList: View {
                             if let subtitle = row.subtitle { Text(subtitle).font(.caption).foregroundStyle(RechordsPalette.textSecondary).lineLimit(1) }
                         }
                         Spacer()
-                        Text(trailing(row)).font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                        // Wrapped rows carry rank only, no counts.
+                        if row.plays > 0 || row.minutes > 0 {
+                            Text(trailing(row)).font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                        }
                     }
                     .foregroundStyle(RechordsPalette.text)
                 }
