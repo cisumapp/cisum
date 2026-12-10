@@ -43,8 +43,12 @@ data class PlayerUiState(
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     musicRepository: MusicRepository,
-    private val playbackController: PlaybackController
+    private val playbackController: PlaybackController,
+    settings: aaravgupta.cisum.data.settings.AppSettings,
 ) : ViewModel() {
+    val appearance = settings.settings.map { it.appearance }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, settings.settings.value.appearance)
+
     /** Position ticks every 250 ms; only the scrubber reads it, so the rest of the player stays put. */
     val positionMs = playbackController.playbackState
         .map { it.currentPositionMs.coerceAtLeast(0L) }

@@ -12,6 +12,18 @@ fun PlayerScreen(
     val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
     val position = viewModel.positionMs.collectAsStateWithLifecycle()
 
+    val appearance = viewModel.appearance.collectAsStateWithLifecycle().value
+    if (appearance.theme == aaravgupta.cisum.data.settings.PlayerThemeId.AnimatedArtwork) {
+        ArtworkNowPlayingView(
+            uiState = uiState, appearance = appearance, positionMs = { position.value },
+            mode = viewModel.mode.collectAsStateWithLifecycle().value, onToggleMode = viewModel::toggleMode,
+            onTogglePlayback = viewModel::togglePlayback, onSkipPrevious = viewModel::skipToPrevious,
+            onSkipNext = viewModel::skipToNext, onSeek = viewModel::seekTo, onRepeat = viewModel::cycleRepeat,
+            repeatMode = viewModel.queue.collectAsStateWithLifecycle().value.repeatMode,
+            stage = { stage(it, viewModel, uiState.isPlaying, position) },
+        )
+        return
+    }
     NowPlayingView(
         uiState = uiState,
         positionMs = { position.value },
@@ -23,13 +35,18 @@ fun PlayerScreen(
         onVolumeChange = viewModel::setVolume,
         mode = viewModel.mode.collectAsStateWithLifecycle().value,
         onToggleMode = viewModel::toggleMode,
-        stage = { mode ->
+        stage = { stage(it, viewModel, uiState.isPlaying, position) }
+    )
+}
+
+@Composable
+private fun stage(mode: NowPlayingMode, viewModel: PlayerViewModel, isPlaying: Boolean, position: androidx.compose.runtime.State<Long>) {
             when (mode) {
                 NowPlayingMode.Lyrics -> LyricsView(
                     state = viewModel.lyrics.collectAsStateWithLifecycle().value,
                     currentIndex = viewModel.currentLyricIndex.collectAsStateWithLifecycle().value,
                     positionMs = { position.value },
-                    isPlaying = uiState.isPlaying,
+                    isPlaying = isPlaying,
                     onSeek = viewModel::seekTo,
                 )
                 NowPlayingMode.Queue -> QueueView(
@@ -42,6 +59,4 @@ fun PlayerScreen(
                 )
                 NowPlayingMode.Artwork -> Unit
             }
-        }
-    )
 }

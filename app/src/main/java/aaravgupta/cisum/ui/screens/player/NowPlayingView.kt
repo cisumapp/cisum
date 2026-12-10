@@ -400,7 +400,7 @@ private fun PlayerControlsSection(
 }
 
 @Composable
-private fun MusicProgressScrubber(
+internal fun MusicProgressScrubber(
     currentTimeMs: () -> Long,
     durationMs: Long,
     onSeek: (Long) -> Unit,
