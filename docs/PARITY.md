@@ -60,7 +60,7 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | ASCII artwork shader | `UI/Shaders/ASCIIArt.swift` | `ui/screens/player/CoverEffects.kt` | done | `ASCIIArt.metal` ported line for line to AGSL (`RuntimeShader`). Android 13+; 12/12L show the plain cover. |
 | Cover motion: breathing, warm/cool light, film grain | `UI/Shaders/CoverMotion.swift` | `ui/screens/player/CoverEffects.kt`, `CoverHero.kt` | done | `CoverMotion.metal` ported to AGSL: breath, warm/cool light, grain, 20 fps clock, speed change without a jump. Android 13+. |
 | Looping video (Canvas / motion artwork) | `UI/Video/LoopingVideo.swift` | — | blocked | Its only source on iOS is Apple Music motion artwork (`MotionArtworkStore`), which Android can't reach. Spotify Canvas (`spotify.canvas` is exported) would be the Android source; not started. |
-| Pull to refresh | `Modifiers/PullToRefresh.swift` | — | missing | |
+| Pull to refresh | `Modifiers/PullToRefresh.swift` | `HomeScreen.kt` (Material `PullToRefreshBox`) | partial | Home only, as iOS. Native Android indicator instead of iOS's ProgressView, no 40 pt content push. |
 | macOS window chrome, split view | `UI/Window/*` | — | blocked | macOS only. Not applicable to Android. |
 | Tab bar geometry debug probes | `Tabbar/Debug/*` | — | blocked | iOS debug tooling. Not shipped. |
 

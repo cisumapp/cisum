@@ -13,7 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 
-/** HomeView.swift */
+/** HomeView.swift. Pull to refresh: Material's indicator in place of iOS's ProgressView. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onProfile: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
@@ -21,6 +22,10 @@ fun HomeScreen(onProfile: () -> Unit, viewModel: HomeViewModel = hiltViewModel()
     // "Artist • Album", or "• Single" when there is no album, as HomeFeedItem.displayItem() does.
     val subtitle = { t: Track -> "${t.artist} • ${t.album ?: "Single"}" }
 
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = ui.isLoading && ui.topSongs.isNotEmpty(),
+        onRefresh = { viewModel.refresh(force = true) },
+    ) {
     NavigationBarView(title = "Home", onProfile = onProfile) {
         item { Spacer(Modifier.height(16.dp)) }
         if (ui.isLoading && ui.topSongs.isEmpty()) item { StatusMessage("Loading Home Feed...") }
@@ -39,4 +44,5 @@ fun HomeScreen(onProfile: () -> Unit, viewModel: HomeViewModel = hiltViewModel()
             Spacer(Modifier.height(24.dp))
         }
     }
+}
 }
