@@ -49,6 +49,17 @@ public struct LibraryView: View {
         #else
         // `NavigationBarView` is built on UIKit, so macOS supplies its own scroll view.
         ScrollView {
+            // iOS has these in the profile menu; the Mac has no such menu on this page.
+            HStack(spacing: 8) {
+                Button("New Playlist", systemImage: "plus") { isPresentingNewPlaylist = true }
+                Button("Import Playlist", systemImage: "square.and.arrow.down") { isPresentingImport = true }
+                Spacer(minLength: 0)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .padding(.horizontal)
+            .padding(.top, 8)
+
             content
                 .contentMargins(.top, 8)
         }
