@@ -21,6 +21,8 @@ public final class ListeningHistoryEntry {
     public var listenedSeconds: Double
     public var wasScrobbled: Bool
     public var scrobbledAt: Date?
+    /// nil = played in cisum. "imported" = backfilled from a provider's own history (dated by day, not by minute).
+    public var origin: String?
 
     public init(
         mediaID: String,
@@ -33,7 +35,8 @@ public final class ListeningHistoryEntry {
         endedAt: Date? = nil,
         listenedSeconds: Double = 0,
         wasScrobbled: Bool = false,
-        scrobbledAt: Date? = nil
+        scrobbledAt: Date? = nil,
+        origin: String? = nil
     ) {
         self.mediaID = mediaID
         self.title = title
@@ -46,5 +49,6 @@ public final class ListeningHistoryEntry {
         self.listenedSeconds = listenedSeconds
         self.wasScrobbled = wasScrobbled
         self.scrobbledAt = scrobbledAt
+        self.origin = origin
     }
 }

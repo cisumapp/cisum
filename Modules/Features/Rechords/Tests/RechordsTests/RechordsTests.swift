@@ -20,6 +20,16 @@ private func play(_ title: String, _ artist: String, album: String? = nil, at da
 @Suite struct RecapTests {
     let now = day(2026, 12, 11)
 
+    @Test func importedPlaysCountButStayOutOfHourChart() {
+        let imported = play("i", "A", at: day(2026, 12, 10, hour: 12))
+        imported.origin = HistoryBackfill.importedOrigin
+        let r = RechordsRecap.make(from: [imported, play("n", "A", at: day(2026, 12, 10, hour: 20))], period: .allTime, now: now, calendar: cal)
+        #expect(r.totalPlays == 2)
+        #expect(r.importedPlays == 1)
+        #expect(r.playsByHour[12] == 0)
+        #expect(r.playsByHour[20] == 1)
+    }
+
     @Test func skipsAreNotListens() {
         let r = RechordsRecap.make(from: [play("a", "A", at: now, seconds: 10), play("b", "B", at: now)], period: .allTime, now: now, calendar: cal)
         #expect(r.totalPlays == 1)

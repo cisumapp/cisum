@@ -386,6 +386,9 @@ enum AppBootstrap {
             localHistory: { await listeningHistoryStore.recentPlays() }
         )
 
+        // Opt-in: backfill YouTube Music's own history (Rechords › Imported). No-op unless enabled and signed in.
+        Task(priority: .utility) { await YouTubeHistoryImport.run(youtube: youtube, store: listeningHistoryStore) }
+
         // Every finished play is kept, so cisum's own listening feeds the station too. Under a
         // second is a failed start, not a play.
         player.onPlayFinished = { ref, startedAt, listened in

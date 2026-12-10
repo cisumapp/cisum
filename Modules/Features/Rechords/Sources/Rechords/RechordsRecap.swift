@@ -33,6 +33,8 @@ public struct RechordsRecap: Sendable, Equatable {
     public let longestStreakDays: Int
     /// Plays per hour of day, index 0...23.
     public let playsByHour: [Int]
+    /// Plays that came from a provider's own history, not played in cisum. They carry a day, not a time.
+    public var importedPlays = 0
 
     /// A play under this many seconds is a skip, not a listen (Spotify Wrapped uses 30 s too).
     public static let minimumListenSeconds: Double = 30
@@ -98,7 +100,10 @@ public struct RechordsRecap: Sendable, Equatable {
             .map { Day(date: $0.key, plays: $0.value.count) }
 
         var byHour = [Int](repeating: 0, count: 24)
-        for entry in plays { byHour[calendar.component(.hour, from: entry.startedAt)] += 1 }
+        // Imports have no clock time (they sit at noon), so they stay out of the hour chart.
+        for entry in plays where entry.origin != HistoryBackfill.importedOrigin {
+            byHour[calendar.component(.hour, from: entry.startedAt)] += 1
+        }
 
         return RechordsRecap(
             source: .cisum,
@@ -113,7 +118,8 @@ public struct RechordsRecap: Sendable, Equatable {
             topGenres: [],
             busiestDay: busiest,
             longestStreakDays: longestStreak(days: perDay.keys.sorted(), calendar: calendar),
-            playsByHour: byHour
+            playsByHour: byHour,
+            importedPlays: plays.filter { $0.origin == HistoryBackfill.importedOrigin }.count
         )
     }
 

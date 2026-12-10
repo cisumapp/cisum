@@ -9,6 +9,8 @@ public struct RechordsScreen: View {
     @Query(sort: \ListeningHistoryEntry.startedAt, order: .reverse) private var entries: [ListeningHistoryEntry]
     @State private var period: RechordsPeriod = .month
     @State private var tunesimo: TunesimoSource.Result?
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage(HistoryBackfill.youtubeMusicOptInKey) private var importYouTube = false
     #if DEBUG
     @State private var showDevToken = false
     @State private var devToken = ""
@@ -49,7 +51,15 @@ public struct RechordsScreen: View {
                     }
                     .pickerStyle(.segmented)
                     Text(recap.source.title).font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                    if recap.importedPlays > 0 {
+                        Text("Includes \(recap.importedPlays) plays imported from YouTube Music")
+                            .font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                    }
                     RecapContent(recap: recap)
+                    Toggle("Include my YouTube Music history", isOn: $importYouTube)
+                        .font(.subheadline).foregroundStyle(RechordsPalette.textSecondary)
+                    Text("Read from your signed-in account when cisum opens. Turning this off removes what it imported.")
+                        .font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
                     #if DEBUG
                     Button("Connect Tunesimo (dev token)") { showDevToken = true }
                         .font(.caption).foregroundStyle(RechordsPalette.textSecondary)
@@ -61,6 +71,10 @@ public struct RechordsScreen: View {
             }
             .contentMargins(.top, 210, for: .scrollContent)
             .scrollIndicators(.hidden)
+        }
+        .onChange(of: importYouTube) { _, on in
+            guard !on else { return }
+            try? modelContext.delete(model: ListeningHistoryEntry.self, where: #Predicate { $0.origin == "imported" })
         }
         // Not preferredColorScheme: inside a sheet it flips the whole window dark.
         .environment(\.colorScheme, .dark)
