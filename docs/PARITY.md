@@ -8,9 +8,13 @@ Status: **done** means it matches iOS in layout, values and motion. **partial** 
 differs, and the note says how. **missing** means not started. **blocked** means it can't be built
 yet; the note gives the reason. Paths are relative to `Modules/` on iOS.
 
-Verification: `./gradlew :app:assembleDebug` only. This Mac has no Android emulator or system
-image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty). Rows marked
-"built before this pass" existed already and haven't been compared against iOS values.
+Verification: `./gradlew :app:assembleDebug`, plus screenshots in `docs/screenshots/` from a
+Pixel 10 emulator on API 31 (Android 12, the app's minSdk). API 31 has no AGSL, so the breathing
+cover and ASCII art (API 33+) are not screenshot-verified. Rows marked "built before this pass"
+existed already and haven't been compared against iOS values.
+
+Design rule for Android: no liquid glass. Floating controls are Material 3 components (`Surface`,
+`NavigationBarItem`, `Slider`, `IconButton`) shaped, coloured and animated like the iOS ones.
 
 ## Bridge: what Swift exports today
 
@@ -39,11 +43,11 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | `CisumButtonStyle` prominent/secondary (capsule, press 0.97 scale, 0.8 opacity, easeOut 0.15) | `UI/DesignTokens.swift` | `ui/components/CisumButton.kt` | done | |
 | iOS type ramp | system Dynamic Type | `ui/theme/Type.kt` (`IOSFont`) | done | Fixed sizes. No Dynamic Type scaling beyond the system font scale. |
 | Skeleton box + shimmer (linear 1.15 s, repeat forever) | `UI/Skeleton/SkeletonBox.swift`, `Shimmer.swift` | `ui/components/Skeleton.kt` | done | |
-| Glass surfaces (tab bar, mini player, circles) | `UI/Components/CisumGlass.swift`, `CisumBackdropGlassView.swift` | `cisumApp.kt` `Modifier.glass` (Kyant backdrop) | partial | Blur, tint and rim match. iOS 26 refraction is Metal (`CisumRefractionView`, `LiquidGlassKit`); Kyant's lens is the closest native equivalent. |
-| Glass press spring (response 0.3, damping 1) | `CisumGlass.swift:94` | `ui/components/Motion.kt` `glassPress` | partial | 0.96 dip on spring (0.3, 1), used by the Animated Artwork pills. No 4 % brightness lift; the tab bar and mini player don't use it yet. |
+| Glass surfaces (tab bar, mini player, circles) | `UI/Components/CisumGlass.swift`, `CisumBackdropGlassView.swift` | `cisumApp.kt` `BarSurface` (Material 3 `Surface`) | done | By design not glass on Android: capsule `Surface` in the system-material colour with an 8 dp shadow and a 0.5 dp hairline; tabs are `NavigationBarItem`s tinted gold. Kyant backdrop removed. Screenshots 01, 05. |
+| Glass press spring (response 0.3, damping 1) | `CisumGlass.swift:94` | `ui/components/Motion.kt` `glassPress` | partial | 0.96 dip on spring (0.3, 1), used by the Animated Artwork pills, the mini player and the bar circles. No 4 % brightness lift. |
 | Glass segmented control, matched selection pill | `CisumGlassControls.swift` | `SearchScreen.kt` `SegmentedControl` | partial | Sliding pill on a spring (0.8 damping, stiffness 500); not glass and not iOS's values. |
-| Liquid glass slider and switch | `LiquidGlassKit/LiquidGlassSlider.swift`, `LiquidGlassSwitch.swift` | `ui/components/Form.kt` `CisumSlider`, Material `Switch` | partial | Material slider/switch tinted to iOS colours. No stretch, no Metal lens. |
-| Stretchy slider / music scrubber | `Slider/StretchySlider.swift`, `MusicProgressScrubber.swift` | `NowPlayingView.kt` `MusicProgressScrubber` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Liquid glass slider and switch | `LiquidGlassKit/LiquidGlassSlider.swift`, `LiquidGlassSwitch.swift` | `ui/components/Form.kt` `CisumSlider`, Material `Switch` | partial | Material 3 `Slider` restyled as UISlider: 4 dp track, no gap or stop dot, 28 dp white thumb with shadow (screenshot 02). Switch is Material's, tinted green. No stretch. |
+| Stretchy slider / music scrubber | `Slider/StretchySlider.swift`, `MusicProgressScrubber.swift` | `NowPlayingView.kt` `MusicProgressScrubber` | partial | Material 3 `Slider` with `SliderConfig.playbackProgress` values: no thumb, 7 dp track growing to 17 dp on spring (0.3, 1) while scrubbing, solid white fill under the finger (screenshot 06). No rubber-band stretch past the ends. |
 | Marquee text (linear, width/30 s) | `Components/MarqueeText.swift` | — | done | Only used in its own `#Preview` on iOS. Nothing to port. |
 | Navigation bar, large title collapse (spring 0.5/0.9) | `Navigationbar/*` | `CisumComponents.kt` `NavigationBarView` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Variable blur under nav bar | `VariableBlur/*` | — | missing | Plan: `RenderEffect` blur masked by a gradient (API 31+). |
@@ -68,14 +72,14 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 
 | Feature | iOS file | Android | Status | Notes |
 |---|---|---|---|---|
-| Home feed (charts, recents, sections) | `Features/Home/HomeView.swift`, `HomeViewModel.swift` | `ui/screens/home/*` | partial | Charts and recents. iOS's personalised sections (`HomeViewModel` 632 lines) need the library store. |
+| Home feed (charts, recents, sections) | `Features/Home/HomeView.swift`, `HomeViewModel.swift` | `ui/screens/home/*` | partial | Charts and recents. iOS's personalised sections (`HomeViewModel` 632 lines) need the library store. Bug seen on the emulator: Top Songs and Trending show artist items ("Unknown", "2.36M subscribers"), so the `youtube.charts` mapping is wrong. |
 | Discover | `Features/Discover/DiscoverView.swift` | `ui/screens/discover/*` | partial | Built before this pass; layout not compared screen by screen. |
 | Search: results, top result, sections | `Features/Search/SearchView.swift`, `SearchResultsList.swift` | `ui/screens/search/*` | partial | Built before this pass; layout not compared screen by screen. |
 | Search suggestions | `Search/SuggestionRanker.swift` | `SearchViewModel.kt` | partial | Built before this pass; ranking not compared to `SuggestionRanker`. |
 | Search history | `Search/SearchHistoryStore.swift` | `data/settings/AppSettings.kt`, `SearchViewModel.kt` | partial | Persisted, newest first, 20, case-insensitive dedup. iOS also ranks by play count; not ported. |
 | Track card / list item / skeletons | `Features/Tracks/*` | `CisumComponents.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Track card "out" animation (easeOut 0.6, delay 0.1) | `Tracks/TrackCard.swift:95` | `CisumComponents.kt` `TrackCard` | partial | Built before this pass; motion values not yet checked against iOS. |
-| Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | `ui/screens/album/AlbumScreen.kt` | partial | Layout, palette, cover hero, Play/Shuffle, numbered rows match. Opened by long-pressing a search song. Tracks are a YouTube Music search filtered to the album: no track order, can miss songs. `catalog.albumTracks` fixes it. |
+| Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | `ui/screens/album/AlbumScreen.kt` | partial | Layout, palette, cover hero, Play/Shuffle, numbered rows match. Opened by long-pressing a search song. Tracks are a YouTube Music search filtered to the album, compared without bracketed suffixes ("(Original Motion Picture Soundtrack)"): no track order, can miss songs. `catalog.albumTracks` fixes it. Screenshot 10. |
 | Album card (extrusion shape) | `Albums/AlbumCard.swift`, `ExtrusionShape.swift` | — | missing | |
 | Artist page | `Features/Artists/ArtistView.swift`, `ArtistCatalogSections.swift` | — | blocked | Needs `catalog.artist` for discography, singles, similar artists. Not started. |
 | Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | — | blocked | Comes with the artist page, which needs `catalog.artist`. |
@@ -100,10 +104,10 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Mini player | `Player/UI/ExpandablePlayer.swift` | `cisumApp.kt` `MiniPlayer` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Player expand/collapse pan, collapsed padding (spring 0.4/0.82, smooth 0.3) | `ExpandablePlayer.swift:161,177` | `cisumApp.kt` `PlayerOverlay` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Player background: palette (easeInOut 0.5), cover (smooth 0.45), video blur (smooth 0.5) | `Components/PlayerBackground.swift` | `ui/screens/player/CoverHero.kt` | partial | Cover hero (palette edge easeInOut 0.5, cover smooth 0.45) done. Video layer missing with Animated Artwork. |
-| Animated Artwork theme (Spotify Canvas) | `UI/AnimatedArtwork/ArtworkNowPlayingView.swift` | `ui/screens/player/ArtworkNowPlayingView.kt` | partial | Layout, CoverHero (breathing/ASCII), lyrics-left/queue-right strip, title/capsule swap. No motion video (Apple Music only on iOS); pills are translucent fills, not glass; capsule actions are Share only. |
+| Animated Artwork theme (Spotify Canvas) | `UI/AnimatedArtwork/ArtworkNowPlayingView.swift` | `ui/screens/player/ArtworkNowPlayingView.kt` | partial | Layout, CoverHero (breathing/ASCII), lyrics-left/queue-right strip, title/capsule swap. No motion video (Apple Music only on iOS); pills are translucent fills, not glass; capsule actions are Share only. Screenshots 06–08. |
 | Animated Artwork mode spring (0.42/1) | `ArtworkNowPlayingView.swift:36` | `ArtworkNowPlayingView.kt` | done | `IOSMotion.spring(0.42, 1)` on stage, title and capsule. |
 | Theme picker (Vinyl / Animated Artwork) | `UI/PlayerTheme.swift`, `PlayerThemeSettings.swift` | `data/settings/AppSettings.kt`, `PlayerAppearanceScreen.kt` | done | Saved in Player Appearance; `PlayerScreen` switches between Vinyl and Animated Artwork. |
-| Player Appearance (live preview, ASCII detail, grain, breathing speed, Save/Cancel/discard) | `UI/PlayerAppearanceView.swift` | `ui/screens/settings/PlayerAppearanceScreen.kt` | done | Draft + Save/Cancel/discard dialog, 393×560 preview at 0.4, reversed detail slider, grain %, breathing ×, Reset. Not screenshot-verified (no emulator on this Mac). |
+| Player Appearance (live preview, ASCII detail, grain, breathing speed, Save/Cancel/discard) | `UI/PlayerAppearanceView.swift` | `ui/screens/settings/PlayerAppearanceScreen.kt` | done | Draft + Save/Cancel/discard dialog, 393×560 preview at 0.4, reversed detail slider, grain %, breathing ×, Reset. Screenshots 03, 04. ASCII section hidden below API 33, where its shader can't run. |
 | Active stream label | `Components/ActiveStreamLabel.swift` | `NowPlayingView.kt` `InfoBadge` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Song action buttons (like, add to playlist, share) | `Components/SongActionButtons.swift` | — | missing | |
 | Volume slider | `Components/Slider/VolumeSlider.swift` | `NowPlayingView.kt` `VolumeSlider` | partial | Built before this pass; motion values not yet checked against iOS. |
