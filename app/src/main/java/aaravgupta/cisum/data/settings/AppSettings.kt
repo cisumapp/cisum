@@ -89,6 +89,8 @@ data class Settings(
     val spatializeStereo: Boolean = false,
     val equalizerEnabled: Boolean = false,
     val equalizerGains: List<Float> = EqualizerPreset.Flat.gains,
+    /** Search history, newest first (SearchHistoryStore; recency only, no play-count ranking). */
+    val recentSearches: List<String> = emptyList(),
 )
 
 /** Every setting iOS keeps in UserDefaults, in one DataStore. */
@@ -112,6 +114,7 @@ class AppSettings @Inject constructor(@ApplicationContext private val context: C
         val spatial = booleanPreferencesKey("player.spatialStereo")
         val eqOn = booleanPreferencesKey("player.equalizer.enabled")
         val eqGains = stringPreferencesKey("player.equalizer.gains")
+        val recent = stringPreferencesKey("search.history")
     }
 
     private fun Preferences.toSettings() = Settings(
@@ -134,6 +137,7 @@ class AppSettings @Inject constructor(@ApplicationContext private val context: C
         equalizerEnabled = this[K.eqOn] ?: false,
         equalizerGains = this[K.eqGains]?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 10 }
             ?: EqualizerPreset.Flat.gains,
+        recentSearches = this[K.recent]?.split('')?.filter { it.isNotEmpty() }.orEmpty(),
     )
 
     // ponytail: first read blocks once at startup so screens never flash defaults; the file is tiny.
@@ -158,6 +162,7 @@ class AppSettings @Inject constructor(@ApplicationContext private val context: C
             p[K.spatial] = s.spatializeStereo
             p[K.eqOn] = s.equalizerEnabled
             p[K.eqGains] = s.equalizerGains.joinToString(",")
+            p[K.recent] = s.recentSearches.joinToString("")
         }
     }
 }

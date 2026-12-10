@@ -15,6 +15,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -26,6 +29,7 @@ import kotlinx.coroutines.launch
 class SearchViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     private val playback: PlaybackCoordinator,
+    private val settings: aaravgupta.cisum.data.settings.AppSettings,
 ) : ViewModel() {
     /** Plays a result with the other song results queued after it. */
     fun play(track: Track) {
@@ -44,8 +48,8 @@ class SearchViewModel @Inject constructor(
     val query: StateFlow<String> = _query.asStateFlow()
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
-    private val _recent = MutableStateFlow<List<String>>(emptyList())
-    val recentSearches: StateFlow<List<String>> = _recent.asStateFlow()
+    val recentSearches: StateFlow<List<String>> = settings.settings
+        .map { it.recentSearches }.stateIn(viewModelScope, SharingStarted.Eagerly, settings.settings.value.recentSearches)
     private val _suggestions = MutableStateFlow<List<String>>(emptyList())
     val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
 
@@ -66,12 +70,12 @@ class SearchViewModel @Inject constructor(
         if (text.isBlank()) return
         _query.value = text
         _suggestions.value = emptyList()
-        _recent.value = (listOf(text) + _recent.value.filterNot { it == text }).take(20)
+        settings.update { s -> s.copy(recentSearches = (listOf(text) + s.recentSearches.filterNot { it.trim().equals(text.trim(), ignoreCase = true) }).take(20)) }
         job?.cancel()
         job = viewModelScope.launch { run(text) }
     }
 
-    fun removeRecent(text: String) { _recent.value = _recent.value - text }
+    fun removeRecent(text: String) { settings.update { it.copy(recentSearches = it.recentSearches - text) } }
 
     fun clear() { job?.cancel(); _query.value = ""; _suggestions.value = emptyList(); _state.value = State.Idle }
 
