@@ -46,6 +46,10 @@ public struct RootView: View {
     }
 
     @Environment(\.isDynamicPlayerExpanded) private var isDynamicPlayerExpanded
+
+    /// Width of the sidebar surface as the user has dragged it, so the record behind the content
+    /// can stay centred on the content column rather than on the width the sidebar opened at.
+    @State private var sidebarSurfaceWidth = MacSplitView.sidebarWidth
     #endif
     public init(module: cisumModule) {
         self.cisum = module
@@ -368,9 +372,13 @@ public struct RootView: View {
             .padding(.top, 11)
         }
         .background { sidebarMaterial }
-        // Fixed width, pinned to the column's trailing edge: as the column folds the panel slides
-        // out to the left whole, instead of squeezing its rows into truncated text.
-        .frame(width: MacSplitView.sidebarWidth)
+        // At least its opening width, and wider when the user drags the divider out: a fixed
+        // width left the surface at 190pt with a dead strip beside it as the column grew.
+        // Below the minimum (the fold) the panel keeps its width and is pinned to the column's
+        // trailing edge, so it slides out to the left whole instead of squeezing its rows into
+        // truncated text.
+        .frame(minWidth: MacSplitView.sidebarWidth, maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sidebarSurfaceWidth = $0 }
         .frame(maxWidth: .infinity, alignment: .trailing)
         // The overflow is clipped to the column, so the panel exits through the window's edge.
         .clipped()
@@ -536,7 +544,7 @@ public struct RootView: View {
                 // Only the disc follows the sidebar, centring on the content; the wash and frost
                 // around it are window-wide and stay put.
                 cisum.vinylBackdrop(
-                    leadingInset: navigationState.isSidebarCollapsed ? 0 : MacSplitView.sidebarColumnWidth
+                    leadingInset: navigationState.isSidebarCollapsed ? 0 : sidebarSurfaceWidth + MacSplitView.sidebarMargin
                 )
                 .frame(width: proxy.size.width, height: proxy.size.height)
                 contentCover

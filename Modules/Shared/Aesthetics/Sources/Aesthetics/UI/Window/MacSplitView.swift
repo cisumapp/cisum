@@ -94,6 +94,10 @@ public struct MacSplitView: NSViewControllerRepresentable {
         sidebarItem.minimumThickness = Self.sidebarColumnWidth
         sidebarItem.maximumThickness = 320
         sidebarItem.canCollapse = true
+        // A plain item defaults to the detail's holding priority, so resizing the window shared
+        // the change between the two and the sidebar grew and shrank with the window. A higher
+        // priority holds it at the width the user left it; only the content takes the difference.
+        sidebarItem.holdingPriority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.defaultLow.rawValue + 10)
         // Left without an identifier deliberately: AppKit then has no key under which to
         // autosave this column's frame, so a stale width from an earlier build cannot come
         // back and override the one set below.

@@ -35,17 +35,24 @@ public struct PlayerBar: View {
 
     private var bar: some View {
         HStack(spacing: 16) {
+            // Gives way before the controls do. At a fixed 300pt the row needed more than the
+            // bar's width, so it overflowed and was centred: the artwork touched the left edge and
+            // the list button the right.
             nowPlaying
-                .frame(width: 300, alignment: .leading)
+                .frame(minWidth: 120, idealWidth: 300, maxWidth: 300, alignment: .leading)
             Spacer(minLength: 0)
             transport
             Spacer(minLength: 0)
             secondary
         }
+        // 10pt around the artwork is concentric with the bar's 16pt corner and its 6pt artwork
+        // corner; the trailing side matches it with the room the last icon needs.
         .padding(.leading, 10)
-        .padding(.trailing, 20)
+        .padding(.trailing, 16)
         .padding(.vertical, 10)
-        .frame(maxWidth: Self.maxWidth)
+        // The width of the content above and below, so the bar, the navigation row and the page
+        // share both edges. A 744pt cap left it narrower than the row beneath it.
+        .frame(maxWidth: .infinity)
         .background { surface }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
         .onAppear { volumeController.activate() }
@@ -56,9 +63,6 @@ public struct PlayerBar: View {
             isSaved = await savedLibrary?.isSaved(fingerprint: savableTrack.fingerprint) ?? false
         }
     }
-
-    /// Widest the bar grows; the design's bar is 744pt in a 1280pt window.
-    private static let maxWidth: CGFloat = 744
 
     private static let cornerRadius: CGFloat = 16
 
@@ -189,8 +193,8 @@ public struct PlayerBar: View {
     // MARK: - Secondary
 
     private var secondary: some View {
-        HStack(spacing: 28) {
-            HStack(spacing: 16) {
+        HStack(spacing: 20) {
+            HStack(spacing: 14) {
                 moreMenu
                 transportButton(isSaved ? "star.fill" : "star", help: isSaved ? "Remove from Saved" : "Save", size: 13, isActive: isSaved) {
                     let track = savableTrack
@@ -199,7 +203,7 @@ public struct PlayerBar: View {
                 .disabled(playerViewModel.currentTitle.isEmpty)
             }
 
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 RoutePicker()
                     .frame(width: 20, height: 20)
                     .help("AirPlay")
@@ -213,7 +217,7 @@ public struct PlayerBar: View {
                 }
             }
 
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 transportButton("quote.bubble", help: "Lyrics", size: 13, isActive: false) {
                     toggle(.lyrics)
                 }
