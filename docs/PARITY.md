@@ -1,0 +1,134 @@
+# iOS ↔ Android parity
+
+The spec is iOS 2.1 (build 10), `~/Programming/Swift/SwiftUI/cisum`. Android is a native
+Compose port. It reaches the Swift SDKs through `CisumBridge.aar` (`swift/SwiftBridge.kt` →
+`Packages/StreamingKit/AndroidBridge/Sources/BridgeCore/Bridge.swift`).
+
+Status: **done** means it matches iOS in layout, values and motion. **partial** means it works but
+differs, and the note says how. **missing** means not started. **blocked** means it can't be built
+yet; the note gives the reason. Paths are relative to `Modules/` on iOS.
+
+Verification: `./gradlew :app:assembleDebug` only. This Mac has no Android emulator or system
+image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty). Rows marked
+"built before this pass" existed already and haven't been compared against iOS values.
+
+## Bridge: what Swift exports today
+
+`youtube.search`, `youtube.searchSongs`, `youtube.searchArtists`, `youtube.searchPlaylists`,
+`youtube.suggestions`, `youtube.charts`, `youtube.resolve`, `youtube.warmUp`, `youtube.solveN`,
+`itunes.search`, `itunes.lookup`, `lyrics.best`, `spotify.search`, `spotify.canvas`.
+
+### Bridge tasks (Swift side, iOS repo; one `case` in `Bridge.swift` each)
+
+| Call to add | Wraps | Unblocks |
+|---|---|---|
+| `catalog.artist(name, browseId?)` | `Shared/Catalog/Catalog.swift` `artist(named:youtubeBrowseID:)` | Artist page: top songs, albums, singles, playlists, similar artists |
+| `catalog.playlistTracks(browseId)` | `Catalog.playlistTracks(youtubeBrowseID:)` | Remote playlist page tracks |
+| `catalog.albumTracks(album)` | `Catalog.albumTracks(_:)` | Album page for an album that isn't saved in the library |
+| `spotify.session.*` (login, token, library) | `Authentication/Streaming/SpotifySessionCoordinator.swift` | Spotify connect, Spotify import |
+| `youtube.oauth.*`, `youtube.library` | `Authentication/AuthService.swift`, `Library/Importing/YouTubeImportService.swift` | Signed-in YouTube library import |
+| `plugins.registry`, `plugins.install` | `Plugins/Registry/RegistryClient.swift`, `PluginStore.swift` (ProviderSDK) | Plugins screen with real data |
+| `analysis.track(url)` | `PlaybackCore/Analysis/*` (BeatThis, TempoAnalyzer, KeyAnalyzer) | AutoMix beat-matched transitions |
+
+## Shared design system (`Shared/Aesthetics`)
+
+| Feature | iOS file | Android | Status | Notes |
+|---|---|---|---|---|
+| Brand palette (light/dark) | `UI/Extensions/Color+Extension.swift` | `ui/theme/Color.kt` | done | |
+| Role tokens: surfaces, text primary/secondary/tertiary, on-accent, destructive, link, warning, fills, separator, on-media | `UI/DesignTokens.swift` | `ui/theme/Color.kt` (`CisumColors`) | done | |
+| `CisumButtonStyle` prominent/secondary (capsule, press 0.97 scale, 0.8 opacity, easeOut 0.15) | `UI/DesignTokens.swift` | `ui/components/CisumButton.kt` | done | |
+| iOS type ramp | system Dynamic Type | `ui/theme/Type.kt` (`IOSFont`) | done | Fixed sizes. No Dynamic Type scaling beyond the system font scale. |
+| Skeleton box + shimmer (linear 1.15 s, repeat forever) | `UI/Skeleton/SkeletonBox.swift`, `Shimmer.swift` | `ui/components/Skeleton.kt` | done | |
+| Glass surfaces (tab bar, mini player, circles) | `UI/Components/CisumGlass.swift`, `CisumBackdropGlassView.swift` | `cisumApp.kt` `Modifier.glass` (Kyant backdrop) | partial | Blur, tint and rim match. iOS 26 refraction is Metal (`CisumRefractionView`, `LiquidGlassKit`); Kyant's lens is the closest native equivalent. |
+| Glass press spring (response 0.3, damping 1) | `CisumGlass.swift:94` | — | missing | `IOSMotion.spring(0.3, 1)` exists in `Motion.kt`; not applied to glass presses yet. |
+| Glass segmented control, matched selection pill | `CisumGlassControls.swift` | — | missing | |
+| Liquid glass slider and switch | `LiquidGlassKit/LiquidGlassSlider.swift`, `LiquidGlassSwitch.swift` | `ui/components/Form.kt` `CisumSlider`, Material `Switch` | partial | Material slider/switch tinted to iOS colours. No stretch, no Metal lens. |
+| Stretchy slider / music scrubber | `Slider/StretchySlider.swift`, `MusicProgressScrubber.swift` | `NowPlayingView.kt` `MusicProgressScrubber` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Marquee text (linear, width/30 s) | `Components/MarqueeText.swift` | — | missing | Plan: `Modifier.basicMarquee(velocity = 30.dp)`. |
+| Navigation bar, large title collapse (spring 0.5/0.9) | `Navigationbar/*` | `CisumComponents.kt` `NavigationBarView` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Variable blur under nav bar | `VariableBlur/*` | — | missing | Plan: `RenderEffect` blur masked by a gradient (API 31+). |
+| Palette scroll view (hero art, palette background, easeOut 0.35) | `Media/PaletteScrollView.swift` | — | missing | Palette maths is ported (`Palette.kt`); the scroll view itself is not. |
+| Image palette extraction | `ImageColorExtractor.swift` | `ui/components/Palette.kt` | done | `ImageColorExtractor` ported as is: 36×36 thumbnail, edge background, YUV buckets, W3C contrast, dark/light regulation. |
+| Profile button, profile menu, matched "PROFILE" morph (smooth 0.3/0.32/0.2) | `Components/ProfileButton.swift` | `CisumComponents.kt` `ProfileButton` | partial | Button exists. The morph into the profile sheet is not ported. |
+| Tab bar, show/hide (bouncy 0.3; spring 0.4/0.82) | `Tabbar/iOSTabView.swift` | `cisumApp.kt` `TabBar` | partial | Built before this pass; motion values not yet checked against iOS. |
+| iOS 26 tab bar squash (spring 0.3/0.55, smooth 0.35 +0.185) | `Tabbar/iOS26TabBar.swift` | `cisumApp.kt` `TabItem` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Card open transition | `Cards/CardOpenTransition.swift`, `TransitionConfig.swift` (smooth 0.3) | — | missing | Destinations (album/artist/playlist) are not built yet. |
+| Player zoom transition (mini → full) | `Overlays/PlayerZoomTransition.swift` | `cisumApp.kt` `PlayerOverlay` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Vinyl disk, grooves, label | `Components/Player/Vinyl.swift`, `VinylBackdrop.swift` | `NowPlayingView.kt` `VinylDisk` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Vinyl spin (33⅓ rpm, eases to stop on pause) | `Components/Player/VinylSpin.swift` | `NowPlayingView.kt` `rememberVinylRotation` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Vinyl backdrop inset (smooth 0.25) | `VinylBackdrop.swift:65` | `NowPlayingView.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
+| ASCII artwork shader | `UI/Shaders/ASCIIArt.swift` | `ui/screens/player/CoverEffects.kt` | done | `ASCIIArt.metal` ported line for line to AGSL (`RuntimeShader`). Android 13+; 12/12L show the plain cover. |
+| Cover motion: breathing, warm/cool light, film grain | `UI/Shaders/CoverMotion.swift` | `ui/screens/player/CoverEffects.kt`, `CoverHero.kt` | done | `CoverMotion.metal` ported to AGSL: breath, warm/cool light, grain, 20 fps clock, speed change without a jump. Android 13+. |
+| Looping video (Canvas / motion artwork) | `UI/Video/LoopingVideo.swift` | — | missing | Needed by the Animated Artwork theme. Plan: Media3 `PlayerView`, muted, `REPEAT_MODE_ONE`. |
+| Pull to refresh | `Modifiers/PullToRefresh.swift` | — | missing | |
+| macOS window chrome, split view | `UI/Window/*` | — | blocked | macOS only. Not applicable to Android. |
+| Tab bar geometry debug probes | `Tabbar/Debug/*` | — | blocked | iOS debug tooling. Not shipped. |
+
+## Screens and features
+
+| Feature | iOS file | Android | Status | Notes |
+|---|---|---|---|---|
+| Home feed (charts, recents, sections) | `Features/Home/HomeView.swift`, `HomeViewModel.swift` | `ui/screens/home/*` | partial | Charts and recents. iOS's personalised sections (`HomeViewModel` 632 lines) need the library store. |
+| Discover | `Features/Discover/DiscoverView.swift` | `ui/screens/discover/*` | partial | Built before this pass; layout not compared screen by screen. |
+| Search: results, top result, sections | `Features/Search/SearchView.swift`, `SearchResultsList.swift` | `ui/screens/search/*` | partial | Built before this pass; layout not compared screen by screen. |
+| Search suggestions | `Search/SuggestionRanker.swift` | `SearchViewModel.kt` | partial | Built before this pass; ranking not compared to `SuggestionRanker`. |
+| Search history | `Search/SearchHistoryStore.swift` | — | missing | |
+| Track card / list item / skeletons | `Features/Tracks/*` | `CisumComponents.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Track card "out" animation (easeOut 0.6, delay 0.1) | `Tracks/TrackCard.swift:95` | `CisumComponents.kt` `TrackCard` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | — | missing | Next step. Tracks: `itunes.lookup` for iTunes albums; others need `catalog.albumTracks`. |
+| Album card (extrusion shape) | `Albums/AlbumCard.swift`, `ExtrusionShape.swift` | — | missing | |
+| Artist page | `Features/Artists/ArtistView.swift`, `ArtistCatalogSections.swift` | — | blocked | Needs `catalog.artist` for discography, singles, similar artists. Not started. |
+| Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | — | missing | Comes with the artist page. |
+| Playlist page (remote) | `Features/Playlists/PlaylistCard.swift` | — | blocked | Needs `catalog.playlistTracks`. Not started. |
+| Playlist tracks reveal (easeOut 0.3) | `PlaylistCard.swift:193` | — | missing | Comes with the playlist page. |
+| Library playlists (local, create, add to) | `Playlists/PlaylistLibraryStore.swift`, `Library/PlaylistDetailView.swift`, `Player/UI/AddToPlaylistSheet.swift` | — | missing | Room is a dependency (used by listening history); playlists not built. |
+| Mix editor | `Playlists/MixEditorView.swift` | — | blocked | Needs AutoMix (`analysis.track`) to be meaningful. |
+| Playlist share link | `Playlists/PlaylistShareLink.swift`, `ShareSheet.swift` | — | missing | |
+| Library home (categories, saved songs) | `Features/Library/LibraryView.swift`, `LibraryCollections.swift` | `ui/screens/library/*` | partial | Built before this pass; not compared with `LibraryView`. |
+| Library import: Apple Music, local files | `Library/Importing/AppleMusicImportService.swift`, `LocalFileImportService.swift` | — | blocked | Apple Music is iOS only. Local files: Android has MediaStore; not started. |
+| Library import: Spotify, YouTube | `Importing/SpotifyImportService.swift`, `YouTubeImportService.swift` | — | blocked | Needs `spotify.session.*` / `youtube.library`. |
+| Import progress toast | `Importing/UI/ImportProgressToastView.swift` | — | blocked | Comes with import. |
+| Now Playing (vinyl theme) | `Player/UI/Default/*` | `ui/screens/player/NowPlayingView.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Now Playing footer: lyrics/queue toggles (spring 0.5/0.85) | `Default/Controls/NowPlayingFooter.swift` | `NowPlayingView.kt` `FooterControls` | done | |
+| Artwork ↔ lyrics/queue mode (spring 0.6/0.8) | `Default/Stage/NowPlayingArtwork.swift` | `NowPlayingView.kt` | done | |
+| Transport buttons bounce (easeOut 0.2) | `Components/Buttons/*` | `NowPlayingView.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Synced lyrics: scroll to active (spring 0.6/0.8), distance blur/scale/opacity (spring 0.6/0.75), syllable fill, estimated word timing, tap to seek | `Default/Stage/SyncedLyricsView.swift` | `ui/screens/player/LyricsView.kt` | done | Blur uses `Modifier.blur` (API 31+); older devices get opacity and scale only. |
+| Plain lyrics | `Default/Stage/PlainLyricsView.swift` | `LyricsView.kt` | done | |
+| Lyrics skeleton (8 lines, shimmer, edge fade) | `Default/Stage/LyricsView.swift` | `LyricsView.kt` | done | |
+| Lyrics unavailable state | `LyricsView.swift` | `LyricsView.kt` | done | |
+| Queue: Playing Next, reorder, remove, shuffle/repeat | `Default/Stage/NowPlayingQueueView.swift`, `PlaybackCore/Queue/PlaybackQueue.swift` | `ui/screens/player/QueueView.kt` | done | Media3 playlist is the queue. |
+| Mini player | `Player/UI/ExpandablePlayer.swift` | `cisumApp.kt` `MiniPlayer` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Player expand/collapse pan, collapsed padding (spring 0.4/0.82, smooth 0.3) | `ExpandablePlayer.swift:161,177` | `cisumApp.kt` `PlayerOverlay` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Player background: palette (easeInOut 0.5), cover (smooth 0.45), video blur (smooth 0.5) | `Components/PlayerBackground.swift` | `ui/screens/player/CoverHero.kt` | partial | Cover hero (palette edge easeInOut 0.5, cover smooth 0.45) done. Video layer missing with Animated Artwork. |
+| Animated Artwork theme (Spotify Canvas) | `UI/AnimatedArtwork/ArtworkNowPlayingView.swift` | — | missing | Setting and preview exist; the full-screen theme (`ArtworkNowPlayingView`, 237 lines) is not ported. `spotify.canvas` is exported. |
+| Animated Artwork mode spring (0.42/1) | `ArtworkNowPlayingView.swift:36` | — | missing | Comes with the theme. |
+| Theme picker (Vinyl / Animated Artwork) | `UI/PlayerTheme.swift`, `PlayerThemeSettings.swift` | `data/settings/AppSettings.kt`, `PlayerAppearanceScreen.kt` | partial | Stored and editable; the player does not switch theme yet (only Vinyl renders). |
+| Player Appearance (live preview, ASCII detail, grain, breathing speed, Save/Cancel/discard) | `UI/PlayerAppearanceView.swift` | `ui/screens/settings/PlayerAppearanceScreen.kt` | done | Draft + Save/Cancel/discard dialog, 393×560 preview at 0.4, reversed detail slider, grain %, breathing ×, Reset. Not screenshot-verified (no emulator on this Mac). |
+| Active stream label | `Components/ActiveStreamLabel.swift` | `NowPlayingView.kt` `InfoBadge` | partial | Built before this pass; motion values not yet checked against iOS. |
+| Song action buttons (like, add to playlist, share) | `Components/SongActionButtons.swift` | — | missing | |
+| Volume slider | `Components/Slider/VolumeSlider.swift` | `NowPlayingView.kt` `VolumeSlider` | partial | Built before this pass; motion values not yet checked against iOS. |
+| AirPlay button | `Components/Buttons/AirPlayButton.swift` | — | missing | Plan: Android output switcher (`MediaRouter`). |
+| Lock screen / now playing center | `Player/NowPlayingCenter.swift` | `service/MediaPlaybackService.kt` | done | |
+| Dynamic Island / Live Activity | `UI/DynamicPlayerIsland.swift` | — | blocked | iOS only. The media notification covers it. |
+| macOS player bar, island | `PlayerBar+macOS.swift`, `DynamicPlayerIsland+macOS.swift` | — | blocked | macOS only. |
+| Settings screen | `Features/Profile/SettingsView.swift` | `ui/screens/settings/SettingsScreen.kt` | partial | Player, Prefetch, Playback, AirPods, Network, Diagnostics sections. Head Gestures and volume-button rows omitted (no Android API). |
+| Prefetch settings (adaptive, mode, Wi-Fi 1–10, cellular 1–5, suggestion pipeline) | `SettingsView.swift`, `Caching` | `SettingsScreen.kt`, `MediaPlaybackService.kt` | done | Wi-Fi/cellular counts choose how many upcoming tracks the service resolves; Metadata Only skips the byte pre-cache. Suggestion pipeline toggle stored only. |
+| Song transitions (Off/Crossfade/AutoMix, 0–12 s) | `Player/PlaybackControlSettings.swift`, `PlaybackCore/Engine/Crossfade.swift` | `SettingsScreen.kt` | partial | Setting stored and shown. Crossfade needs a two-player handover in `PlaybackController`; not wired. AutoMix needs `analysis.track`. |
+| Equalizer | `UI/EqualizerView.swift`, `Player/EqualizerSettings.swift`, `Engine/Equalizer.swift` | `ui/screens/settings/EqualizerScreen.kt` | partial | UI matches (10 bands, presets, Custom). Audio goes through `audiofx.Equalizer`, whose 5-ish device bands sample the iOS curve on a log axis. |
+| Spatialize stereo | `SettingsView.swift` | `SettingsScreen.kt` | partial | Toggle sets Media3 spatialization behaviour (Android 12L+ spatializer). No AirPods head tracking. |
+| Head gestures | `Player/HeadGestures.swift`, `PlaybackCore/Motion/HeadGestureDetector.swift` | — | blocked | CoreMotion `CMHeadphoneMotionManager` (AirPods) has no Android API. |
+| Network diagnostics | `SettingsView.swift` (Network) | `SettingsScreen.kt` | done | |
+| Hold volume buttons to skip | `Player/SystemVolumeController.swift` | — | blocked | Android can't intercept hardware volume keys from a background media app without an accessibility service. |
+| Diagnostics: active stream | `PlaybackCore/Diagnostics/ActiveStreamDiagnostics.swift` | `SettingsScreen.kt` | done | |
+| Profile screen | `Features/Profile/ProfileView.swift` | `ui/screens/profile/*` | partial | Existing Material card UI plus a Settings link. Not restyled to `ProfileView`. |
+| Listening history | `Profile/ListeningHistoryStore.swift` | `data/repository/ListeningHistory.kt` | partial | Exists (Room). Not compared with `ListeningHistoryStore`. |
+| Rechords recap (staggered bars, linear 3 s count-up) | `Features/Rechords/RechordsView.swift` | — | missing | |
+| Radio (world stations) | `Features/Radio/Radio.swift` | — | done | iOS 2.1 ships Radio as an empty module (a header comment, no views). Nothing to port. |
+| Song radio (endless queue) | `Core/StationMixer` | — | missing | |
+| Plugins list, detail, sort | `Features/Plugins/UI/*` | — | blocked | Needs `plugins.registry` / `plugins.install`. ProviderSDK modules are Swift. |
+| Onboarding | `Features/Onboarding/OnboardingView.swift` | — | missing | iOS is a two-line placeholder; trivial to port. |
+| Sign in (steps, spring 0.4/0.85 & 0.45/0.85, disabled easeInOut 0.2) | `Authentication/LoginView.swift` | `ProfileScreen.kt` `GoogleSignInWebView` | partial | Google sign-in WebView works. Apple sign-in is iOS only. The stepped flow and its springs aren't ported. |
+| Spotify connect | `Profile/SpotifyLoginView.swift`, `Authentication/Streaming/*` | — | blocked | Needs `spotify.session.*`. |
+| Streaming provider settings | `Authentication/Streaming/StreamingProviderSettings.swift` | — | blocked | Comes with Spotify connect. |
+| Playback resolution (candidates, ranking, fallback ladder) | `PlaybackCore/Resolution/*` | `service/stream/StreamUrlResolver.kt` | partial | YouTube only, via `youtube.resolve`. iOS ranks Spotify/YouTube/local candidates. |
+| Audio cache, range chunking, next-track pre-cache | `PlaybackCore/Cache/*` | `service/stream/*` | done | |
