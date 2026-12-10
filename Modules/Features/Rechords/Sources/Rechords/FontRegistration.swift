@@ -8,6 +8,7 @@
 
 import CoreText
 import SwiftUI
+import Utilities
 
 #if canImport(UIKit)
 import UIKit

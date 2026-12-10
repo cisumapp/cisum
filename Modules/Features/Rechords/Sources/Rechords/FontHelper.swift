@@ -31,6 +31,10 @@ public func notoSerifItalic(size: CGFloat, weight: CGFloat = 200, width: CGFloat
         ],
     ])
 
+    #if canImport(UIKit)
     let platformFont = PlatformFont(descriptor: descriptor, size: size)
+    #else
+    let platformFont = PlatformFont(descriptor: descriptor, size: size) ?? .systemFont(ofSize: size)
+    #endif
     return Font(platformFont)
 }
