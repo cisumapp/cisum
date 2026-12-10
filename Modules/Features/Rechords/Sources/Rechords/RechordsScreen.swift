@@ -12,7 +12,23 @@ public struct RechordsScreen: View {
     #if DEBUG
     @State private var showDevToken = false
     @State private var devToken = ""
+    @State private var tunesimoStatus = "Tunesimo: not checked"
     #endif
+
+    private func refreshTunesimo() async {
+        do {
+            tunesimo = try await TunesimoSource().fetchWeek()
+            #if DEBUG
+            tunesimoStatus = tunesimo == nil ? "Tunesimo: no token stored"
+                : tunesimo?.recap == nil ? "Tunesimo: connected, no weekly recap returned"
+                : "Tunesimo: connected"
+            #endif
+        } catch {
+            #if DEBUG
+            tunesimoStatus = "Tunesimo: \(error)"
+            #endif
+        }
+    }
 
     private var recap: RechordsRecap {
         // Tunesimo only serves weeks; every other period (and no connection) falls back to cisum's own data.
@@ -37,6 +53,7 @@ public struct RechordsScreen: View {
                     #if DEBUG
                     Button("Connect Tunesimo (dev token)") { showDevToken = true }
                         .font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                    Text(tunesimoStatus).font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
                     #endif
                 }
                 .padding(.horizontal, 20)
@@ -47,7 +64,7 @@ public struct RechordsScreen: View {
         }
         // Not preferredColorScheme: inside a sheet it flips the whole window dark.
         .environment(\.colorScheme, .dark)
-        .task { tunesimo = try? await TunesimoSource().fetchWeek() }
+        .task { await refreshTunesimo() }
         #if DEBUG
         .alert("Tunesimo token", isPresented: $showDevToken) {
             SecureField("Bearer token", text: $devToken)
@@ -55,8 +72,8 @@ public struct RechordsScreen: View {
                 let token = OAuth2Token(accessToken: devToken, refreshToken: "", expiry: "")
                 devToken = ""
                 Task {
-                    try? await KeychainTunesimoTokenStorage().save(token)
-                    tunesimo = try? await TunesimoSource().fetchWeek()
+                    do { try await KeychainTunesimoTokenStorage().save(token) } catch { tunesimoStatus = "Tunesimo: save failed (\(error))" }
+                    await refreshTunesimo()
                 }
             }
             Button("Cancel", role: .cancel) { devToken = "" }

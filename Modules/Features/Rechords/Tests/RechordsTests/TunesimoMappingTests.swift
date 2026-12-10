@@ -37,4 +37,18 @@ import Testing
         #expect(TunesimoSource.parse("2025-04-12T10:00:00Z") != nil)
         #expect(TunesimoSource.parse("2025-04-12T10:00:00.123Z") != nil)
     }
+
+    @Test func decodesCurrentWeeklyShape() throws {
+        let body = """
+        {"data":{"me":{"createdAt":"2025-04-12T10:00:00Z","weeklyRecapAggregates":{"items":[\(json)]}}}}
+        """
+        let r = try TunesimoSource.decodeWeek(Data(body.utf8))
+        #expect(r.recap?.totalMinutes == 95)
+        #expect(r.joinedAt != nil)
+    }
+
+    @Test func surfacesGraphQLErrors() {
+        let body = #"{"errors":[{"message":"nope"}]}"#
+        #expect(throws: TunesimoSource.SourceError.self) { try TunesimoSource.decodeWeek(Data(body.utf8)) }
+    }
 }

@@ -10,12 +10,34 @@ public struct TunesimoSource: Sendable {
         public let joinedAt: Date?
     }
 
-    private let client: AirbudsClient
+    public enum SourceError: Error, CustomStringConvertible {
+        case http(Int)
+        case graphQL([String])
+
+        public var description: String {
+            switch self {
+            case let .http(code): code == 401 ? "token rejected (401), paste a fresh one" : "HTTP \(code)"
+            case let .graphQL(messages): "graphQL: \(messages.joined(separator: "; "))"
+            }
+        }
+    }
+
     private let storage: any TokenStorage
+    private let endpoint = URL(string: "https://graph2.api.tunesimo.com/query")!
+
+    // ponytail: own query because AirbudsKit's MeProfile query is stale against Tunesimo's current schema
+    // (weeklyRecapAggregates now returns { items { … } }). Models still come from AirbudsKit.
+    private static let query = """
+    query LastWeeklyRecap { me { __typename id createdAt weeklyRecapAggregates(limit: 1) { __typename items { __typename \
+    artistsPlayedCount tracksTotalPlayedCount totalMusicDurationMinutes endAt \
+    artists { __typename artists { __typename id openable { __typename id name artworkURL } } playCount totalArtistDurationMinutes } \
+    songs { __typename tracks { __typename id openable { __typename id name artistName artworkURL } } playCount } \
+    albums { __typename albums { __typename id openable { __typename id name artistName artworkURL } } } \
+    genres { __typename genres playCount } } } } }
+    """
 
     public init(storage: any TokenStorage = KeychainTunesimoTokenStorage()) {
         self.storage = storage
-        self.client = AirbudsClient(tokenStorage: storage)
     }
 
     public var isConnected: Bool {
@@ -25,11 +47,31 @@ public struct TunesimoSource: Sendable {
     /// nil when not connected. Tunesimo only serves weekly aggregates (monthly is paywalled), so this is a `.week` recap.
     public func fetchWeek() async throws -> Result? {
         guard let token = try await storage.load() else { return nil }
-        client.restoreToken(token)
-        let profile = try await client.fetchProfile(musicAggregatesCount: 1)
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONEncoder().encode(["operationName": "LastWeeklyRecap", "query": Self.query])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let code = (response as? HTTPURLResponse)?.statusCode, code != 200 { throw SourceError.http(code) }
+        return try Self.decodeWeek(data)
+    }
+
+    static func decodeWeek(_ data: Data) throws -> Result {
+        struct Body: Decodable {
+            struct Failure: Decodable { let message: String }
+            struct Items: Decodable { let items: [MusicAggregate]? }
+            struct Me: Decodable { let createdAt: String?; let weeklyRecapAggregates: Items? }
+            struct Payload: Decodable { let me: Me? }
+            let data: Payload?
+            let errors: [Failure]?
+        }
+        let body = try JSONDecoder().decode(Body.self, from: data)
+        if let errors = body.errors, !errors.isEmpty { throw SourceError.graphQL(errors.map(\.message)) }
+        let me = body.data?.me
         return Result(
-            recap: profile.weeklyRecapAggregates?.first.map(RechordsRecap.init(tunesimo:)),
-            joinedAt: profile.createdAt.flatMap(Self.parse)
+            recap: me?.weeklyRecapAggregates?.items?.first.map(RechordsRecap.init(tunesimo:)),
+            joinedAt: me?.createdAt.flatMap(parse)
         )
     }
 
