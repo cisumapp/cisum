@@ -8,7 +8,7 @@
 
 import SwiftUI
 
-struct RechordsView: View {
+public struct RechordsView: View {
     @State private var weights: [CGFloat]
     let rechords = Array("Rechords")
     let letterWidths: [CGFloat] = [27.5, 20, 20.5, 22, 22, 20.5, 24.4, 18.5]
@@ -27,12 +27,12 @@ struct RechordsView: View {
         return true
     }()
 
-    init() {
+    public init() {
         _weights = State(initialValue: Array(repeating: 300, count: 8))
         _ = Self.fontsReady
     }
 
-    var body: some View {
+    public var body: some View {
         ZStack {
             RechordsView.backgroundColor
 

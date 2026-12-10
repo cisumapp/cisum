@@ -1,6 +1,7 @@
 import Aesthetics
 import Models
 import Player
+import Rechords
 import SwiftData
 import SwiftUI
 import Tracks
@@ -27,6 +28,7 @@ public struct HomeView: View {
     }
 
     @State private var scrollOffset: CGFloat = 0
+    @State private var showRechords = false
 
     @State private var uniqueHistoryItemsWithDisplay: [HomeFeedItemWithDisplay] = []
 
@@ -99,6 +101,8 @@ public struct HomeView: View {
                 MacTopPicks(items: Array(viewModel.displayItems.prefix(Self.topPickCount)), onPlay: playItem)
             }
             #endif
+
+            RechordsBanner { showRechords = true }
 
             // Horizontal Sections
             if !uniqueHistoryItemsWithDisplay.isEmpty {
@@ -175,6 +179,9 @@ public struct HomeView: View {
         }
         .pullToRefresh(scrollOffset: scrollOffset) {
             await viewModel.refresh()
+        }
+        .sheet(isPresented: $showRechords) {
+            RechordsScreen()
         }
     }
 

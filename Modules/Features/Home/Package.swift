@@ -21,6 +21,7 @@ let package = Package(
         .package(path: "../../Shared/Models"),
         .package(path: "../Tracks"),
         .package(path: "../Player"),
+        .package(path: "../Rechords"),
         .package(path: "../../../Packages/StreamingKit/YouTubeSDK"),
     ],
     targets: [
@@ -32,6 +33,7 @@ let package = Package(
                 .product(name: "Models", package: "Models"),
                 .product(name: "Tracks", package: "Tracks"),
                 .product(name: "Player", package: "Player"),
+                .product(name: "Rechords", package: "Rechords"),
                 .product(name: "YouTubeSDK", package: "YouTubeSDK"),
             ]
         ),

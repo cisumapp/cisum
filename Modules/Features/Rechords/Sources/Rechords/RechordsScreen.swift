@@ -1,0 +1,130 @@
+import Models
+import SwiftData
+import SwiftUI
+
+/// The Rechords recap: the animated title with the stats for the chosen period underneath.
+public struct RechordsScreen: View {
+    // ponytail: loads every play; fine for tens of thousands of rows, add a fetch per period when it is not.
+    @Query(sort: \ListeningHistoryEntry.startedAt, order: .reverse) private var entries: [ListeningHistoryEntry]
+    @State private var period: RechordsPeriod = .month
+
+    public init() {}
+
+    public var body: some View {
+        ZStack(alignment: .top) {
+            RechordsView()
+            ScrollView {
+                VStack(spacing: 20) {
+                    if let tenure = Tenure(entries: entries) { TenureBadge(tenure: tenure) }
+                    Picker("Period", selection: $period) {
+                        ForEach(RechordsPeriod.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    RecapContent(recap: RechordsRecap.make(from: entries, period: period))
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 40)
+            }
+            .contentMargins(.top, 210, for: .scrollContent)
+            .scrollIndicators(.hidden)
+        }
+        // Not preferredColorScheme: inside a sheet it flips the whole window dark.
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+private struct TenureBadge: View {
+    let tenure: Tenure
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "record.circle.fill")
+                .foregroundStyle(RechordsPalette.tint(tenure.tier))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(tenure.tier.title) listener").font(.subheadline.weight(.semibold))
+                Text(tenure.line).font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                if let next = tenure.tier.next(afterDays: tenure.days) {
+                    Text("\(next.daysAway) days to \(next.tier.title)").font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
+                }
+            }
+            Spacer()
+        }
+        .foregroundStyle(RechordsPalette.text)
+        .padding(14)
+        .background(RechordsPalette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+private struct RecapContent: View {
+    let recap: RechordsRecap
+
+    var body: some View {
+        if recap.totalPlays == 0 {
+            Text("Start listening to see your Rechords")
+                .foregroundStyle(RechordsPalette.textSecondary)
+                .padding(.top, 40)
+        } else {
+            VStack(spacing: 20) {
+                HStack(spacing: 10) {
+                    Stat(value: minutes(recap.totalMinutes), label: "listened")
+                    Stat(value: "\(recap.totalPlays)", label: "plays")
+                    Stat(value: "\(recap.distinctArtists)", label: "artists")
+                }
+                if let day = recap.busiestDay {
+                    Text("Busiest day: \(day.date.formatted(.dateTime.month().day())) (\(day.plays) plays) · Longest streak: \(recap.longestStreakDays) days")
+                        .font(.caption)
+                        .foregroundStyle(RechordsPalette.textSecondary)
+                }
+                RankedList(title: "Top artists", rows: recap.topArtists) { "\(minutes($0.minutes))" }
+                RankedList(title: "Top tracks", rows: recap.topTracks) { "\($0.plays) plays" }
+                RankedList(title: "Top albums", rows: recap.topAlbums) { "\(minutes($0.minutes))" }
+            }
+        }
+    }
+
+    private func minutes(_ m: Int) -> String { m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m) min" }
+}
+
+private struct Stat: View {
+    let value: String
+    let label: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value).font(.title3.weight(.semibold)).foregroundStyle(RechordsPalette.gold)
+            Text(label).font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(RechordsPalette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+private struct RankedList: View {
+    let title: String
+    let rows: [RechordsRecap.Ranked]
+    let trailing: (RechordsRecap.Ranked) -> String
+
+    var body: some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).font(.headline).foregroundStyle(RechordsPalette.gold)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    HStack(spacing: 12) {
+                        Text("\(index + 1)").font(.callout.monospacedDigit()).foregroundStyle(RechordsPalette.textSecondary).frame(width: 18)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(row.name).lineLimit(1)
+                            if let subtitle = row.subtitle { Text(subtitle).font(.caption).foregroundStyle(RechordsPalette.textSecondary).lineLimit(1) }
+                        }
+                        Spacer()
+                        Text(trailing(row)).font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                    }
+                    .foregroundStyle(RechordsPalette.text)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(RechordsPalette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+}
