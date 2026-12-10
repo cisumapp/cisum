@@ -47,12 +47,14 @@ import javax.inject.Inject
 class MediaPlaybackService : MediaSessionService() {
     @Inject lateinit var resolver: StreamUrlResolver
     @Inject lateinit var cache: Cache
+    @Inject lateinit var settings: aaravgupta.cisum.data.settings.AppSettings
 
     private lateinit var player: ExoPlayer
     private var mediaSession: MediaSession? = null
     private lateinit var cached: CacheDataSource.Factory
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var precache: Job? = null
+    private var equalizer: android.media.audiofx.Equalizer? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -104,14 +106,55 @@ class MediaPlaybackService : MediaSessionService() {
                 // Resolve the next track and put its first bytes on disk while this one plays, so a
                 // skip starts from the cache instead of a new connection (~1.8 s on the emulator).
                 precache?.cancel()
-                val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return
-                val nextId = player.getMediaItemAt(next).localConfiguration?.uri?.let(StreamUrlResolver::videoIdIn) ?: return
-                resolver.prefetch(nextId)
-                precache = scope.launch { precacheStart(nextId) }
+                // Settings > Prefetch: resolve the next N (Wi-Fi or cellular count), and put the
+                // first bytes of the next one on disk unless the mode is Metadata Only.
+                val s = settings.settings.value
+                val metered = getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered
+                val count = if (!s.adaptivePrefetch) 1 else if (metered) s.cellularPrefetchCount else s.wifiPrefetchCount
+                val upcoming = generateSequence(player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }) { i ->
+                    player.currentTimeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled).takeIf { it != C.INDEX_UNSET }
+                }.take(count).mapNotNull { player.getMediaItemAt(it).localConfiguration?.uri?.let(StreamUrlResolver::videoIdIn) }.toList()
+                upcoming.forEach(resolver::prefetch)
+                val nextId = upcoming.firstOrNull() ?: return
+                if (s.prefetchMode != aaravgupta.cisum.data.settings.PrefetchMode.MetadataOnly) precache = scope.launch { precacheStart(nextId) }
             }
         })
 
         mediaSession = MediaSession.Builder(this, player).build()
+
+        // Equalizer and Spatialize Stereo follow Settings live.
+        scope.launch(Dispatchers.Main) {
+            settings.settings.collect { s ->
+                applyEqualizer(s.equalizerEnabled, s.equalizerGains)
+                player.setAudioAttributes(
+                    AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA)
+                        .setSpatializationBehavior(if (s.spatializeStereo) C.SPATIALIZATION_BEHAVIOR_AUTO else C.SPATIALIZATION_BEHAVIOR_NEVER)
+                        .build(),
+                    /* handleAudioFocus = */ true,
+                )
+            }
+        }
+    }
+
+    /**
+     * iOS's ten bands (32 Hz–16 kHz, ±12 dB) on the device's equalizer, which usually has five.
+     * Each device band takes the iOS curve's gain at its centre, interpolated on a log-frequency axis.
+     */
+    private fun applyEqualizer(enabled: Boolean, gains: List<Float>) {
+        val eq = equalizer ?: runCatching { android.media.audiofx.Equalizer(0, player.audioSessionId) }.getOrNull()?.also { equalizer = it } ?: return
+        runCatching {
+            eq.enabled = enabled
+            if (!enabled) return
+            val freqs = aaravgupta.cisum.data.settings.EqualizerPreset.frequencies.map { kotlin.math.ln(it) }
+            val (minLevel, maxLevel) = eq.bandLevelRange.let { it[0] to it[1] }
+            for (band in 0 until eq.numberOfBands) {
+                val f = kotlin.math.ln(eq.getCenterFreq(band.toShort()) / 1000.0) // milliHertz → Hz
+                val i = freqs.indexOfLast { it <= f }.coerceIn(0, freqs.size - 2)
+                val t = ((f - freqs[i]) / (freqs[i + 1] - freqs[i])).coerceIn(0.0, 1.0)
+                val db = gains[i] + (gains[i + 1] - gains[i]) * t
+                eq.setBandLevel(band.toShort(), (db * 100).toInt().coerceIn(minLevel.toInt(), maxLevel.toInt()).toShort())
+            }
+        }
     }
 
     /** The first [PRECACHE_BYTES] of [videoId] into the cache, after the current track has a head start. */
@@ -137,6 +180,7 @@ class MediaPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         scope.cancel()
+        equalizer?.release()
         mediaSession?.run {
             player.release()
             release()

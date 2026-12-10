@@ -177,7 +177,16 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 composable(cisumDestination.Discover.route) { DiscoverScreen(onProfile = openProfile) }
                 composable(cisumDestination.Library.route) { LibraryScreen(onProfile = openProfile) }
                 composable(cisumDestination.Search.route) { SearchScreen(searchViewModel) }
-                composable(cisumDestination.Profile.route) { ProfileScreen() }
+                composable(cisumDestination.Profile.route) { ProfileScreen(onSettings = { nav.navigate("settings") }) }
+                composable("settings") {
+                    aaravgupta.cisum.ui.screens.settings.SettingsScreen(
+                        onBack = { nav.popBackStack() },
+                        onAppearance = { nav.navigate("settings/appearance") },
+                        onEqualizer = { nav.navigate("settings/equalizer") },
+                    )
+                }
+                composable("settings/appearance") { aaravgupta.cisum.ui.screens.settings.PlayerAppearanceScreen(onDone = { nav.popBackStack() }) }
+                composable("settings/equalizer") { aaravgupta.cisum.ui.screens.settings.EqualizerScreen(onBack = { nav.popBackStack() }) }
             }
         }
 

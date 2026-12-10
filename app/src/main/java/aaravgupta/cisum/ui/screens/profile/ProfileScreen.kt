@@ -25,6 +25,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 
 @Composable
 fun ProfileScreen(
+    onSettings: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
@@ -109,6 +110,12 @@ fun ProfileScreen(
                         )
                     }
                 }
+            }
+        }
+
+        item {
+            aaravgupta.cisum.ui.components.FormSection {
+                aaravgupta.cisum.ui.components.FormLink("Settings", separator = false, onClick = onSettings)
             }
         }
 
