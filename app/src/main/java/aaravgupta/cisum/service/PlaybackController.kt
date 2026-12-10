@@ -35,6 +35,16 @@ data class PlaybackStateSnapshot(
     val errorMessage: String? = null
 )
 
+/** The queue as the player holds it: Media3's playlist, in play order (shuffle applied). */
+data class QueueState(
+    val tracks: List<Track> = emptyList(),
+    /** Index in [tracks] of what is playing. History is everything before it. */
+    val currentIndex: Int = -1,
+    val shuffle: Boolean = false,
+    /** Player.REPEAT_MODE_OFF / ONE / ALL. */
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+)
+
 class PlaybackController(
     context: Context
 ) {
@@ -49,6 +59,9 @@ class PlaybackController(
 
     private val _playbackState = MutableStateFlow(PlaybackStateSnapshot())
     val playbackState: StateFlow<PlaybackStateSnapshot> = _playbackState.asStateFlow()
+
+    private val _queue = MutableStateFlow(QueueState())
+    val queue: StateFlow<QueueState> = _queue.asStateFlow()
 
     init {
         connectIfNeeded()
@@ -112,6 +125,32 @@ class PlaybackController(
         withController { controller ->
             controller.volume = volume.coerceIn(0f, 1f)
             publishState(controller)
+        }
+    }
+
+    /** Plays the queue entry at [index] (an index into [QueueState.tracks]). */
+    fun playQueueEntry(index: Int) = withController { c ->
+        c.playlistIndex(index)?.let { c.seekTo(it, 0L); c.play() }
+    }
+
+    fun moveQueueEntry(from: Int, to: Int) = withController { c ->
+        val a = c.playlistIndex(from) ?: return@withController
+        val b = c.playlistIndex(to.coerceAtMost(_queue.value.tracks.lastIndex)) ?: return@withController
+        c.moveMediaItem(a, b)
+    }
+
+    fun removeQueueEntry(index: Int) = withController { c ->
+        c.playlistIndex(index)?.let(c::removeMediaItem)
+    }
+
+    fun toggleShuffle() = withController { c -> c.shuffleModeEnabled = !c.shuffleModeEnabled }
+
+    /** off → all → one → off, as iOS's repeat pill cycles. */
+    fun cycleRepeat() = withController { c ->
+        c.repeatMode = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
         }
     }
 
@@ -179,6 +218,11 @@ class PlaybackController(
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 publishState(player)
+                if (events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                    )
+                ) publishQueue(player)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -191,6 +235,7 @@ class PlaybackController(
         playerListener = listener
         controller.addListener(listener)
         publishState(controller)
+        publishQueue(controller)
         startStatePublisher(controller)
 
         val queuedActions = pendingActions.toList()
@@ -232,6 +277,31 @@ class PlaybackController(
         )
     }
 
+    /** Play order, which differs from the playlist's index order while shuffle is on. */
+    private fun Player.playOrder(): List<Int> {
+        val timeline = currentTimeline
+        if (timeline.isEmpty) return emptyList()
+        val order = mutableListOf<Int>()
+        var i = timeline.getFirstWindowIndex(shuffleModeEnabled)
+        while (i != androidx.media3.common.C.INDEX_UNSET && order.size < timeline.windowCount) {
+            order += i
+            i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, shuffleModeEnabled)
+        }
+        return order
+    }
+
+    private fun Player.playlistIndex(queueIndex: Int): Int? = playOrder().getOrNull(queueIndex)
+
+    private fun publishQueue(player: Player) {
+        val order = player.playOrder()
+        _queue.value = QueueState(
+            tracks = order.map { player.getMediaItemAt(it).toTrack() },
+            currentIndex = order.indexOf(player.currentMediaItemIndex),
+            shuffle = player.shuffleModeEnabled,
+            repeatMode = player.repeatMode,
+        )
+    }
+
     private fun formatPlaybackError(error: PlaybackException): String {
         return listOfNotNull(
             error.errorCodeName.takeIf { it.isNotBlank() },
@@ -256,7 +326,19 @@ private fun Track.toMediaItem(): MediaItem {
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setArtist(artist)
+                .setAlbumTitle(album)
+                .setArtworkUri(artworkUrl?.let(android.net.Uri::parse))
+                .setDurationMs(durationMs.takeIf { it > 0 })
                 .build()
         )
         .build()
 }
+private fun MediaItem.toTrack() = Track(
+    id = mediaId,
+    title = mediaMetadata.title?.toString().orEmpty(),
+    artist = mediaMetadata.artist?.toString().orEmpty(),
+    artworkUrl = mediaMetadata.artworkUri?.toString(),
+    durationMs = mediaMetadata.durationMs ?: 0L,
+    streamUrl = localConfiguration?.uri?.toString().orEmpty(),
+    album = mediaMetadata.albumTitle?.toString(),
+)

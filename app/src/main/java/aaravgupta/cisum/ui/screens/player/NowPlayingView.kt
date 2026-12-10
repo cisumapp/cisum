@@ -35,7 +35,11 @@ import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Star
@@ -84,7 +88,10 @@ fun NowPlayingView(
     onSkipNext: () -> Unit,
     onSeek: (Long) -> Unit,
     onVolumeChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mode: NowPlayingMode = NowPlayingMode.Artwork,
+    onToggleMode: (NowPlayingMode) -> Unit = {},
+    stage: @Composable (NowPlayingMode) -> Unit = {},
 ) {
     val nowPlaying = uiState.nowPlaying
     val accentColor = MaterialTheme.colorScheme.primary
@@ -112,7 +119,7 @@ fun NowPlayingView(
                 onDismiss = onDismiss
             )
 
-            ArtworkSpacer()
+            NowPlayingStage(mode, stage)
 
             if (nowPlaying == null) {
                 EmptyNowPlayingContent(
@@ -134,6 +141,8 @@ fun NowPlayingView(
                 onSkipNext = onSkipNext,
                 onSeek = onSeek,
                 onVolumeChange = onVolumeChange,
+                mode = mode,
+                onToggleMode = onToggleMode,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -148,14 +157,27 @@ private fun PlayerHeader(
     Spacer(Modifier.fillMaxWidth().height(15.dp))
 }
 
+/**
+ * Stage/NowPlayingArtwork.swift: the square above the song info. In the Vinyl theme `.artwork` is
+ * clear on purpose: the record behind shows through, and the square keeps lyrics and the queue on
+ * the same footprint so switching never shifts the layout. Mode changes spring (0.6, 0.8).
+ */
 @Composable
-private fun ArtworkSpacer() {
-    Box(
+private fun NowPlayingStage(mode: NowPlayingMode, stage: @Composable (NowPlayingMode) -> Unit) {
+    androidx.compose.animation.AnimatedContent(
+        targetState = mode,
+        transitionSpec = {
+            val spec = aaravgupta.cisum.ui.components.IOSMotion.spring<Float>(0.6, 0.8)
+            androidx.compose.animation.fadeIn(spec) togetherWith androidx.compose.animation.fadeOut(spec)
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 15.dp)
-            .aspectRatio(1f)
-    )
+            .aspectRatio(1f),
+        label = "stage",
+    ) { target ->
+        Box(Modifier.fillMaxSize()) { if (target != NowPlayingMode.Artwork) stage(target) }
+    }
 }
 
 @Composable
@@ -280,6 +302,8 @@ private fun PlayerControlsSection(
     onSkipNext: () -> Unit,
     onSeek: (Long) -> Unit,
     onVolumeChange: (Float) -> Unit,
+    mode: NowPlayingMode,
+    onToggleMode: (NowPlayingMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
@@ -367,7 +391,9 @@ private fun PlayerControlsSection(
             Spacer(modifier = Modifier.weight(1f))
 
             FooterControls(
-                spacing = controlSpacing
+                spacing = controlSpacing,
+                mode = mode,
+                onToggleMode = onToggleMode
             )
         }
     }
@@ -485,7 +511,9 @@ private fun VolumeSlider(
 
 @Composable
 private fun FooterControls(
-    spacing: Dp
+    spacing: Dp,
+    mode: NowPlayingMode,
+    onToggleMode: (NowPlayingMode) -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -495,11 +523,12 @@ private fun FooterControls(
         ),
         verticalAlignment = Alignment.Top
     ) {
-        IconButton(onClick = {}) {
+        // quote.bubble / quote.bubble.fill: filled while lyrics show. Footer glyphs are white 80 %.
+        IconButton(onClick = { onToggleMode(NowPlayingMode.Lyrics) }) {
             Icon(
-                imageVector = Icons.Default.FormatQuote,
+                imageVector = if (mode == NowPlayingMode.Lyrics) Icons.Default.ChatBubble else Icons.Outlined.ChatBubbleOutline,
                 contentDescription = stringResource(id = R.string.player_lyrics),
-                tint = Color.White,
+                tint = Color.White.copy(alpha = 0.8f),
                 modifier = Modifier.size(30.dp)
             )
         }
@@ -517,11 +546,11 @@ private fun FooterControls(
             )
         }
 
-        IconButton(onClick = {}) {
+        IconButton(onClick = { onToggleMode(NowPlayingMode.Queue) }) {
             Icon(
-                imageVector = Icons.Default.QueueMusic,
+                imageVector = if (mode == NowPlayingMode.Queue) Icons.Default.PlaylistPlay else Icons.AutoMirrored.Filled.List,
                 contentDescription = stringResource(id = R.string.player_queue),
-                tint = Color.White,
+                tint = Color.White.copy(alpha = 0.8f),
                 modifier = Modifier.size(30.dp)
             )
         }

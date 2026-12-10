@@ -12,6 +12,17 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import aaravgupta.cisum.data.lyrics.Lyrics
+import aaravgupta.cisum.data.lyrics.LyricsState
+
+/** NowPlayingMode.swift: what the stage above the song info shows. */
+enum class NowPlayingMode { Artwork, Lyrics, Queue }
 
 data class PlayerUiState(
     val nowPlaying: Track? = null,
@@ -81,6 +92,41 @@ class PlayerViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = PlayerUiState()
     )
+
+    /** The queue, in play order. */
+    val queue = playbackController.queue
+
+    private val _mode = MutableStateFlow(NowPlayingMode.Artwork)
+    val mode: StateFlow<NowPlayingMode> = _mode.asStateFlow()
+
+    /** Footer toggles: tapping the open one goes back to the artwork. */
+    fun toggleMode(target: NowPlayingMode) {
+        _mode.value = if (_mode.value == target) NowPlayingMode.Artwork else target
+    }
+
+    private val _lyrics = MutableStateFlow<LyricsState>(LyricsState.Idle)
+    val lyrics: StateFlow<LyricsState> = _lyrics.asStateFlow()
+
+    /** The highlighted line. Changes once per line, not on every tick, so lyrics redraw per line. */
+    val currentLyricIndex: StateFlow<Int?> = combine(_lyrics, positionMs) { state, ms ->
+        (state as? LyricsState.Synced)?.lines?.indexOfLast { it.timestamp <= ms / 1000.0 }?.takeIf { it >= 0 }
+    }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        // One request per track; a skip mid-request drops the old one (collectLatest cancels it).
+        viewModelScope.launch {
+            uiState.map { it.nowPlaying }.filterNotNull().distinctUntilChanged { a, b -> a.id == b.id }.collectLatest { track ->
+                _lyrics.value = LyricsState.Loading
+                _lyrics.value = Lyrics.load(track)
+            }
+        }
+    }
+
+    fun playQueueEntry(index: Int) = playbackController.playQueueEntry(index)
+    fun moveQueueEntry(from: Int, to: Int) = playbackController.moveQueueEntry(from, to)
+    fun removeQueueEntry(index: Int) = playbackController.removeQueueEntry(index)
+    fun toggleShuffle() = playbackController.toggleShuffle()
+    fun cycleRepeat() = playbackController.cycleRepeat()
 
     fun togglePlayback() {
         playbackController.togglePlayPause()
