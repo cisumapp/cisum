@@ -13,6 +13,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,7 +61,7 @@ private enum class SearchFilter(val label: String) { All("All Results"), Artists
 
 /** SearchView.swift + SearchResultsList.swift. The search field lives in the shell's bottom bar. */
 @Composable
-fun SearchScreen(viewModel: SearchViewModel) {
+fun SearchScreen(viewModel: SearchViewModel, onAlbum: (Track) -> Unit = {}) {
     val c = Cisum.colors
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
@@ -102,7 +103,7 @@ fun SearchScreen(viewModel: SearchViewModel) {
                 }
             }
             is SearchViewModel.State.Error -> StatusMessage("Error\n${s.message}")
-            is SearchViewModel.State.Success -> Results(s, query, viewModel::play)
+            is SearchViewModel.State.Success -> Results(s, query, viewModel::play, onAlbum)
         }
 
         // Suggestions, newest at the bottom right above the search field, as on iOS.
@@ -122,7 +123,7 @@ fun SearchScreen(viewModel: SearchViewModel) {
 }
 
 @Composable
-private fun Results(s: SearchViewModel.State.Success, query: String, play: (Track) -> Unit) {
+private fun Results(s: SearchViewModel.State.Success, query: String, play: (Track) -> Unit, onAlbum: (Track) -> Unit) {
     var filter by remember(query) { mutableStateOf(SearchFilter.All) }
     val available = SearchFilter.entries.filter {
         when (it) {
@@ -142,7 +143,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, play: (Trac
                     val cardSongs = (topArtist?.let { a -> s.songs.filter { it.artist.contains(a.name, ignoreCase = true) } } ?: s.songs).take(4)
                     if (topArtist != null) {
                         item { TopArtistCard(topArtist, cardSongs.mapNotNull { it.artworkUrl }) }
-                        items(cardSongs, key = { "top-${it.id}" }) { SongRow(it, play) }
+                        items(cardSongs, key = { "top-${it.id}" }) { SongRow(it, play, onAlbum) }
                         item { Spacer(Modifier.height(32.dp)) }
                     }
                     if (s.artists.isNotEmpty()) {
@@ -155,7 +156,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, play: (Trac
                     val preview = s.songs.filterNot { t -> topArtist != null && cardSongs.any { it.id == t.id } }.take(4)
                     if (preview.isNotEmpty()) {
                         item { SectionHeader("Songs") { filter = SearchFilter.Songs } }
-                        items(preview, key = { "p-${it.id}" }) { SongRow(it, play) }
+                        items(preview, key = { "p-${it.id}" }) { SongRow(it, play, onAlbum) }
                         item { Spacer(Modifier.height(32.dp)) }
                     }
                     if (s.playlists.isNotEmpty()) {
@@ -164,7 +165,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, play: (Trac
                     }
                 }
                 SearchFilter.Artists -> items(s.artists, key = { it.id }) { ArtistRow(it) }
-                SearchFilter.Songs -> items(s.songs, key = { it.id }) { SongRow(it, play) }
+                SearchFilter.Songs -> items(s.songs, key = { it.id }) { SongRow(it, play, onAlbum) }
                 SearchFilter.Playlists -> items(s.playlists, key = { it.id }) { PlaylistRow(it) }
             }
         }
@@ -202,15 +203,22 @@ private fun SectionHeader(title: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SongRow(t: Track, play: (Track) -> Unit) {
-    TrackListItem(
-        t.title,
-        listOfNotNull(t.artist.ifEmpty { null }, t.album).joinToString(" • "),
-        t.artworkUrl,
-        Modifier.clickable { play(t) },
-        duration = formatDuration(t.durationMs),
-        isExplicit = t.isExplicit,
-    )
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun SongRow(t: Track, play: (Track) -> Unit, onAlbum: (Track) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        TrackListItem(
+            t.title,
+            listOfNotNull(t.artist.ifEmpty { null }, t.album).joinToString(" • "),
+            t.artworkUrl,
+            Modifier.combinedClickable(onLongClick = { menu = t.album != null }) { play(t) },
+            duration = formatDuration(t.durationMs),
+            isExplicit = t.isExplicit,
+        )
+        androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+            androidx.compose.material3.DropdownMenuItem({ Text("Go to Album") }, { menu = false; onAlbum(t) })
+        }
+    }
 }
 
 /** TopArtistSearchResultCard: the named artist's photo, big, with their top songs' covers. */
