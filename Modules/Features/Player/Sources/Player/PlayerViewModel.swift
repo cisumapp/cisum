@@ -47,6 +47,9 @@ public final class PlayerViewModel: PlaybackCommands {
     /// picks what it shows. iOS has a full-screen player instead and never reads this.
     public var showsSidePanel = false
 
+    /// The side player is popped out into a floating window over the desktop.
+    public var showsFloatingPlayer = false
+
     /// The Mac's full-window disc player is open, over everything. iOS never reads this.
     public var showsDiscPlayer = false
     private let engine: PlaybackEngine

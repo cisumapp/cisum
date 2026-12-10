@@ -23,17 +23,49 @@ public struct NowPlayingPanel: View {
     @Environment(\.modelContext) private var modelContext
     @State private var isSaved = false
     @State private var isAddingToPlaylist = false
+    @Environment(ProgressState.self) private var progress
 
-    public init() {}
+    /// True for the copy living in the floating window, which is always showing and has a fixed height.
+    private let isFloating: Bool
+
+    public init(floating: Bool = false) {
+        isFloating = floating
+    }
 
     public var body: some View {
-        if player.showsSidePanel {
-            panel
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+        Group {
+            if isFloating || player.showsSidePanel {
+                panel
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        // Only the docked copy owns the window; the one inside it must not open another.
+        .onChange(of: player.showsFloatingPlayer) { _, isOn in
+            guard !isFloating else { return }
+            if isOn {
+                FloatingPlayerWindow.shared.show(floatingContent)
+            } else {
+                FloatingPlayerWindow.shared.hide()
+            }
         }
     }
 
+    /// The floating window is its own hosting root and inherits nothing, so what the panel reads
+    /// from the environment is handed across by hand.
+    private var floatingContent: AnyView {
+        AnyView(
+            NowPlayingPanel(floating: true)
+                .environment(player)
+                .environment(progress)
+                .environment(\.savedLibrary, savedLibrary)
+                .environment(\.router, router)
+                .modelContext(modelContext)
+                .padding(FloatingPlayerWindow.shadowInset)
+        )
+    }
+
     public static let width: CGFloat = 350
+    static let floatingHeight: CGFloat = 590
     private static let cornerRadius: CGFloat = 22
     private static let modeSpring = Animation.spring(response: 0.42, dampingFraction: 1)
 
@@ -54,11 +86,13 @@ public struct NowPlayingPanel: View {
         .padding(.top, 14)
         .padding(.bottom, 18)
         // Width before the background and clip, or the panel takes the width the content asks for.
-        .frame(width: Self.width)
+        .frame(width: Self.width, height: isFloating ? Self.floatingHeight : nil)
         .foregroundStyle(.white)
         .background {
             PanelCover(url: player.currentImageURL, showsCover: mode == .artwork, fallback: player.currentAccentColor)
                 .frame(width: Self.width)
+                // Floating, there is no title bar: drag from the cover, the way a PiP window moves.
+                .modifier(WindowDrag(isEnabled: isFloating))
         }
         .clipShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
         .overlay {
@@ -79,14 +113,35 @@ public struct NowPlayingPanel: View {
 
     private var topBar: some View {
         HStack {
-            AirPlayPicker()
-                .frame(width: 28, height: 28)
-                .help("AirPlay")
+            HStack(spacing: 6) {
+                AirPlayPicker()
+                    .frame(width: 28, height: 28)
+                    .help("AirPlay")
+                Button {
+                    withAnimation(.spring(duration: 0.35)) {
+                        // Out of the window and onto the screen, or back into the window.
+                        player.showsFloatingPlayer = !isFloating
+                        player.showsSidePanel = isFloating
+                    }
+                } label: {
+                    Image(systemName: isFloating ? "pip.exit" : "pip.enter")
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(width: 28, height: 28)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.cisumPlain)
+                .help(isFloating ? "Dock in the window" : "Pop out as a floating player")
+                .accessibilityLabel(isFloating ? "Dock player" : "Pop out player")
+            }
+            .frame(width: 62, alignment: .leading)
             Spacer(minLength: 0)
             modePill
             Spacer(minLength: 0)
             Button {
-                withAnimation(.spring(duration: 0.35)) { player.showsSidePanel = false }
+                withAnimation(.spring(duration: 0.35)) {
+                    player.showsSidePanel = false
+                    player.showsFloatingPlayer = false
+                }
             } label: {
                 Image(systemName: "rectangle.bottomhalf.inset.filled")
                     .font(.system(size: 14, weight: .medium))
@@ -94,6 +149,7 @@ public struct NowPlayingPanel: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.cisumPlain)
+            .frame(width: 62, alignment: .trailing)
             .help("Show the transport bar instead")
             .accessibilityLabel("Close player")
         }
@@ -259,6 +315,19 @@ public struct NowPlayingPanel: View {
         .buttonStyle(PressScaleButtonStyle())
         .help(help)
         .accessibilityLabel(help)
+    }
+}
+
+/// `WindowDragGesture` needs macOS 15; on 14 the floating window just does not drag from the cover.
+private struct WindowDrag: ViewModifier {
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.gesture(WindowDragGesture(), isEnabled: isEnabled)
+        } else {
+            content
+        }
     }
 }
 

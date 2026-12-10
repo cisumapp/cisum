@@ -279,7 +279,8 @@ public struct PlayerBar: View {
     private func toggle(_ mode: NowPlayingMode) {
         withAnimation(.spring(response: 0.35, dampingFraction: 1)) {
             playerViewModel.nowPlayingMode = mode
-            playerViewModel.showsSidePanel = true
+            // A popped-out player already shows it; do not dock a second copy beside it.
+            if !playerViewModel.showsFloatingPlayer { playerViewModel.showsSidePanel = true }
         }
     }
 

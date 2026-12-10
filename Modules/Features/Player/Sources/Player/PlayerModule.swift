@@ -128,7 +128,7 @@ public final class PlayerModule {
                 viewModel.showsSidePanel = false
             } else {
                 viewModel.nowPlayingMode = mode
-                viewModel.showsSidePanel = true
+                if !viewModel.showsFloatingPlayer { viewModel.showsSidePanel = true }
             }
         }
     }
