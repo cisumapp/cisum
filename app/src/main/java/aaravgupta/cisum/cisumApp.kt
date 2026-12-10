@@ -176,7 +176,16 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 composable(cisumDestination.Home.route) { HomeScreen(onProfile = openProfile) }
                 composable(cisumDestination.Discover.route) { DiscoverScreen(onProfile = openProfile) }
                 composable(cisumDestination.Library.route) { LibraryScreen(onProfile = openProfile) }
-                composable(cisumDestination.Search.route) { SearchScreen(searchViewModel) }
+                composable(cisumDestination.Search.route) {
+                    SearchScreen(searchViewModel, onAlbum = { t ->
+                        val e = { v: String? -> android.net.Uri.encode(v.orEmpty()) }
+                        nav.navigate("album?title=${e(t.album)}&artist=${e(t.artist)}&art=${e(t.artworkUrl)}")
+                    })
+                }
+                composable(
+                    "album?title={title}&artist={artist}&art={art}",
+                    arguments = listOf("title", "artist", "art").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
+                ) { aaravgupta.cisum.ui.screens.album.AlbumScreen() }
                 composable(cisumDestination.Profile.route) { ProfileScreen(onSettings = { nav.navigate("settings") }) }
                 composable("settings") {
                     aaravgupta.cisum.ui.screens.settings.SettingsScreen(

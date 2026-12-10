@@ -1,6 +1,13 @@
 package aaravgupta.cisum.ui.components
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
@@ -36,4 +43,16 @@ object IOSMotion {
 
     fun <T> linear(duration: Double, delay: Double = 0.0): androidx.compose.animation.core.TweenSpec<T> =
         tween((duration * 1000).toInt(), (delay * 1000).toInt(), LinearEasing)
+}
+
+/**
+ * CisumGlassButtonStyle: a 0.96 dip while pressed, on a critically damped spring (0.3, 1).
+ * Pass the same interaction source to `clickable`. ponytail: no 4 % brightness lift; Compose has
+ * no brightness modifier and the shape-aware overlay isn't worth it at 4 %.
+ */
+@Composable
+fun Modifier.glassPress(interaction: InteractionSource): Modifier {
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, IOSMotion.spring(0.3, 1.0), label = "press")
+    return graphicsLayer { scaleX = scale; scaleY = scale }
 }

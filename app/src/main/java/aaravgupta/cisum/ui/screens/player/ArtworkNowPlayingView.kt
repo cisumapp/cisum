@@ -2,6 +2,7 @@ package aaravgupta.cisum.ui.screens.player
 
 import aaravgupta.cisum.data.settings.Appearance
 import aaravgupta.cisum.ui.components.IOSMotion
+import aaravgupta.cisum.ui.components.glassPress
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -177,8 +178,10 @@ fun ArtworkNowPlayingView(
 /** RoundGlassButton: a 50 dp circle, brighter while its mode is on. */
 @Composable
 private fun RoundPill(icon: ImageVector, isOn: Boolean, label: String, onClick: () -> Unit) {
+    val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
-        Modifier.size(50.dp).background(Color.White.copy(alpha = if (isOn) 0.35f else 0.14f), CircleShape).clip50().clickable(onClick = onClick),
+        Modifier.glassPress(press).size(50.dp).background(Color.White.copy(alpha = if (isOn) 0.35f else 0.14f), CircleShape).clip50()
+            .clickable(press, androidx.compose.material3.ripple(), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(22.dp)) }
 }
