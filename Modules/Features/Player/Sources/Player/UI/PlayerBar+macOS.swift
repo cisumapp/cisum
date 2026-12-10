@@ -21,6 +21,7 @@ public struct PlayerBar: View {
     @Environment(\.router) private var router
     @State private var isSaved = false
     @State private var showsVolume = false
+    @State private var isAddingToPlaylist = false
     @State private var volumeController = SystemVolumeController.shared
 
     public init() {}
@@ -41,6 +42,9 @@ public struct PlayerBar: View {
         .background { surface }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
         .onAppear { volumeController.activate() }
+        .sheet(isPresented: $isAddingToPlaylist) {
+            AddToPlaylistSheet(track: savableTrack)
+        }
         .task(id: playerViewModel.currentVideoId) {
             isSaved = await savedLibrary?.isSaved(fingerprint: savableTrack.fingerprint) ?? false
         }
@@ -222,13 +226,18 @@ public struct PlayerBar: View {
     }
 
     /// The design's "…": what the iPhone player's menu offers, less what this bar already shows
-    /// (shuffle and repeat) and Add to Playlist, whose sheet is iOS-only for now.
+    /// (shuffle and repeat).
     private var moreMenu: some View {
         Menu {
             if let sharedSong = SharedSong(savable: savableTrack), let shareURL = CisumLink.song(sharedSong).webURL() {
                 ShareLink(item: shareURL) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
+            }
+            Button {
+                isAddingToPlaylist = true
+            } label: {
+                Label("Add to Playlist", systemImage: "text.badge.plus")
             }
             Button {
                 router.navigate(to: .equalizer)

@@ -246,7 +246,7 @@ public struct ProfileView: View {
                         isSigningOutSpotify = false
                     }
                 } else {
-                    #if os(iOS) && canImport(SpotifySDK)
+                    #if canImport(SpotifySDK)
                     connectButton(isBusy: spotifyCoordinator.isRestoringSession) { router.navigate(to: .spotifyLogin) }
                     #else
                     Text("Unavailable")
@@ -256,7 +256,7 @@ public struct ProfileView: View {
                 }
             }
 
-            #if os(iOS) && canImport(SpotifySDK)
+            #if canImport(SpotifySDK)
             Toggle("Anonymous Spotify Mode", isOn: Bindable(streamingProviderSettings).spotifyPreferAnonymousFallback)
             if spotifyCoordinator.hasSession {
                 Toggle("Sync Liked Songs", isOn: Bindable(streamingProviderSettings).spotifySyncLikedSongs)

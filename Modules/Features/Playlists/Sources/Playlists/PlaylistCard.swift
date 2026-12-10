@@ -192,13 +192,11 @@ struct PlaylistTrackListView: View {
             // Crossfades the skeleton into the rows rather than swapping them.
             withAnimation(.easeOut(duration: 0.3)) { remoteTracks = loaded }
         }
-        #if os(iOS)
-        // `AddToPlaylistSheet` and `ShareSheet` are UIKit presentations that do not exist on
-        // macOS yet. The buttons that would present them are gated to match, so macOS never
-        // offers a menu item that goes nowhere.
         .sheet(item: $trackToAdd) { track in
             AddToPlaylistSheet(track: track)
         }
+        #if os(iOS)
+        // The Mac's share picker is a popover from `MacShare`, not a sheet.
         .sheet(item: $shareURL) { item in
             ShareSheet(url: item.url)
         }
@@ -251,13 +249,11 @@ struct PlaylistTrackListView: View {
                             Label("Save", systemImage: "star")
                         }
 
-                        #if os(iOS)
                         Button {
                             trackToAdd = savableTrack(for: track)
                         } label: {
                             Label("Add to Playlist", systemImage: "text.badge.plus")
                         }
-                        #endif
 
                         if let sharedSong = SharedSong(savable: savableTrack(for: track)),
                            let shareURL = CisumLink.song(sharedSong).webURL()
@@ -521,19 +517,20 @@ struct PlaylistTrackListView: View {
 
     private var moreMenu: some View {
         Menu {
-            #if os(iOS)
             if let shared = sharedPlaylistValue {
                 Button {
                     Task {
-                        if let url = await PlaylistShareLink.makeShareURL(for: shared) {
-                            shareURL = IdentifiableURL(url: url)
-                        }
+                        guard let url = await PlaylistShareLink.makeShareURL(for: shared) else { return }
+                        #if os(iOS)
+                        shareURL = IdentifiableURL(url: url)
+                        #else
+                        MacShare.present(url)
+                        #endif
                     }
                 } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
             }
-            #endif
 
             if let onAdd = remote?.onAddToLibrary {
                 Button {

@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import Models
 import SwiftUI
 
@@ -43,7 +43,9 @@ public struct AddToPlaylistSheet: View {
                 }
             }
             .navigationTitle("Add to Playlist")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
@@ -56,7 +58,12 @@ public struct AddToPlaylistSheet: View {
                 Button("Create") { createAndAdd() }
             }
         }
+        #if os(iOS)
         .presentationDetents([.medium, .large])
+        #else
+        // A Mac sheet sizes to its content, which for a list is nothing.
+        .frame(width: 360, height: 420)
+        #endif
     }
 
     private func add(to playlistID: String) {

@@ -435,11 +435,9 @@ struct SearchSongRow: View {
         .task(id: song.fingerprint) {
             isSaved = await savedLibrary?.isSaved(fingerprint: song.fingerprint) ?? false
         }
-        #if os(iOS)
         .sheet(isPresented: $isAddingToPlaylist) {
             AddToPlaylistSheet(track: song)
         }
-        #endif
     }
 }
 

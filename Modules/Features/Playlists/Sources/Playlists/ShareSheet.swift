@@ -22,3 +22,21 @@ struct ShareSheet: UIViewControllerRepresentable {
     func updateUIViewController(_: UIActivityViewController, context _: Context) {}
 }
 #endif
+
+#if os(macOS)
+import AppKit
+
+/// The Mac's share picker for a URL that had to be produced asynchronously, anchored to the
+/// window's content like a menu command's.
+@MainActor
+enum MacShare {
+    static func present(_ url: URL) {
+        guard let anchor = NSApp.keyWindow?.contentView else { return }
+        let location = NSEvent.mouseLocation
+        let inWindow = anchor.window?.convertPoint(fromScreen: location) ?? .zero
+        let point = anchor.convert(inWindow, from: nil)
+        NSSharingServicePicker(items: [url])
+            .show(relativeTo: NSRect(origin: point, size: .zero), of: anchor, preferredEdge: .minY)
+    }
+}
+#endif
