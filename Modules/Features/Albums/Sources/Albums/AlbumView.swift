@@ -28,29 +28,14 @@ public struct AlbumView: View {
                 AlbumCover(isCardExpanded: true, viewModel: viewModel, album: album)
             } content: {
                 HStack(spacing: 12) {
-                    Button {
+                    DetailActionButton("play.fill", label: "Play", expands: true) {
                         playTracks(startingAt: 0)
-                    } label: {
-                        Text("Play")
-                            .fontWeight(.bold)
-                            .foregroundStyle(viewModel.backgroundColor)
-                            .frame(width: 160, height: 48)
-                            .background(ink, in: .capsule)
                     }
-                    .buttonStyle(.cisumPlain)
-
-                    Button {
+                    DetailActionButton("shuffle", label: "Shuffle", expands: true) {
                         playTracks(startingAt: tracks.isEmpty ? 0 : Int.random(in: 0 ..< tracks.count), shuffled: true)
-                    } label: {
-                        Image(systemName: "shuffle")
-                            .fontWeight(.bold)
-                            .foregroundStyle(ink)
-                            .frame(width: 48, height: 48)
-                            .background(ink.opacity(0.15), in: .circle)
                     }
-                    .buttonStyle(.cisumPlain)
                 }
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, ResponsiveLayout.pageMargin(24))
                 .padding(.vertical, 24)
 
                 LazyVStack(spacing: 0) {
@@ -74,12 +59,6 @@ public struct AlbumView: View {
         #else
         width
         #endif
-    }
-
-    /// The palette's title colour as it reads on the page: the play button's fill, the shuffle
-    /// button's glyph. Both used to fill with the page's own background, so they vanished into it.
-    private var ink: Color {
-        viewModel.titleColor.safeTextColor(over: viewModel.backgroundColor)
     }
 
     private func playTracks(startingAt index: Int, shuffled: Bool = false) {

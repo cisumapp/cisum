@@ -267,7 +267,7 @@ private struct ArtistArtworkHeader: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             artwork
-            blends
+            DetailHeroBlends(canvas: canvas, washesTop: palette != nil)
         }
         .frame(height: artworkHeight)
         .frame(maxWidth: .infinity)
@@ -284,64 +284,6 @@ private struct ArtistArtworkHeader: View {
         }
         .frame(width: size.width, height: artworkHeight)
         .clipped()
-    }
-
-    // MARK: - Blending
-
-    /// Everything that stops the artwork reading as a rectangle laid on the canvas.
-    ///
-    /// Four layers, in the order they matter. The uniform scrim is the one that is easy to
-    /// forget: without it the artwork sits at full brightness and the white title and action
-    /// pills lose contrast against a pale image, and the whole panel reads as a bright poster
-    /// rather than artwork sunk into a dark surface. The rest then shape the edges — the sides
-    /// fade over a narrow strip so the panel bleeds off the column, and the bottom fade runs
-    /// over a much taller distance so the artwork appears to sit *in* the surface and the
-    /// content below rises out of it.
-    private var blends: some View {
-        ZStack {
-            // Uniform scrim. Artwork is a photograph at whatever brightness the source
-            // happens to be; this is what makes the panel's key consistent regardless, and
-            // what keeps the overlaid type legible on top of it.
-            Color.black.opacity(0.3)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            // Palette wash, so the upper canvas carries the artwork's colour rather than
-            // reading as flat black behind it.
-            if let palette {
-                LinearGradient(
-                    colors: [palette.background.opacity(0.4), .clear],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: artworkHeight * 0.75, alignment: .top)
-                .frame(maxHeight: .infinity, alignment: .top)
-            }
-
-            // Bottom: the long fade into the canvas. Weighted towards the end so the
-            // artwork keeps its presence through the middle and then drops away quickly.
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: canvas.opacity(0.3), location: 0.5),
-                    .init(color: canvas.opacity(0.88), location: 0.82),
-                    .init(color: canvas, location: 1),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: artworkHeight * 0.62, alignment: .bottom)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-
-            // Top: just enough to stop the artwork meeting the window's edge abruptly.
-            LinearGradient(
-                colors: [canvas.opacity(0.4), .clear],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: artworkHeight * 0.14, alignment: .top)
-            .frame(maxHeight: .infinity, alignment: .top)
-        }
-        .allowsHitTesting(false)
     }
 }
 
@@ -418,44 +360,20 @@ private struct ArtistTitleRow: View {
                 .minimumScaleFactor(0.6)
 
             HStack(spacing: 8) {
-                actionButton(
+                DetailActionButton(
                     artist.isFollowed ? "checkmark" : "plus",
-                    label: artist.isFollowed ? "Following" : "Follow"
-                ) { onFollow() }
-                    .contentTransition(.symbolEffect(.replace))
+                    label: artist.isFollowed ? "Following" : "Follow",
+                    action: onFollow
+                )
+                .contentTransition(.symbolEffect(.replace))
 
                 Spacer(minLength: 0)
 
-                actionButton("shuffle", label: nil) { onShuffle() }
-                actionButton("play.fill", label: "Play") { onPlay() }
+                DetailActionButton("shuffle", action: onShuffle)
+                DetailActionButton("play.fill", label: "Play", action: onPlay)
             }
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 20)
-    }
-
-    /// A pill that sits on the artwork, so it carries its own surface and hairline rather than
-    /// relying on contrast against whatever image happens to be behind it.
-    private func actionButton(_ symbol: String, label: String?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
-                if let label {
-                    Text(label)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                }
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, label == nil ? 12 : 16)
-            .frame(height: 32)
-            .background(.black.opacity(0.32), in: .capsule)
-            .overlay {
-                Capsule().strokeBorder(Color.onMedia.opacity(0.1), lineWidth: 1)
-            }
-        }
-        .buttonStyle(.cisumPlain)
-        .help(label ?? "Shuffle")
     }
 }

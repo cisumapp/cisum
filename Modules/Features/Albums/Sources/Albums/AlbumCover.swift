@@ -32,43 +32,33 @@ public struct AlbumCover: View {
 
             if let artwork = album.artworkURLString, let displayURL = URL(string: artwork) {
                 ArtworkImage(url: displayURL, size: 400)
-                    .padding(.top, isCardExpanded ? 50 : 0)
                     .padding(.trailing, isCardExpanded ? 0 : 5)
                     .padding(.bottom, isCardExpanded ? 0 : 5)
             }
 
             if isCardExpanded {
-                LinearGradient(
-                    colors: [viewModel.backgroundColor, viewModel.backgroundColor.opacity(0.2), .clear, .clear, .clear, .clear, .clear],
-                    startPoint: .bottom, endPoint: .top
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .overlay {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(album.title)
-                                .font(.title)
-//                                .fontWidth(.expanded)
-                                .bold()
-                                .legibleForeground(.primary)
+                DetailHeroBlends(canvas: viewModel.backgroundColor)
+                Color.clear
+                    .overlay {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(album.title)
+                                    .font(.title)
+    //                                .fontWidth(.expanded)
+                                    .bold()
+                                    .legibleForeground(.primary)
 
-                            if let year = album.releaseDateString {
-                                Text(year)
-//                                    .fontWidth(.expanded)
-                                    .fontWeight(.semibold)
-                                    .legibleForeground(.secondary)
+                                if let year = album.releaseDateString {
+                                    Text(year)
+    //                                    .fontWidth(.expanded)
+                                        .fontWeight(.semibold)
+                                        .legibleForeground(.secondary)
+                                }
                             }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding()
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding()
-                }
-
-                LinearGradient(
-                    colors: [viewModel.backgroundColor, viewModel.backgroundColor.opacity(0.2), .clear, .clear, .clear, .clear, .clear],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
         .task {

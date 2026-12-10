@@ -438,27 +438,13 @@ struct PlaylistTrackListView: View {
             }
 
             HStack(spacing: 12) {
-                Button {
+                DetailActionButton("play.fill", label: "Play", expands: true) {
                     Task { await playPlaylist(startingAt: 0) }
-                } label: {
-                    Label("Play", systemImage: "play.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
                 }
-                .cardGlassButtonStyle()
-
-                Button {
+                DetailActionButton("shuffle", label: "Shuffle", expands: true) {
                     Task { await playShuffled() }
-                } label: {
-                    Label("Shuffle", systemImage: "shuffle")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
                 }
-                .cardGlassButtonStyle()
             }
-            .legibleForeground(.primary)
 
             if remote == nil {
                 mixToggle

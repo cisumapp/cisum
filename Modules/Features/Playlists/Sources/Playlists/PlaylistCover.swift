@@ -68,10 +68,10 @@ public struct PlaylistCover: View {
                     let imageName = artwork.replacingOccurrences(of: "bundle://", with: "")
                     Image(imageName)
                         .resizable()
-                        .padding(.top, isCardExpanded ? 50 : 0)
+                        .padding(.top, 0)
                 } else if let displayURL = URL(string: artwork) {
                     ArtworkImage(url: displayURL, size: 400)
-                        .padding(.top, isCardExpanded ? 50 : 0)
+                        .padding(.top, 0)
                 }
             }
 
@@ -88,35 +88,26 @@ public struct PlaylistCover: View {
             }
 
             if isCardExpanded {
-                LinearGradient(
-                    colors: [viewModel.backgroundColor, viewModel.backgroundColor.opacity(0.2), .clear, .clear, .clear, .clear, .clear],
-                    startPoint: .bottom, endPoint: .top
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .overlay {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(playlist.title)
-                                .font(.title)
-//                                .fontWidth(.expanded)
-                                .bold()
-                                .legibleForeground(.primary)
+                DetailHeroBlends(canvas: viewModel.backgroundColor)
+                Color.clear
+                    .overlay {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(playlist.title)
+                                    .font(.title)
+    //                                .fontWidth(.expanded)
+                                    .bold()
+                                    .legibleForeground(.primary)
 
-                            Text(playlist.createdAt.formatted())
-//                                .fontWidth(.expanded)
-                                .fontWeight(.semibold)
-                                .legibleForeground(.secondary)
+                                Text(playlist.createdAt.formatted())
+    //                                .fontWidth(.expanded)
+                                    .fontWeight(.semibold)
+                                    .legibleForeground(.secondary)
+                            }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding()
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding()
-                }
-
-                LinearGradient(
-                    colors: [viewModel.backgroundColor, viewModel.backgroundColor.opacity(0.2), .clear, .clear, .clear, .clear, .clear],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
         .animation(.playerExpandAnimation, value: isCardExpanded)
