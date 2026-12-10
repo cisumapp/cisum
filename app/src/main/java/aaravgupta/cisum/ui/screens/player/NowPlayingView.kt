@@ -730,7 +730,7 @@ private fun VinylStaticDisk(
 }
 
 @Composable
-private fun VinylDisk(
+internal fun VinylDisk(
     size: Dp,
     rotationDegrees: () -> Float,
     artworkUrl: String?
@@ -803,7 +803,7 @@ private fun VinylDisk(
 }
 
 @Composable
-private fun rememberVinylRotation(
+internal fun rememberVinylRotation(
     isPlaying: Boolean
 ): () -> Float {
     val rotation = remember { Animatable(0f) }
@@ -840,4 +840,4 @@ private fun formatTime(milliseconds: Long): String {
 // YouTube Music hands out covers at 180 px (`=w180-h180`), which the hero record stretched to
 // 1024 px and pixelated. The size suffix asks the image server for a larger copy of the same
 // cover, as the iOS app does.
-private fun String.atArtworkSize(px: Int): String = replace(Regex("=w\\d+-h\\d+"), "=w$px-h$px")
+internal fun String.atArtworkSize(px: Int): String = replace(Regex("=w\\d+-h\\d+"), "=w$px-h$px")
