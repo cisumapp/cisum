@@ -41,7 +41,7 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Skeleton box + shimmer (linear 1.15 s, repeat forever) | `UI/Skeleton/SkeletonBox.swift`, `Shimmer.swift` | `ui/components/Skeleton.kt` | done | |
 | Glass surfaces (tab bar, mini player, circles) | `UI/Components/CisumGlass.swift`, `CisumBackdropGlassView.swift` | `cisumApp.kt` `Modifier.glass` (Kyant backdrop) | partial | Blur, tint and rim match. iOS 26 refraction is Metal (`CisumRefractionView`, `LiquidGlassKit`); Kyant's lens is the closest native equivalent. |
 | Glass press spring (response 0.3, damping 1) | `CisumGlass.swift:94` | — | missing | `IOSMotion.spring(0.3, 1)` exists in `Motion.kt`; not applied to glass presses yet. |
-| Glass segmented control, matched selection pill | `CisumGlassControls.swift` | — | missing | |
+| Glass segmented control, matched selection pill | `CisumGlassControls.swift` | `SearchScreen.kt` `SegmentedControl` | partial | Sliding pill on a spring (0.8 damping, stiffness 500); not glass and not iOS's values. |
 | Liquid glass slider and switch | `LiquidGlassKit/LiquidGlassSlider.swift`, `LiquidGlassSwitch.swift` | `ui/components/Form.kt` `CisumSlider`, Material `Switch` | partial | Material slider/switch tinted to iOS colours. No stretch, no Metal lens. |
 | Stretchy slider / music scrubber | `Slider/StretchySlider.swift`, `MusicProgressScrubber.swift` | `NowPlayingView.kt` `MusicProgressScrubber` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Marquee text (linear, width/30 s) | `Components/MarqueeText.swift` | — | done | Only used in its own `#Preview` on iOS. Nothing to port. |
@@ -59,7 +59,7 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Vinyl backdrop inset (smooth 0.25) | `VinylBackdrop.swift:65` | `NowPlayingView.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
 | ASCII artwork shader | `UI/Shaders/ASCIIArt.swift` | `ui/screens/player/CoverEffects.kt` | done | `ASCIIArt.metal` ported line for line to AGSL (`RuntimeShader`). Android 13+; 12/12L show the plain cover. |
 | Cover motion: breathing, warm/cool light, film grain | `UI/Shaders/CoverMotion.swift` | `ui/screens/player/CoverEffects.kt`, `CoverHero.kt` | done | `CoverMotion.metal` ported to AGSL: breath, warm/cool light, grain, 20 fps clock, speed change without a jump. Android 13+. |
-| Looping video (Canvas / motion artwork) | `UI/Video/LoopingVideo.swift` | — | missing | Needed by the Animated Artwork theme. Plan: Media3 `PlayerView`, muted, `REPEAT_MODE_ONE`. |
+| Looping video (Canvas / motion artwork) | `UI/Video/LoopingVideo.swift` | — | blocked | Its only source on iOS is Apple Music motion artwork (`MotionArtworkStore`), which Android can't reach. Spotify Canvas (`spotify.canvas` is exported) would be the Android source; not started. |
 | Pull to refresh | `Modifiers/PullToRefresh.swift` | — | missing | |
 | macOS window chrome, split view | `UI/Window/*` | — | blocked | macOS only. Not applicable to Android. |
 | Tab bar geometry debug probes | `Tabbar/Debug/*` | — | blocked | iOS debug tooling. Not shipped. |
@@ -78,9 +78,9 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | `ui/screens/album/AlbumScreen.kt` | partial | Layout, palette, cover hero, Play/Shuffle, numbered rows match. Opened by long-pressing a search song. Tracks are a YouTube Music search filtered to the album: no track order, can miss songs. `catalog.albumTracks` fixes it. |
 | Album card (extrusion shape) | `Albums/AlbumCard.swift`, `ExtrusionShape.swift` | — | missing | |
 | Artist page | `Features/Artists/ArtistView.swift`, `ArtistCatalogSections.swift` | — | blocked | Needs `catalog.artist` for discography, singles, similar artists. Not started. |
-| Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | — | missing | Comes with the artist page. |
+| Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | — | blocked | Comes with the artist page, which needs `catalog.artist`. |
 | Playlist page (remote) | `Features/Playlists/PlaylistCard.swift` | — | blocked | Needs `catalog.playlistTracks`. Not started. |
-| Playlist tracks reveal (easeOut 0.3) | `PlaylistCard.swift:193` | — | missing | Comes with the playlist page. |
+| Playlist tracks reveal (easeOut 0.3) | `PlaylistCard.swift:193` | — | blocked | Comes with the remote playlist page, which needs `catalog.playlistTracks`. |
 | Library playlists (local, create, add to) | `Playlists/PlaylistLibraryStore.swift`, `Library/PlaylistDetailView.swift`, `Player/UI/AddToPlaylistSheet.swift` | — | missing | Room is a dependency (used by listening history); playlists not built. |
 | Mix editor | `Playlists/MixEditorView.swift` | — | blocked | Needs AutoMix (`analysis.track`) to be meaningful. |
 | Playlist share link | `Playlists/PlaylistShareLink.swift`, `ShareSheet.swift` | — | missing | |
@@ -122,7 +122,7 @@ image, so nothing here is screenshot-verified yet (`docs/screenshots/` is empty)
 | Diagnostics: active stream | `PlaybackCore/Diagnostics/ActiveStreamDiagnostics.swift` | `SettingsScreen.kt` | done | |
 | Profile screen | `Features/Profile/ProfileView.swift` | `ui/screens/profile/*` | partial | Existing Material card UI plus a Settings link. Not restyled to `ProfileView`. |
 | Listening history | `Profile/ListeningHistoryStore.swift` | `data/repository/ListeningHistory.kt` | partial | Exists (Room). Not compared with `ListeningHistoryStore`. |
-| Rechords recap (staggered bars, linear 3 s count-up) | `Features/Rechords/RechordsView.swift` | — | missing | |
+| Rechords recap (staggered bars, linear 3 s count-up) | `Features/Rechords/RechordsView.swift` | — | done | Nothing in iOS 2.1 imports the Rechords module or presents `RechordsView` (only its `#Preview`). Nothing to port until iOS ships it. |
 | Radio (world stations) | `Features/Radio/Radio.swift` | — | done | iOS 2.1 ships Radio as an empty module (a header comment, no views). Nothing to port. |
 | Song radio (endless queue) | `Core/StationMixer` | — | missing | |
 | Plugins list, detail, sort | `Features/Plugins/UI/*` | — | blocked | Needs `plugins.registry` / `plugins.install`. ProviderSDK modules are Swift. |
