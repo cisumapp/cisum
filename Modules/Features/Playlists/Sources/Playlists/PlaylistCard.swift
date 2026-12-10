@@ -131,6 +131,8 @@ struct PlaylistTrackListView: View {
     @State private var editingMix: MixPair?
     @State private var smartNote: String?
     @State private var orderBeforeSmart: [String]?
+    /// The Mac's "Search Playlist" field.
+    @State private var filterText = ""
 
     @Query private var savedTracks: [PlaylistItem]
     @State private var remoteTracks: [PlaylistItem]?
@@ -154,6 +156,9 @@ struct PlaylistTrackListView: View {
     var body: some View {
         Group {
             if isDetail {
+                #if os(macOS)
+                macDetail
+                #else
                 GeometryReader { geo in
                     PaletteScrollView(palette: coverViewModel.palette, heroHeight: geo.size.width) {
                         PlaylistCover(isCardExpanded: true, viewModel: coverViewModel, playlist: playlist, showAllImages: .constant(false))
@@ -171,6 +176,7 @@ struct PlaylistTrackListView: View {
                     else { return }
                     await coverViewModel.fetchPaletteIfNeeded(from: ImageColorExtractor.paletteURL(from: url))
                 }
+                #endif
             } else {
                 ZStack {
                     Color.clear
@@ -242,27 +248,7 @@ struct PlaylistTrackListView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .contextMenu {
-                        Button {
-                            Task { _ = await savedLibrary?.toggleSaved(savableTrack(for: track)) }
-                        } label: {
-                            Label("Save", systemImage: "star")
-                        }
-
-                        Button {
-                            trackToAdd = savableTrack(for: track)
-                        } label: {
-                            Label("Add to Playlist", systemImage: "text.badge.plus")
-                        }
-
-                        if let sharedSong = SharedSong(savable: savableTrack(for: track)),
-                           let shareURL = CisumLink.song(sharedSong).webURL()
-                        {
-                            ShareLink(item: shareURL) {
-                                Label("Share Song", systemImage: "square.and.arrow.up")
-                            }
-                        }
-                    }
+                    .contextMenu { trackMenu(for: track) }
 
                     Divider()
                         .padding(.horizontal)
@@ -287,6 +273,29 @@ struct PlaylistTrackListView: View {
                 onReset: { saveMixRecipe(nil, for: pair) }
             )
             .presentationDetents([.large])
+        }
+    }
+
+    @ViewBuilder
+    func trackMenu(for track: PlaylistItem) -> some View {
+        Button {
+            Task { _ = await savedLibrary?.toggleSaved(savableTrack(for: track)) }
+        } label: {
+            Label("Save", systemImage: "star")
+        }
+
+        Button {
+            trackToAdd = savableTrack(for: track)
+        } label: {
+            Label("Add to Playlist", systemImage: "text.badge.plus")
+        }
+
+        if let sharedSong = SharedSong(savable: savableTrack(for: track)),
+           let shareURL = CisumLink.song(sharedSong).webURL()
+        {
+            ShareLink(item: shareURL) {
+                Label("Share Song", systemImage: "square.and.arrow.up")
+            }
         }
     }
 
@@ -709,3 +718,256 @@ struct PlaylistTrackListView: View {
 #Preview {
     PlaylistCard(playlist: Models.Playlist(title: "tera sharmana", normalizedTitle: "tera sharmana"))
 }
+
+#if os(macOS)
+// MARK: - macOS detail
+
+/// The Mac's playlist page, after the desktop design: the cover beside the name and a summary, a
+/// row of pills, then the songs as a table with a column each for time, artist and album.
+extension PlaylistTrackListView {
+    private var visibleTracks: [PlaylistItem] {
+        let query = filterText.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return tracks }
+        return tracks.filter {
+            $0.title.localizedCaseInsensitiveContains(query)
+                || ($0.artistName ?? "").localizedCaseInsensitiveContains(query)
+                || ($0.albumName ?? "").localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var coverURL: URL? {
+        (playlist.artworkURLString ?? tracks.first?.artworkURLString).flatMap(URL.init(string:))
+    }
+
+    private var summary: String {
+        let count = tracks.count
+        let minutes = Int(tracks.compactMap(\.durationSeconds).reduce(0, +) / 60)
+        let songs = "\(count) \(count == 1 ? "Song" : "Songs")"
+        return minutes > 0 ? "\(songs), \(minutes) minutes" : songs
+    }
+
+    var macDetail: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if remote != nil, remoteTracks == nil {
+                    TrackListSkeleton(count: 8)
+                } else {
+                    macHero
+                    macActions
+                    macTable
+                }
+            }
+            .padding(.horizontal, 36)
+            .padding(.bottom, 40)
+        }
+        .background(alignment: .top) {
+            // The cover's own colour washes down from the top, as the design's header does.
+            LinearGradient(
+                colors: [(coverViewModel.palette?.background ?? .clear).opacity(0.55), .clear],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 420)
+            .allowsHitTesting(false)
+        }
+        .task(id: coverURL) {
+            guard let coverURL else { return }
+            await coverViewModel.fetchPaletteIfNeeded(from: ImageColorExtractor.paletteURL(from: coverURL))
+        }
+    }
+
+    private var macHero: some View {
+        HStack(alignment: .bottom, spacing: 24) {
+            Group {
+                if let coverURL {
+                    ArtworkImage(url: coverURL, size: 400)
+                } else {
+                    Color.white.opacity(0.08)
+                }
+            }
+            .frame(width: 200, height: 200)
+            .clipShape(.rect(cornerRadius: 8))
+            .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(playlist.title)
+                    .font(.system(size: 28, weight: .bold))
+                    .lineLimit(2)
+                Text([playlist.ownerName, summary].compactMap { $0 }.joined(separator: " • "))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
+            .legibleForeground(.primary)
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 20)
+        .padding(.bottom, 24)
+    }
+
+    private var macActions: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 0) {
+                macPill("play.fill", label: "Play") { Task { await playPlaylist(startingAt: 0) } }
+                Divider().frame(height: 14).overlay(Color.white.opacity(0.25))
+                macPill("shuffle", label: nil) { Task { await playShuffled() } }
+            }
+            .background(.black.opacity(0.32), in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+
+            moreMenu
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .frame(width: 36, height: 32)
+                .background(.black.opacity(0.32), in: .capsule)
+                .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+
+            if remote == nil {
+                mixToggle
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .fixedSize()
+                if playlist.isMixed == true { smartReorder.fixedSize() }
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12))
+                TextField("Search Playlist", text: $filterText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
+            .frame(width: 190, height: 32)
+            .background(.black.opacity(0.32), in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+        }
+        .padding(.bottom, 20)
+    }
+
+    private func macPill(_ symbol: String, label: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
+                if let label { Text(label).font(.system(size: 12, weight: .semibold)) }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, label == nil ? 12 : 16)
+            .frame(height: 32)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .help(label ?? "Shuffle")
+    }
+
+    // MARK: Table
+
+    private static let timeWidth: CGFloat = 56
+    private static let artistWidth: CGFloat = 170
+    private static let albumWidth: CGFloat = 190
+
+    private var macTable: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                Text("Song Name").frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 46)
+                Text("Time").frame(width: Self.timeWidth, alignment: .leading)
+                Text("Artist").frame(width: Self.artistWidth, alignment: .leading)
+                Text("Album").frame(width: Self.albumWidth, alignment: .leading)
+                Color.clear.frame(width: 64)
+            }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+            Divider()
+
+            if visibleTracks.isEmpty {
+                Text(tracks.isEmpty ? "No tracks found" : "No matches")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 24)
+            }
+            LazyVStack(spacing: 0) {
+                ForEach(Array(visibleTracks.enumerated()), id: \.element.itemKey) { index, track in
+                    MacTrackRow(
+                        track: track,
+                        isStriped: index.isMultiple(of: 2),
+                        duration: formatDuration(track.durationSeconds),
+                        onPlay: {
+                            Task {
+                                let position = tracks.firstIndex(where: { $0.itemKey == track.itemKey }) ?? 0
+                                await playPlaylist(startingAt: position)
+                            }
+                        },
+                        onSave: { Task { _ = await savedLibrary?.toggleSaved(savableTrack(for: track)) } }
+                    ) {
+                        trackMenu(for: track)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// One song in the table: highlighted on hover, played by clicking anywhere on it.
+private struct MacTrackRow<Menu: View>: View {
+    let track: PlaylistItem
+    let isStriped: Bool
+    let duration: String
+    let onPlay: () -> Void
+    let onSave: () -> Void
+    @ViewBuilder let menu: () -> Menu
+    @State private var isHovering = false
+
+    var body: some View {
+        HStack(spacing: 16) {
+            HStack(spacing: 12) {
+                Group {
+                    if let url = track.artworkURLString.flatMap(URL.init(string:)) {
+                        ArtworkImage(url: url, size: 80)
+                    } else {
+                        Color.white.opacity(0.08)
+                    }
+                }
+                .frame(width: 34, height: 34)
+                .clipShape(.rect(cornerRadius: 4))
+                Text(track.title).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(duration).frame(width: 56, alignment: .leading)
+            Text(track.artistName ?? "").lineLimit(1).frame(width: 170, alignment: .leading)
+            Text(track.albumName ?? "").lineLimit(1).frame(width: 190, alignment: .leading)
+
+            HStack(spacing: 14) {
+                Button(action: onSave) { Image(systemName: "star") }
+                    .buttonStyle(.plain)
+                    .help("Save")
+                SwiftUI.Menu {
+                    menu()
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+            .frame(width: 64)
+            .opacity(isHovering ? 1 : 0.55)
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(.white.opacity(0.92))
+        .padding(.horizontal, 10)
+        .frame(height: 52)
+        .background(
+            isHovering ? Color.white.opacity(0.12) : (isStriped ? Color.white.opacity(0.05) : .clear),
+            in: .rect(cornerRadius: 8)
+        )
+        .contentShape(.rect)
+        .onHover { isHovering = $0 }
+        .onTapGesture(perform: onPlay)
+    }
+}
+#endif
