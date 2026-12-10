@@ -354,8 +354,58 @@ private struct ArtistTitleRow: View {
     let onFollow: () -> Void
 
     var body: some View {
+        #if os(macOS)
+        macActions
+        #else
         actions
+        #endif
     }
+
+    #if os(macOS)
+    /// The Mac's title row: the name with its pills beside it, at the foot of the photo.
+    private var macActions: some View {
+        HStack(spacing: 14) {
+            Text(artist.displayName)
+                .font(.system(size: 30, weight: .semibold))
+                .legibleForeground(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+
+            HStack(spacing: 0) {
+                macPill("play.fill", label: "Play", action: onPlay)
+                Divider().frame(height: 14).overlay(Color.white.opacity(0.25))
+                macPill("shuffle", label: nil, action: onShuffle)
+            }
+            .background(.black.opacity(0.32), in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.onMedia.opacity(0.1), lineWidth: 1) }
+
+            macPill(artist.isFollowed ? "star.fill" : "star", label: nil, action: onFollow)
+                .background(.black.opacity(0.32), in: .capsule)
+                .overlay { Capsule().strokeBorder(Color.onMedia.opacity(0.1), lineWidth: 1) }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 36)
+        .padding(.bottom, 20)
+    }
+
+    private func macPill(_ symbol: String, label: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
+                if let label {
+                    Text(label).font(.system(size: 12, weight: .semibold))
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, label == nil ? 12 : 14)
+            .frame(height: 32)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .help(label ?? (symbol.hasPrefix("star") ? "Follow" : "Shuffle"))
+    }
+    #endif
 
     private var actions: some View {
         // Name on its own line: three pills beside it clipped their labels on a phone.
