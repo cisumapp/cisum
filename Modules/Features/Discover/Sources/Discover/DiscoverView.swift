@@ -214,7 +214,7 @@ private struct DiscoverCache: Codable {
 
     static var cacheFileURL: URL {
         let paths = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
-        return paths[0].appendingPathComponent("cisum_discover_cache.json")
+        return paths[0].appendingPathComponent("cisum_discover_cache_v2.json") // v2: v1 held artist rows named "Unknown" and was never refreshed
     }
 
     static func load() async -> DiscoverCache? {
