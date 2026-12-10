@@ -2,8 +2,8 @@
 //  FloatingPlayerWindow+macOS.swift
 //  Player
 //
-//  The side player popped out of the app window: a panel that floats over every app and Space,
-//  drags from anywhere that is not a control, and remembers where it was left.
+//  The side player popped out of the app window: a panel that stays on every Space, sits at a normal
+//  window level (it can go behind other windows), drags from the cover and remembers where it was left.
 //
 
 #if os(macOS)
@@ -53,8 +53,10 @@ final class FloatingPlayerWindow {
             backing: .buffered,
             defer: false
         )
-        panel.isFloatingPanel = true
-        panel.level = .floating
+        // An ordinary window level: other windows can cover it and it can be sent behind them,
+        // rather than hovering over everything.
+        panel.isFloatingPanel = false
+        panel.level = .normal
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isOpaque = false
