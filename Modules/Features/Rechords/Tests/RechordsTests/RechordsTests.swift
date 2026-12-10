@@ -48,6 +48,11 @@ private func play(_ title: String, _ artist: String, album: String? = nil, at da
         #expect(r.busiestDay?.plays == 3)
     }
 
+    @Test func weekIsCurrentCalendarWeek() {
+        let entries = [play("this", "A", at: day(2026, 12, 10)), play("last", "A", at: day(2026, 11, 20))]
+        #expect(RechordsRecap.make(from: entries, period: .week, now: now, calendar: cal).totalPlays == 1)
+    }
+
     @Test func peakHourBucket() {
         let r = RechordsRecap.make(from: [play("a", "A", at: day(2026, 12, 1, hour: 19))], period: .month, now: now, calendar: cal)
         #expect(r.playsByHour[19] == 1)

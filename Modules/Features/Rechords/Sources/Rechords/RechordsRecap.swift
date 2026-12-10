@@ -18,6 +18,7 @@ public struct RechordsRecap: Sendable, Equatable {
         public let plays: Int
     }
 
+    public let source: RechordsSource
     public let period: RechordsPeriod
     public let totalMinutes: Int
     public let totalPlays: Int
@@ -26,6 +27,8 @@ public struct RechordsRecap: Sendable, Equatable {
     public let topArtists: [Ranked]
     public let topTracks: [Ranked]
     public let topAlbums: [Ranked]
+    /// Empty for cisum-local recaps: plays carry no genre yet.
+    public let topGenres: [Ranked]
     public let busiestDay: Day?
     public let longestStreakDays: Int
     /// Plays per hour of day, index 0...23.
@@ -98,6 +101,7 @@ public struct RechordsRecap: Sendable, Equatable {
         for entry in plays { byHour[calendar.component(.hour, from: entry.startedAt)] += 1 }
 
         return RechordsRecap(
+            source: .cisum,
             period: period,
             totalMinutes: Int(plays.reduce(0) { $0 + $1.listenedSeconds } / 60),
             totalPlays: plays.count,
@@ -106,6 +110,7 @@ public struct RechordsRecap: Sendable, Equatable {
             topArtists: topArtists,
             topTracks: topTracks,
             topAlbums: topAlbums,
+            topGenres: [],
             busiestDay: busiest,
             longestStreakDays: longestStreak(days: perDay.keys.sorted(), calendar: calendar),
             playsByHour: byHour

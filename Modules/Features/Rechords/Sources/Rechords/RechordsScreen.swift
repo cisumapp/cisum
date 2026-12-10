@@ -1,3 +1,4 @@
+import AirbudsKit
 import Models
 import SwiftData
 import SwiftUI
@@ -7,6 +8,17 @@ public struct RechordsScreen: View {
     // ponytail: loads every play; fine for tens of thousands of rows, add a fetch per period when it is not.
     @Query(sort: \ListeningHistoryEntry.startedAt, order: .reverse) private var entries: [ListeningHistoryEntry]
     @State private var period: RechordsPeriod = .month
+    @State private var tunesimo: TunesimoSource.Result?
+    #if DEBUG
+    @State private var showDevToken = false
+    @State private var devToken = ""
+    #endif
+
+    private var recap: RechordsRecap {
+        // Tunesimo only serves weeks; every other period (and no connection) falls back to cisum's own data.
+        if period == .week, let remote = tunesimo?.recap { return remote }
+        return RechordsRecap.make(from: entries, period: period)
+    }
 
     public init() {}
 
@@ -20,7 +32,12 @@ public struct RechordsScreen: View {
                         ForEach(RechordsPeriod.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    RecapContent(recap: RechordsRecap.make(from: entries, period: period))
+                    Text(recap.source.title).font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                    RecapContent(recap: recap)
+                    #if DEBUG
+                    Button("Connect Tunesimo (dev token)") { showDevToken = true }
+                        .font(.caption).foregroundStyle(RechordsPalette.textSecondary)
+                    #endif
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 40)
@@ -30,6 +47,23 @@ public struct RechordsScreen: View {
         }
         // Not preferredColorScheme: inside a sheet it flips the whole window dark.
         .environment(\.colorScheme, .dark)
+        .task { tunesimo = try? await TunesimoSource().fetchWeek() }
+        #if DEBUG
+        .alert("Tunesimo token", isPresented: $showDevToken) {
+            SecureField("Bearer token", text: $devToken)
+            Button("Save") {
+                let token = OAuth2Token(accessToken: devToken, refreshToken: "", expiry: "")
+                devToken = ""
+                Task {
+                    try? await KeychainTunesimoTokenStorage().save(token)
+                    tunesimo = try? await TunesimoSource().fetchWeek()
+                }
+            }
+            Button("Cancel", role: .cancel) { devToken = "" }
+        } message: {
+            Text("Stored in the Keychain on this device only.")
+        }
+        #endif
     }
 }
 
@@ -75,6 +109,7 @@ private struct RecapContent: View {
                         .font(.caption)
                         .foregroundStyle(RechordsPalette.textSecondary)
                 }
+                RankedList(title: "Top genres", rows: recap.topGenres) { "\($0.plays) plays" }
                 RankedList(title: "Top artists", rows: recap.topArtists) { "\(minutes($0.minutes))" }
                 RankedList(title: "Top tracks", rows: recap.topTracks) { "\($0.plays) plays" }
                 RankedList(title: "Top albums", rows: recap.topAlbums) { "\(minutes($0.minutes))" }
