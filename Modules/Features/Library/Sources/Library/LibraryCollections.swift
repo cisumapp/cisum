@@ -114,6 +114,11 @@ struct LibraryPlaylistsView: View {
 
     var body: some View {
         List {
+            #if os(macOS)
+            LibraryControls { sortPicker }
+                .libraryRow()
+            #endif
+
             if sources.count > 1 {
                 sourceFilter
                     .libraryRow()
@@ -154,12 +159,16 @@ struct LibraryPlaylistsView: View {
             }
         }
         .libraryPage(title: "Playlists")
+        #if os(iOS)
         .toolbar {
-            Menu("Sort", systemImage: "arrow.up.arrow.down") {
-                Picker("Sort", selection: $sort) {
-                    ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) }
-                }
-            }
+            Menu("Sort", systemImage: "arrow.up.arrow.down") { sortPicker }
+        }
+        #endif
+    }
+
+    private var sortPicker: some View {
+        Picker("Sort", selection: $sort) {
+            ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) }
         }
     }
 
@@ -225,16 +234,25 @@ struct LibrarySongsView: View {
     @State private var sort = Sort.title
 
     var body: some View {
+        #if os(macOS)
+        LibrarySongList(songs: shown, showsArtwork: true) {
+            LibraryControls(query: $query, prompt: "Search your songs") { sortPicker }
+        }
+        .libraryPage(title: "Songs")
+        #else
         LibrarySongList(songs: shown, showsArtwork: true)
             .libraryPage(title: "Songs")
             .searchable(text: $query, prompt: "Search your songs")
             .toolbar {
-                Menu("Sort", systemImage: "arrow.up.arrow.down") {
-                    Picker("Sort", selection: $sort) {
-                        ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) }
-                    }
-                }
+                Menu("Sort", systemImage: "arrow.up.arrow.down") { sortPicker }
             }
+        #endif
+    }
+
+    private var sortPicker: some View {
+        Picker("Sort", selection: $sort) {
+            ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) }
+        }
     }
 
     private var shown: [LibraryIndex.Song] {
@@ -543,3 +561,37 @@ extension PlaylistSource {
         }
     }
 }
+
+#if os(macOS)
+/// A page's search field and Sort menu. On iOS they sit in the navigation bar; the Mac window has
+/// no toolbar for them, so they head the list.
+private struct LibraryControls<SortItems: View>: View {
+    var query: Binding<String>?
+    var prompt = ""
+    @ViewBuilder let sortItems: SortItems
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let query {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(Color.textSecondary)
+                    TextField(prompt, text: query)
+                        .textFieldStyle(.plain)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .frame(maxWidth: 280)
+                .background(Color.surfaceRaised, in: Capsule())
+            }
+
+            Spacer(minLength: 0)
+
+            Menu("Sort", systemImage: "arrow.up.arrow.down") { sortItems }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+        }
+        .padding(.bottom, 4)
+    }
+}
+#endif

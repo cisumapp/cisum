@@ -68,7 +68,12 @@ enum MainWindowFactory {
         window.isReleasedWhenClosed = false
         window.contentMinSize = minimumSize
 
-        window.contentViewController = NSHostingController(rootView: rootView)
+        let hosting = NSHostingController(rootView: rootView)
+        // The window draws its own chrome (nav pills, sidebar). Left on, SwiftUI copies every page's
+        // `.toolbar`, `.searchable` and back button into the empty NSToolbar above, over the traffic
+        // lights and the sidebar.
+        hosting.sceneBridgingOptions = []
+        window.contentViewController = hosting
         applyInitialFrame(to: window)
         return window
     }
