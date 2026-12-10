@@ -18,6 +18,26 @@ data class CisumColors(
     val secondaryText: Color,
     val isDark: Boolean,
 ) {
+    // DesignTokens.swift roles. Views name the role, never a value.
+    val surfaceBackground get() = bg
+    val surfaceRaised get() = surface
+    val surfaceElevated get() = elevatedSurface
+    val textPrimary get() = primaryText
+    val textSecondary get() = secondaryText
+    /** Captions, placeholders and hints: never body text. */
+    val textTertiary get() = if (isDark) Color(0xFF8F897F) else Color(0xFF7D776D)
+    /** Text and icons on `accentFill`. Dark in both modes. */
+    val textOnAccent get() = Color(0xFF151515)
+    val textDestructive get() = if (isDark) Color(0xFFFF7A70) else Color(0xFFB3261E)
+    val textLink get() = if (isDark) Color(0xFFE6B84B) else Color(0xFF7A5C00)
+    val textWarning get() = if (isDark) Color(0xFFFFB45E) else Color(0xFF9A4F00)
+    val fillSubtle get() = (if (isDark) Color.White else Color.Black).copy(alpha = 0.06f)
+    val fillStrong get() = (if (isDark) Color.White else Color.Black).copy(alpha = 0.12f)
+    val separatorLine get() = (if (isDark) Color.White else Color.Black).copy(alpha = 0.1f)
+    val accentFill get() = accent
+    val onMedia get() = Color.White
+    val onMediaSecondary get() = Color.White.copy(alpha = 0.72f)
+
     val chromeSubtle get() = Color.White.copy(alpha = 0.1f)
     val chromeBorder get() = Color.White.copy(alpha = 0.2f)
     val chromeStrong get() = Color.White.copy(alpha = 0.32f)
