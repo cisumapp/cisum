@@ -190,10 +190,19 @@ struct SearchResultsList: View {
             }
         }
 
-        let previewSongs = Array(songs.filter { song in !(artist != nil && cardSongs.contains { $0.id == song.id }) }.prefix(4))
+        #if os(macOS)
+        let previewLimit = 12
+        #else
+        let previewLimit = 4
+        #endif
+        let previewSongs = Array(songs.filter { song in !(artist != nil && cardSongs.contains { $0.id == song.id }) }.prefix(previewLimit))
         if !previewSongs.isEmpty {
             section("Songs", filter: .songs) {
+                #if os(macOS)
+                songGrid(previewSongs.map(SearchSong.result))
+                #else
                 songRows(previewSongs.map(SearchSong.result))
+                #endif
             }
         }
 
@@ -227,28 +236,93 @@ struct SearchResultsList: View {
             }
             .buttonStyle(.plain)
             #else
-            Button { onRowSelection(artist) } label: {
-                HStack(spacing: 10) {
-                    SearchArtwork(url: artist.artworkURL, cornerRadius: 22)
-                        .frame(width: 44, height: 44)
-                    Text(artist.title)
-                        .font(.callout.bold())
-                        .lineLimit(1)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            macTopArtistCard(artist, songs: songs)
             #endif
 
+            #if os(iOS)
             if !songs.isEmpty {
                 songRows(songs.map(SearchSong.result))
             }
+            #endif
         }
     }
+
+    #if os(macOS)
+    /// The Mac's top result: the artist's photo across a wide card, their name above Shuffle and
+    /// Play, and their songs listed down its right side.
+    private func macTopArtistCard(_ artist: FederatedSearchItem, songs: [FederatedSearchItem]) -> some View {
+        ZStack(alignment: .leading) {
+            Color.fillSubtle
+            if let url = artist.artworkURL {
+                // Fills the card; `SearchArtwork` is square and would sit in the middle of it.
+                KFImage(url)
+                    .downsampling(size: CGSize(width: 1200, height: 1200))
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .clipped()
+            }
+            LinearGradient(
+                colors: [.black.opacity(0.15), .black.opacity(0.65), .black.opacity(0.85)],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading) {
+                    Button { onRowSelection(artist) } label: {
+                        Text(artist.title)
+                            .font(.system(size: 26, weight: .bold))
+                            .lineLimit(2)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
+                    HStack(spacing: 10) {
+                        roundButton("shuffle", help: "Shuffle") { songs.randomElement().map(onRowSelection) }
+                        roundButton("play.fill", help: "Play", isProminent: true) { songs.first.map(onRowSelection) }
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(spacing: 0) {
+                    ForEach(songs.prefix(3)) { item in
+                        SearchSongRow(song: SearchSong.result(item).track) { onRowSelection(item) }
+                    }
+                }
+                .frame(width: 380)
+                .padding(.trailing, 12)
+                .padding(.vertical, 8)
+            }
+            .frame(height: 260)
+        }
+        .foregroundStyle(.white)
+        .frame(height: 260)
+        .clipShape(.rect(cornerRadius: 20, style: .continuous))
+    }
+
+    private func roundButton(_ symbol: String, help: String, isProminent: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(isProminent ? Color.white : Color.white)
+                .frame(width: 42, height: 42)
+                .background(isProminent ? Color.black : Color.white.opacity(0.22), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    /// Songs in columns, as the design lays them out, instead of one tall list.
+    private func songGrid(_ rows: [SearchSong]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 24)], alignment: .leading, spacing: 0) {
+            ForEach(rows) { row in
+                SearchSongRow(song: row.track) { play(row, in: rows) }
+            }
+        }
+    }
+    #endif
 
     // MARK: Pieces
 
@@ -302,15 +376,21 @@ struct SearchResultsList: View {
         }
     }
 
+    #if os(macOS)
+    private static let bubbleSize: CGFloat = 130
+    #else
+    private static let bubbleSize: CGFloat = 100
+    #endif
+
     private func artistBubble(_ item: FederatedSearchItem) -> some View {
         VStack(spacing: 7) {
-            SearchArtwork(url: item.artworkURL, cornerRadius: 50)
-                .frame(width: 100, height: 100)
+            SearchArtwork(url: item.artworkURL, cornerRadius: Self.bubbleSize / 2)
+                .frame(width: Self.bubbleSize, height: Self.bubbleSize)
             Text(item.title)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(.textPrimary)
                 .lineLimit(1)
-                .frame(width: 100)
+                .frame(width: Self.bubbleSize)
         }
     }
 

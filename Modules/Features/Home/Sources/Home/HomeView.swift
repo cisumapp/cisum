@@ -64,6 +64,12 @@ public struct HomeView: View {
 
     var content: some View {
         LazyVStack(alignment: .leading, spacing: 24) {
+            #if os(macOS)
+            Text("Home")
+                .font(.system(size: 30, weight: .bold))
+                .padding(.horizontal)
+            #endif
+
             if viewModel.isLoading, viewModel.items.isEmpty {
                 ProgressView("Loading Home Feed...")
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -88,6 +94,12 @@ public struct HomeView: View {
                 .frame(maxWidth: .infinity)
             }
 
+            #if os(macOS)
+            if viewModel.displayItems.count > Self.topPickCount {
+                MacTopPicks(items: Array(viewModel.displayItems.prefix(Self.topPickCount)), onPlay: playItem)
+            }
+            #endif
+
             // Horizontal Sections
             if !uniqueHistoryItemsWithDisplay.isEmpty {
                 HorizontalTrackSection(title: "Jump Back In", items: uniqueHistoryItemsWithDisplay, onPlay: playItem)
@@ -109,7 +121,7 @@ public struct HomeView: View {
                         .padding(.horizontal)
 
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
-                        ForEach(viewModel.displayItems) { wrapped in
+                        ForEach(recommended) { wrapped in
                             Button {
                                 playItem(wrapped.item)
                             } label: {
@@ -165,6 +177,16 @@ public struct HomeView: View {
             await viewModel.refresh()
         }
     }
+
+    #if os(macOS)
+    /// The first few recommendations lead the page as big cards; the grid below holds the rest.
+    private static let topPickCount = 3
+    private var recommended: [HomeFeedItemWithDisplay] {
+        viewModel.displayItems.count > Self.topPickCount ? Array(viewModel.displayItems.dropFirst(Self.topPickCount)) : viewModel.displayItems
+    }
+    #else
+    private var recommended: [HomeFeedItemWithDisplay] { viewModel.displayItems }
+    #endif
 
     private func playItem(_ item: HomeFeedItem) {
         switch item {
@@ -257,6 +279,53 @@ private struct HorizontalTrackSection: View {
         }
     }
 }
+
+#if os(macOS)
+/// "Top Picks for You": a few large cards with the title laid over the artwork, as the desktop
+/// design opens its Home.
+private struct MacTopPicks: View {
+    let items: [HomeFeedItemWithDisplay]
+    let onPlay: (HomeFeedItem) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Top Picks for You")
+                .font(.title2.bold())
+                .padding(.horizontal)
+
+            HStack(spacing: 16) {
+                ForEach(items) { wrapped in
+                    Button { onPlay(wrapped.item) } label: {
+                        ZStack(alignment: .bottomLeading) {
+                            Color.white.opacity(0.08)
+                            ArtworkImage(url: wrapped.display.artworkURL, size: 500)
+                                .scaledToFill()
+                            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(wrapped.display.title)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .lineLimit(1)
+                                Text(wrapped.display.subtitle)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(.white)
+                            .padding(14)
+                        }
+                        .aspectRatio(1.25, contentMode: .fit)
+                        .frame(maxWidth: 340)
+                        .clipShape(.rect(cornerRadius: 18, style: .continuous))
+                        .contentShape(.rect(cornerRadius: 18))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+}
+#endif
 
 extension ListeningHistoryEntry {
     var asHomeFeedItem: HomeFeedItem {
