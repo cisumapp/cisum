@@ -39,9 +39,21 @@ struct HistoryBackfillTests {
         func play(_ id: String, _ service: String = "youtube_music") -> ImportedPlay {
             ImportedPlay(mediaID: id, title: id, artist: "a", album: nil, artworkURL: nil, streamingService: service, day: d, seconds: 200)
         }
-        let existing = [(service: "youtube_music", mediaID: "a", startedAt: now)]
+        let existing: [(service: String, mediaID: String, startedAt: Date, endedAt: Date?)] = [(service: "youtube_music", mediaID: "a", startedAt: now, endedAt: nil)]
         let fresh = HistoryBackfill.newPlays([play("a"), play("b"), play("b"), play("a", "spotify")], existing: existing, calendar: calendar)
         #expect(fresh.map(\.mediaID) == ["b", "a"])
         #expect(fresh.last?.streamingService == "spotify")
+    }
+
+    @Test func timedPlaysSkipOverlapKeepRepeats() {
+        let end = now
+        func timed(_ at: Date) -> ImportedPlay {
+            ImportedPlay(mediaID: "t", title: "t", artist: "a", album: nil, artworkURL: nil, streamingService: "spotify", day: calendar.startOfDay(for: at), seconds: 200, playedAt: at)
+        }
+        // cisum logged it: started 200 s before `end`, ended at `end`.
+        let existing: [(service: String, mediaID: String, startedAt: Date, endedAt: Date?)] = [(service: "spotify", mediaID: "t", startedAt: end.addingTimeInterval(-200), endedAt: end)]
+        let fresh = HistoryBackfill.newPlays([timed(end.addingTimeInterval(5)), timed(end.addingTimeInterval(205)), timed(end.addingTimeInterval(205))], existing: existing, calendar: calendar)
+        #expect(fresh.count == 1) // overlap dropped, repeat kept once (re-import of same moment)
+        #expect(fresh[0].playedAt == end.addingTimeInterval(205))
     }
 }

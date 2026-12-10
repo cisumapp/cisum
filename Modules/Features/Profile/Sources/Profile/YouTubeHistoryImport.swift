@@ -6,15 +6,18 @@ import YouTubeSDK
 
 public extension ListeningHistoryStore {
     /// Stores plays not already known; returns how many were added. Imports are tagged
-    /// `origin = "imported"` and dated to the day the provider shows, at noon, since no clock time exists.
+    /// `origin = "imported"`; with no clock time from the provider they are dated to the day, at noon.
     @discardableResult
     func importPlays(_ plays: [ImportedPlay], calendar: Calendar = .current) -> Int {
         guard let oldest = plays.map(\.day).min() else { return 0 }
-        let descriptor = FetchDescriptor<ListeningHistoryEntry>(predicate: #Predicate { $0.startedAt >= oldest })
-        let existing = ((try? modelContext.fetch(descriptor)) ?? []).map { (service: $0.streamingService, mediaID: $0.mediaID, startedAt: $0.startedAt) }
+        let from = oldest.addingTimeInterval(-86400)
+        let descriptor = FetchDescriptor<ListeningHistoryEntry>(predicate: #Predicate { $0.startedAt >= from })
+        let existing = ((try? modelContext.fetch(descriptor)) ?? []).map { (service: $0.streamingService, mediaID: $0.mediaID, startedAt: $0.startedAt, endedAt: $0.endedAt) }
         let fresh = HistoryBackfill.newPlays(plays, existing: existing, calendar: calendar)
         for play in fresh {
-            let noon = calendar.date(byAdding: .hour, value: 12, to: play.day) ?? play.day
+            // Timed plays (Spotify) end at played_at; day-only plays sit at noon.
+            let end = play.playedAt ?? calendar.date(byAdding: .hour, value: 12, to: play.day) ?? play.day
+            let start = play.playedAt.map { $0.addingTimeInterval(-play.seconds) } ?? end
             modelContext.insert(ListeningHistoryEntry(
                 mediaID: play.mediaID,
                 title: play.title,
@@ -22,8 +25,8 @@ public extension ListeningHistoryStore {
                 album: play.album,
                 artworkURL: play.artworkURL,
                 streamingService: play.streamingService,
-                startedAt: noon,
-                endedAt: noon,
+                startedAt: start,
+                endedAt: end,
                 listenedSeconds: play.seconds,
                 origin: HistoryBackfill.importedOrigin
             ))

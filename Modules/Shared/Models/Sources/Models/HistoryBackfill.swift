@@ -19,8 +19,10 @@ public struct ImportedPlay: Sendable, Hashable {
     public let day: Date
     /// Provider history carries no listen time, so imports estimate it from the track length.
     public let seconds: Double
+    /// When playback finished, if the provider says (Spotify does). nil = only the day is known.
+    public let playedAt: Date?
 
-    public init(mediaID: String, title: String, artist: String, album: String?, artworkURL: String?, streamingService: String, day: Date, seconds: Double) {
+    public init(mediaID: String, title: String, artist: String, album: String?, artworkURL: String?, streamingService: String, day: Date, seconds: Double, playedAt: Date? = nil) {
         self.mediaID = mediaID
         self.title = title
         self.artist = artist
@@ -29,6 +31,7 @@ public struct ImportedPlay: Sendable, Hashable {
         self.streamingService = streamingService
         self.day = day
         self.seconds = seconds
+        self.playedAt = playedAt
     }
 }
 
@@ -36,6 +39,8 @@ public enum HistoryBackfill {
     public static let importedOrigin = "imported"
     /// UserDefaults flag for "include my YouTube Music history in Rechords" (off by default).
     public static let youtubeMusicOptInKey = "rechords.import.youtubeMusic"
+    /// UserDefaults flag for "include my Spotify recently-played in Rechords" (off by default).
+    public static let spotifyOptInKey = "rechords.import.spotify"
 
     /// Day a history section header names: "Today", "Yesterday", a weekday ("Monday", last 7 days),
     /// or an absolute date ("Dec 1", "1 Dec", "December 1, 2025"). nil for anything else, so an
@@ -84,15 +89,27 @@ public enum HistoryBackfill {
         return nil
     }
 
-    /// The plays not already stored: one stored entry per service, track and day blocks a re-import
-    /// (and a play cisum itself logged that day, so nothing counts twice).
+    /// The plays not already stored, so a re-import (or a play cisum itself logged) never counts twice.
+    /// Day-only plays: one per service, track and day. Timed plays: skipped when a stored play of the
+    /// same track covers that moment (its start to its end, give or take a minute); a back-to-back
+    /// repeat finishes a whole track later, so it stays.
     public static func newPlays(
         _ plays: [ImportedPlay],
-        existing: [(service: String, mediaID: String, startedAt: Date)],
+        existing: [(service: String, mediaID: String, startedAt: Date, endedAt: Date?)],
         calendar: Calendar = .current
     ) -> [ImportedPlay] {
-        var seen = Set(existing.map { Key(service: $0.service, mediaID: $0.mediaID, day: calendar.startOfDay(for: $0.startedAt)) })
-        return plays.filter { seen.insert(Key(service: $0.streamingService, mediaID: $0.mediaID, day: calendar.startOfDay(for: $0.day))).inserted }
+        var seenDays = Set(existing.map { Key(service: $0.service, mediaID: $0.mediaID, day: calendar.startOfDay(for: $0.startedAt)) })
+        var spans = Dictionary(grouping: existing, by: { "\($0.service):\($0.mediaID)" })
+            .mapValues { $0.map { ($0.startedAt.addingTimeInterval(-60), max($0.endedAt ?? $0.startedAt, $0.startedAt).addingTimeInterval(60)) } }
+        return plays.filter { play in
+            let id = "\(play.streamingService):\(play.mediaID)"
+            guard let end = play.playedAt else {
+                return seenDays.insert(Key(service: play.streamingService, mediaID: play.mediaID, day: calendar.startOfDay(for: play.day))).inserted
+            }
+            if spans[id]?.contains(where: { $0.0 <= end && end <= $0.1 }) == true { return false }
+            spans[id, default: []].append((end.addingTimeInterval(-play.seconds - 60), end.addingTimeInterval(60)))
+            return true
+        }
     }
 
     private struct Key: Hashable {

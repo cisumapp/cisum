@@ -11,6 +11,7 @@ public struct RechordsScreen: View {
     @State private var tunesimo: TunesimoSource.Result?
     @Environment(\.modelContext) private var modelContext
     @AppStorage(HistoryBackfill.youtubeMusicOptInKey) private var importYouTube = false
+    @AppStorage(HistoryBackfill.spotifyOptInKey) private var importSpotify = false
     #if DEBUG
     @State private var showDevToken = false
     @State private var devToken = ""
@@ -38,6 +39,10 @@ public struct RechordsScreen: View {
         return RechordsRecap.make(from: entries, period: period)
     }
 
+    private func removeImported(service: String) {
+        try? modelContext.delete(model: ListeningHistoryEntry.self, where: #Predicate { $0.origin == "imported" && $0.streamingService == service })
+    }
+
     public init() {}
 
     public var body: some View {
@@ -52,13 +57,15 @@ public struct RechordsScreen: View {
                     .pickerStyle(.segmented)
                     Text(recap.source.title).font(.caption).foregroundStyle(RechordsPalette.textSecondary)
                     if recap.importedPlays > 0 {
-                        Text("Includes \(recap.importedPlays) plays imported from YouTube Music")
+                        Text("Includes \(recap.importedPlays) plays imported from your other services")
                             .font(.caption).foregroundStyle(RechordsPalette.textSecondary)
                     }
                     RecapContent(recap: recap)
                     Toggle("Include my YouTube Music history", isOn: $importYouTube)
                         .font(.subheadline).foregroundStyle(RechordsPalette.textSecondary)
-                    Text("Read from your signed-in account when cisum opens. Turning this off removes what it imported.")
+                    Toggle("Include my Spotify listening", isOn: $importSpotify)
+                        .font(.subheadline).foregroundStyle(RechordsPalette.textSecondary)
+                    Text("Read from your signed-in accounts when cisum opens. Spotify only keeps your last 50 plays, so open cisum often. Turning a switch off removes what it imported.")
                         .font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
                     #if DEBUG
                     Button("Connect Tunesimo (dev token)") { showDevToken = true }
@@ -72,10 +79,8 @@ public struct RechordsScreen: View {
             .contentMargins(.top, 210, for: .scrollContent)
             .scrollIndicators(.hidden)
         }
-        .onChange(of: importYouTube) { _, on in
-            guard !on else { return }
-            try? modelContext.delete(model: ListeningHistoryEntry.self, where: #Predicate { $0.origin == "imported" })
-        }
+        .onChange(of: importYouTube) { _, on in if !on { removeImported(service: "youtube_music") } }
+        .onChange(of: importSpotify) { _, on in if !on { removeImported(service: "spotify") } }
         // Not preferredColorScheme: inside a sheet it flips the whole window dark.
         .environment(\.colorScheme, .dark)
         .task { await refreshTunesimo() }
