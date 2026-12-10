@@ -20,6 +20,8 @@ public struct PlayerBar: View {
     @Environment(\.savedLibrary) private var savedLibrary
     @Environment(\.router) private var router
     @State private var isSaved = false
+    @State private var showsVolume = false
+    @State private var volumeController = SystemVolumeController.shared
 
     public init() {}
 
@@ -38,6 +40,7 @@ public struct PlayerBar: View {
         .frame(maxWidth: Self.maxWidth)
         .background { surface }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+        .onAppear { volumeController.activate() }
         .task(id: playerViewModel.currentVideoId) {
             isSaved = await savedLibrary?.isSaved(fingerprint: savableTrack.fingerprint) ?? false
         }
@@ -197,7 +200,14 @@ public struct PlayerBar: View {
                 RoutePicker()
                     .frame(width: 20, height: 20)
                     .help("AirPlay")
-                transportButton("speaker.wave.2", help: "Volume", size: 13) {}
+                transportButton(Self.volumeSymbol(volumeController.volume), help: "Volume", size: 13) {
+                    showsVolume.toggle()
+                }
+                .popover(isPresented: $showsVolume, arrowEdge: .bottom) {
+                    VolumeSlider()
+                        .padding(.horizontal, 16)
+                        .frame(width: 220)
+                }
             }
 
             HStack(spacing: 16) {
@@ -238,6 +248,15 @@ public struct PlayerBar: View {
         .fixedSize()
         .disabled(playerViewModel.currentTitle.isEmpty)
         .help("More")
+    }
+
+    private static func volumeSymbol(_ volume: Double) -> String {
+        switch volume {
+        case ..<0.01: "speaker.slash"
+        case ..<0.34: "speaker.wave.1"
+        case ..<0.67: "speaker.wave.2"
+        default: "speaker.wave.3"
+        }
     }
 
     /// Opens the panel on `mode`, or closes it when it is already showing that.
