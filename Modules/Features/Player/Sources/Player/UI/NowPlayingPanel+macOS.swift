@@ -73,9 +73,13 @@ public struct NowPlayingPanel: View {
 
     private var panel: some View {
         VStack(spacing: 0) {
+            // Above the stage: the lyrics scroll past the top of their frame and, while a song
+            // plays, caught the presses meant for these buttons.
             topBar
+                .zIndex(1)
             stage
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
             titleRow
                 .padding(.bottom, 14)
             PanelProgress()

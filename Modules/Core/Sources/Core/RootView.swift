@@ -508,7 +508,7 @@ public struct RootView: View {
             // The record above the player bar is the detail column's title bar: the window drags by
             // it. Under the chrome, over the content (which starts below it), so nothing here is
             // covered.
-            WindowDragRegion()
+            ChromeDragStrip()
                 .frame(height: Self.chromeTop)
 
             VStack(spacing: 14) {
@@ -1065,3 +1065,21 @@ private struct CollapsedSidebarControls: View {
 }
 #endif
 
+
+/// The drag strip above the player bar. `WindowDragRegion` and `WindowDragGesture` both make the
+/// whole hosting view report itself as draggable, so presses on the side player's buttons started
+/// a window drag instead of clicking. A plain gesture that starts the drag by hand claims only
+/// the strip.
+private struct ChromeDragStrip: View {
+    var body: some View {
+        Color.clear
+            .contentShape(.rect)
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { _ in
+                        guard let event = NSApp.currentEvent, event.type == .leftMouseDragged else { return }
+                        event.window?.performDrag(with: event)
+                    }
+            )
+    }
+}
