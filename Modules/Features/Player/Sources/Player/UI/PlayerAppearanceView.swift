@@ -6,7 +6,6 @@
 //  live preview before anything is saved.
 //
 
-#if os(iOS)
 import Aesthetics
 import SwiftUI
 
@@ -44,6 +43,7 @@ public struct PlayerAppearanceView: View {
         }
         .background(Color.surfaceBackground.ignoresSafeArea())
         .navigationTitle("Player Appearance")
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         // Back would silently throw the edits away: Cancel says so.
         .navigationBarBackButtonHidden()
@@ -61,6 +61,7 @@ public struct PlayerAppearanceView: View {
                 .disabled(!hasChanges)
             }
         }
+        #endif
         .confirmationDialog("Discard your changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
             Button("Discard Changes", role: .destructive) { dismiss() }
             Button("Keep Editing", role: .cancel) {}
@@ -134,10 +135,32 @@ public struct PlayerAppearanceView: View {
                     Button("Reset to Defaults") { draft = .standard }
                         .disabled(draft == .standard)
                 }
+
+                #if os(macOS)
+                // The Mac window has no title bar to hold Cancel and Save.
+                Section {
+                    HStack {
+                        Button("Cancel") {
+                            if hasChanges { confirmsDiscard = true } else { dismiss() }
+                        }
+                        Spacer()
+                        Button("Save") {
+                            settings.appearance = draft
+                            dismiss()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!hasChanges)
+                    }
+                }
+                #endif
             }
             .listRowBackground(Color.surfaceRaised)
         }
         .scrollContentBackground(.hidden)
+        #if os(macOS)
+        // The default Mac form is two loose columns of labels and controls.
+        .formStyle(.grouped)
+        #endif
     }
 }
 
@@ -147,8 +170,14 @@ private struct AppearancePreview: View {
     let appearance: PlayerThemeSettings.Appearance
     let url: URL?
 
+    // A phone screen on iOS; the Mac's backdrop is a wide band, so its preview is too.
+    #if os(macOS)
+    private static let screen = CGSize(width: 900, height: 420)
+    private static let scale = 0.4
+    #else
     private static let screen = CGSize(width: 393, height: 560)
     private static let scale = 0.4
+    #endif
 
     var body: some View {
         ZStack {
@@ -178,4 +207,3 @@ private struct AppearancePreview: View {
         .accessibilityLabel("Preview of the player")
     }
 }
-#endif

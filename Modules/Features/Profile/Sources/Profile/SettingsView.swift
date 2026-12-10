@@ -13,9 +13,7 @@ public struct SettingsView: View {
     @Environment(PrefetchSettings.self) private var settings
     @Environment(NetworkPathMonitor.self) private var networkMonitor
     @Environment(PlaybackControlSettings.self) private var playbackControlSettings
-    #if os(iOS)
     @Environment(PlayerThemeSettings.self) private var playerThemeSettings
-    #endif
     @Environment(AuthService.self) private var authService
     /// The stream playback is using right now — the full detail behind the player's compact label.
     @Environment(PlayerViewModel.self) private var player
@@ -26,9 +24,6 @@ public struct SettingsView: View {
         Form {
             // One group so every row takes the brand surface, not the system's cold grouped grey.
             Group {
-                #if os(iOS)
-                // Player theming is an iOS feature — `PlayerThemeSettings` and
-                // `PlayerThemeID` do not exist in the macOS Player module yet.
                 Section("Player") {
                     NavigationLink {
                         PlayerAppearanceView(settings: playerThemeSettings)
@@ -36,7 +31,6 @@ public struct SettingsView: View {
                         LabeledContent("Player Appearance", value: playerThemeSettings.selected.displayName)
                     }
                 }
-                #endif
 
                 Section("Prefetch") {
                     Toggle("Adaptive Prefetch", isOn: Bindable(settings).adaptivePrefetchEnabled)
@@ -209,6 +203,9 @@ public struct SettingsView: View {
             .listRowBackground(Color.surfaceRaised)
         }
         .scrollContentBackground(.hidden)
+        #if os(macOS)
+        .formStyle(.grouped)
+        #endif
         .background(Color.surfaceBackground.ignoresSafeArea())
         .navigationTitle("Settings")
         .contentMargins(.bottom, 50)

@@ -3,7 +3,6 @@
 //  Player
 //
 
-#if os(iOS)
 import Observation
 import SwiftUI
 
@@ -127,6 +126,7 @@ public final class PlayerThemeSettings {
 /// A `PlayerTheme` has associated types, so it cannot be stored in a variable of protocol type.
 /// This switches on the id instead — which also keeps the set of themes checked by the compiler,
 /// so adding a case here without implementing it is a build error rather than a runtime surprise.
+#if os(iOS)
 @MainActor
 enum PlayerThemeRenderer {
     @ViewBuilder

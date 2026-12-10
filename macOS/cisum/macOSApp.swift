@@ -28,8 +28,9 @@ struct macOSApp: App {
         Settings {
             // Its own scene, so nothing from the main window's environment reaches it: the shared
             // services (AuthService, the Spotify session, the stores) have to be applied here too.
-            appDelegate.cisum.applyEnvironment(to: appDelegate.cisum.settingsView)
+            appDelegate.cisum.applyEnvironment(to: appDelegate.cisum.settingsWindowView)
         }
+        .commands { MacCommands(cisum: appDelegate.cisum) }
     }
 }
 
@@ -73,6 +74,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainWindowFactory.applyInitialFrame(to: window)
 
         observeLifecycle()
+        installSpaceBarShortcut()
+    }
+
+    /// Space plays and pauses, unless a text field has the keyboard, where it types a space.
+    private func installSpaceBarShortcut() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 49,
+                  event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+                  !(NSApp.keyWindow?.firstResponder is NSText),
+                  let self
+            else { return event }
+            MainActor.assumeIsolated { self.cisum.playbackCommands.togglePlayPause() }
+            return nil
+        }
     }
 
     /// Standard Mac behaviour: closing the last window quits.

@@ -121,6 +121,13 @@ public final class PlayerModule {
     }
 
     /// The macOS lyrics and queue panel, which floats over the content's trailing edge.
+    /// Opens the lyrics or queue panel, or closes it when it is already showing.
+    public func toggleNowPlayingMode(_ mode: NowPlayingMode) {
+        withAnimation(.spring(duration: 0.35)) {
+            viewModel.nowPlayingMode = viewModel.nowPlayingMode == mode ? .artwork : mode
+        }
+    }
+
     public func nowPlayingPanel() -> some View {
         #if os(iOS)
         EmptyView()
@@ -137,12 +144,8 @@ public final class PlayerModule {
         #if os(iOS)
         EmptyView()
         #elseif os(macOS)
-        VinylBackdrop(
-            isPlaying: viewModel.isPlaying,
-            accentColor: viewModel.nowPlaying.accentColor,
-            leadingInset: leadingInset
-        )
-        .environment(viewModel)
+        ThemedVinylBackdrop(leadingInset: leadingInset)
+            .environment(viewModel)
         #endif
     }
 
@@ -157,7 +160,7 @@ public final class PlayerModule {
         #if os(iOS)
         EmptyView()
         #elseif os(macOS)
-        PlayerArtworkBackdrop()
+        ThemedArtworkBackdrop()
             .environment(viewModel)
         #endif
     }

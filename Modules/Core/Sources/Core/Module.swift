@@ -205,15 +205,23 @@ public final class cisumModule {
         profile.settingsView
     }
 
+    /// The Mac's Settings window is its own scene with no navigation stack, so the rows that push
+    /// (Player Appearance, Equalizer) were disabled. This gives it one.
+    public var settingsWindowView: some View {
+        NavigationStack {
+            settingsView
+                .navigationDestination(for: AppRoute.self) { route in
+                    if case .equalizer = route { self.applyEnvironment(to: EqualizerView()) }
+                }
+        }
+        .frame(minWidth: 560, idealWidth: 640, minHeight: 620, idealHeight: 760)
+    }
+
     public var pluginsView: some View {
         PluginsView()
             .environment(container)
             .environment(container.playbackServices.streamingProviderSettings)
-            #if os(iOS)
-            // `PlayerThemeSettings` is an iOS-only type; the macOS player has no
-            // theme selection yet, so there is nothing to inject there.
             .environment(PlayerThemeSettings.shared)
-            #endif
             .environment(container.providerServices.pluginStore)
     }
 
@@ -511,9 +519,7 @@ private struct CisumEnvironment: ViewModifier {
             .environment(module.container.userServices.analyticsService)
             .environment(module.container.playbackServices.streamingProviderSettings)
             .environment(module.container.providerServices.pluginStore)
-            #if os(iOS)
             .environment(PlayerThemeSettings.shared)
-            #endif
             .modelContainer(module.modelContainer)
             // The iOS 17/18 player sits in its own window and inherits nothing from RootView, so
             // without this it saw the no-op default router and could not open an artist page.

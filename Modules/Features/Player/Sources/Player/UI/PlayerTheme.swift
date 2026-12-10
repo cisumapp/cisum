@@ -3,7 +3,6 @@
 //  Player
 //
 
-#if os(iOS)
 import SwiftUI
 
 /// A complete visual treatment for the player.
@@ -84,4 +83,3 @@ public enum PlayerThemeID: String, CaseIterable, Sendable, Identifiable {
         }
     }
 }
-#endif
