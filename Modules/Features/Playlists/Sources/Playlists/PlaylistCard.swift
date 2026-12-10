@@ -437,13 +437,10 @@ struct PlaylistTrackListView: View {
                 moreMenu
             }
 
-            HStack(spacing: 12) {
-                DetailActionButton("play.fill", label: "Play", expands: true) {
-                    Task { await playPlaylist(startingAt: 0) }
-                }
-                DetailActionButton("shuffle", label: "Shuffle", expands: true) {
-                    Task { await playShuffled() }
-                }
+            DetailPlayShuffleRow {
+                Task { await playPlaylist(startingAt: 0) }
+            } shuffle: {
+                Task { await playShuffled() }
             }
 
             if remote == nil {

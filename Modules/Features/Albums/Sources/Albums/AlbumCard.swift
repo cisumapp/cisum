@@ -80,6 +80,13 @@ public struct AlbumCard: View {
                                 .foregroundStyle(.secondary)
                                 .padding()
                         } else {
+                            DetailPlayShuffleRow {
+                                playTracks(startingAt: 0)
+                            } shuffle: {
+                                playTracks(startingAt: Int.random(in: 0 ..< songs.count), shuffled: true)
+                            }
+                            .padding(.bottom, 12)
+
                             ForEach(Array(songs.enumerated()), id: \.element.songID) { index, song in
                                 Button {
                                     playTracks(startingAt: index)
@@ -126,7 +133,7 @@ public struct AlbumCard: View {
         return "\(mins):\(String(format: "%02d", secs))"
     }
 
-    private func playTracks(startingAt index: Int) {
+    private func playTracks(startingAt index: Int, shuffled: Bool = false) {
         guard !songs.isEmpty else { return }
 
         // Each song already knows which services it exists on, so playing an album is a mapping
@@ -136,7 +143,7 @@ public struct AlbumCard: View {
         let refs = songs.compactMap { $0.playableRef(preferring: preferredSourceIDs) }
         guard !refs.isEmpty else { return }
 
-        playbackCommands?.setQueue(refs, startIndex: index, shuffled: false)
+        playbackCommands?.setQueue(refs, startIndex: index, shuffled: shuffled)
         playerPresentationController.expand()
     }
 }
@@ -190,6 +197,13 @@ private struct RemoteAlbumTrackList: View {
                         Text("No tracks found")
                             .legibleForeground(.secondary)
                             .padding()
+                    } else {
+                        DetailPlayShuffleRow {
+                            play(startingAt: 0)
+                        } shuffle: {
+                            play(startingAt: Int.random(in: 0 ..< tracks.count), shuffled: true)
+                        }
+                        .padding(.bottom, 12)
                     }
                     ForEach(Array(tracks.enumerated()), id: \.element.itemKey) { index, track in
                         Button {
@@ -226,12 +240,12 @@ private struct RemoteAlbumTrackList: View {
         }
     }
 
-    private func play(startingAt index: Int) {
+    private func play(startingAt index: Int, shuffled: Bool = false) {
         guard let tracks else { return }
         let refs = tracks.compactMap { $0.playableRef(preferring: preferredSourceIDs) }
         guard !refs.isEmpty else { return }
         let selected = tracks[index].playableRef(preferring: preferredSourceIDs)
-        playbackCommands?.setQueue(refs, startIndex: selected.flatMap { refs.firstIndex(of: $0) } ?? 0, shuffled: false)
+        playbackCommands?.setQueue(refs, startIndex: selected.flatMap { refs.firstIndex(of: $0) } ?? 0, shuffled: shuffled)
         playerPresentationController.expand()
     }
 }

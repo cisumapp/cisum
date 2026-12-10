@@ -27,13 +27,10 @@ public struct AlbumView: View {
             PaletteScrollView(palette: viewModel.palette, heroHeight: heroHeight(for: geo.size.width)) {
                 AlbumCover(isCardExpanded: true, viewModel: viewModel, album: album)
             } content: {
-                HStack(spacing: 12) {
-                    DetailActionButton("play.fill", label: "Play", expands: true) {
-                        playTracks(startingAt: 0)
-                    }
-                    DetailActionButton("shuffle", label: "Shuffle", expands: true) {
-                        playTracks(startingAt: tracks.isEmpty ? 0 : Int.random(in: 0 ..< tracks.count), shuffled: true)
-                    }
+                DetailPlayShuffleRow {
+                    playTracks(startingAt: 0)
+                } shuffle: {
+                    playTracks(startingAt: tracks.isEmpty ? 0 : Int.random(in: 0 ..< tracks.count), shuffled: true)
                 }
                 .padding(.horizontal, ResponsiveLayout.pageMargin(24))
                 .padding(.vertical, 24)

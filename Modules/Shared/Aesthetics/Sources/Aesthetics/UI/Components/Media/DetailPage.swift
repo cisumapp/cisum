@@ -92,7 +92,9 @@ public struct DetailActionButton: View {
             .contentShape(.rect)
         }
         .cardGlassButtonStyle()
-        .legibleForeground(.primary)
+        // The glass takes the system scheme, not the page's palette, so its ink has to follow
+        // the scheme too: `legibleForeground` reads the page and put white on a pale pill.
+        .foregroundStyle(.primary)
         .accessibilityLabel(label ?? Self.name(for: symbol))
     }
 
@@ -101,6 +103,24 @@ public struct DetailActionButton: View {
         case "shuffle": "Shuffle"
         case "play.fill": "Play"
         default: symbol
+        }
+    }
+}
+
+/// Play and Shuffle side by side, sharing the row. The same pair on an album and a playlist.
+public struct DetailPlayShuffleRow: View {
+    let play: () -> Void
+    let shuffle: () -> Void
+
+    public init(play: @escaping () -> Void, shuffle: @escaping () -> Void) {
+        self.play = play
+        self.shuffle = shuffle
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            DetailActionButton("play.fill", label: "Play", expands: true, action: play)
+            DetailActionButton("shuffle", label: "Shuffle", expands: true, action: shuffle)
         }
     }
 }
