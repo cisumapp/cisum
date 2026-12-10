@@ -10,6 +10,7 @@ public struct RechordsScreen: View {
     @Query(sort: \ListeningHistoryEntry.startedAt, order: .reverse) private var entries: [ListeningHistoryEntry]
     @State private var period: RechordsPeriod = .month
     @State private var tunesimo: TunesimoSource.Result?
+    @State private var flashbacks: [Flashback] = []
     @Environment(\.modelContext) private var modelContext
     @AppStorage(HistoryBackfill.youtubeMusicOptInKey) private var importYouTube = false
     @AppStorage(HistoryBackfill.spotifyOptInKey) private var importSpotify = false
@@ -68,6 +69,7 @@ public struct RechordsScreen: View {
                             .font(.caption).foregroundStyle(RechordsPalette.textSecondary)
                     }
                     RecapContent(recap: recap)
+                    FlashbackPager(flashbacks: flashbacks)
                     Toggle("Include my YouTube Music history", isOn: $importYouTube)
                         .font(.subheadline).foregroundStyle(RechordsPalette.textSecondary)
                     Toggle("Include my Spotify listening", isOn: $importSpotify)
@@ -99,6 +101,7 @@ public struct RechordsScreen: View {
         // Not preferredColorScheme: inside a sheet it flips the whole window dark.
         .environment(\.colorScheme, .dark)
         .task { await refreshTunesimo() }
+        .task(id: entries.count) { flashbacks = Flashback.detect(from: entries) }
         #if DEBUG
         .alert("Tunesimo token", isPresented: $showDevToken) {
             SecureField("Bearer token", text: $devToken)

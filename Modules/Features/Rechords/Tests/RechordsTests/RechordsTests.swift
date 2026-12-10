@@ -84,3 +84,51 @@ private func play(_ title: String, _ artist: String, album: String? = nil, at da
         #expect(TenureTier.diamond.next(afterDays: 400) == nil)
     }
 }
+
+
+@Suite struct FlashbackTests {
+    let now = day(2026, 12, 11)
+
+    private func burst(_ artist: String, from start: Date, plays n: Int) -> [ListeningHistoryEntry] {
+        (0 ..< n).map { i in
+            let d = cal.date(byAdding: .day, value: i % 5, to: start)!
+            return ListeningHistoryEntry(mediaID: "\(artist)\(i % 3)", title: "Song \(i % 3)", artist: artist, streamingService: "yt", startedAt: d, listenedSeconds: 180)
+        }
+    }
+
+    @Test func findsABurstAndLabelsIt() {
+        let entries = burst("Joji", from: day(2026, 8, 29), plays: 12) + burst("Other", from: day(2026, 3, 1), plays: 2)
+        let found = Flashback.detect(from: entries, now: now, calendar: cal)
+        #expect(found.count == 1)
+        #expect(found[0].artist == "Joji")
+        #expect(found[0].plays == 12)
+        #expect(found[0].topTracks.count == 3)
+        #expect(found[0].ago(now: now, calendar: cal) == "3 months ago")
+    }
+
+    @Test func spreadOutListeningIsNotABurst() {
+        // 10 plays, one a week for 10 weeks.
+        let spread = (0 ..< 10).map { i in
+            ListeningHistoryEntry(mediaID: "s\(i)", title: "s", artist: "Slow", streamingService: "yt", startedAt: cal.date(byAdding: .day, value: i * 7, to: day(2026, 1, 1))!, listenedSeconds: 180)
+        }
+        #expect(Flashback.detect(from: spread, now: now, calendar: cal).isEmpty)
+    }
+
+    @Test func aBurstStillHappeningIsNotAFlashback() {
+        #expect(Flashback.detect(from: burst("Now", from: day(2026, 12, 8), plays: 12), now: now, calendar: cal).isEmpty)
+    }
+
+    @Test func crowdedWindowIsNotADominantArtist() {
+        // 8 plays of A, but 40 plays of others in the same days: share < 25%.
+        let crowd = burst("A", from: day(2026, 5, 1), plays: 8) + burst("B", from: day(2026, 5, 1), plays: 40)
+        let found = Flashback.detect(from: crowd, now: now, calendar: cal)
+        #expect(found.map(\.artist) == ["B"])
+    }
+
+    @Test func importedHistoryDoesNotMoveTheJoinDate() {
+        let imported = play("old", "A", at: day(2024, 1, 1))
+        imported.origin = HistoryBackfill.importedOrigin
+        let tenure = Tenure(entries: [imported, play("new", "A", at: day(2026, 12, 1))], now: now, calendar: cal)
+        #expect(tenure?.days == 10)
+    }
+}

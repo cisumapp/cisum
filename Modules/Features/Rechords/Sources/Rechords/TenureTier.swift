@@ -41,9 +41,10 @@ public struct Tenure: Sendable, Equatable {
         self.days = max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: joinedAt), to: calendar.startOfDay(for: now)).day ?? 0)
     }
 
-    /// Join date proxy: the oldest play on this device. ponytail: a reinstall resets it; store with the account when there is one.
+    /// Join date proxy: the oldest play made in cisum. Imported history predates cisum, so it doesn't count.
+    /// ponytail: a reinstall resets it; store with the account when there is one.
     public init?(entries: [ListeningHistoryEntry], now: Date = .now, calendar: Calendar = .current) {
-        guard let first = entries.map(\.startedAt).min() else { return nil }
+        guard let first = entries.filter({ $0.origin != HistoryBackfill.importedOrigin }).map(\.startedAt).min() else { return nil }
         self.init(joinedAt: first, now: now, calendar: calendar)
     }
 }
