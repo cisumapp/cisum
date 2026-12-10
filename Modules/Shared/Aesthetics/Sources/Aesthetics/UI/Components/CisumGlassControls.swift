@@ -216,7 +216,7 @@ public struct CisumGlassSegmented<Value: Hashable>: View {
                         }
                         .contentShape(Capsule(style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .accessibilityAddTraits(selection == option ? .isSelected : [])
             }
         }

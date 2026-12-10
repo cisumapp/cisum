@@ -3,6 +3,7 @@ import SwiftUI
 struct CardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .contentShape(.rect)
             .keyframeAnimator(initialValue: 1.0, trigger: configuration.isPressed) { content, scale in
                 content
                     .scaleEffect(scale)

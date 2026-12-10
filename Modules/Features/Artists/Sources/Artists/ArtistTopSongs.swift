@@ -50,7 +50,7 @@ struct ArtistTopSongs: View {
                             isExplicit: track.isExplicit
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cisumPlain)
 
                     Divider()
                         .padding(.horizontal)

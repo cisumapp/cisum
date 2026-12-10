@@ -32,6 +32,7 @@ struct ForwardButton: View {
                 Image(systemName: "forward.fill")
                     .font(.title)
             }
+            .contentShape(.rect)
         }
         .sensoryFeedback(.impact, trigger: playerViewModel.currentVideoId)
         .accessibilityLabel("Skip Forward")

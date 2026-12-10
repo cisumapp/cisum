@@ -93,7 +93,7 @@ public struct NowPlayingPanel: View {
                     .frame(width: 28, height: 28)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
             .help("Show the transport bar instead")
             .accessibilityLabel("Close player")
         }
@@ -122,7 +122,7 @@ public struct NowPlayingPanel: View {
                 .background(isOn ? Color.white.opacity(0.28) : .clear, in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .help(label)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -168,7 +168,7 @@ public struct NowPlayingPanel: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.75))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .disabled(player.currentArtist.isEmpty)
                 .help("Open the artist's page")
             }
@@ -192,7 +192,7 @@ public struct NowPlayingPanel: View {
                     .contentShape(.rect)
             }
             .menuStyle(.button)
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
             .menuIndicator(.hidden)
             .fixedSize()
             .help("More")
@@ -207,7 +207,7 @@ public struct NowPlayingPanel: View {
                 .frame(width: 24, height: 24)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .help(help)
     }
 

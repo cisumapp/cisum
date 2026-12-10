@@ -71,7 +71,7 @@ struct SearchResultsList: View {
                     VStack(spacing: 4) {
                         ForEach(artists) { item in
                             Button { onRowSelection(item) } label: { SearchArtistRow(item: item) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.cisumPlain)
                         }
                     }
                 case .songs:
@@ -182,7 +182,7 @@ struct SearchResultsList: View {
                     LazyHStack(alignment: .top, spacing: 26) {
                         ForEach(artists) { item in
                             Button { onRowSelection(item) } label: { artistBubble(item) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.cisumPlain)
                         }
                     }
                 }
@@ -234,7 +234,7 @@ struct SearchResultsList: View {
                     previewArtworkURLs: songs.map(\.artworkURL)
                 )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
             #else
             macTopArtistCard(artist, songs: songs)
             #endif
@@ -275,7 +275,7 @@ struct SearchResultsList: View {
                             .font(.system(size: 26, weight: .bold))
                             .lineLimit(2)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cisumPlain)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
                         roundButton("shuffle", help: "Shuffle") { songs.randomElement().map(onRowSelection) }
@@ -308,9 +308,9 @@ struct SearchResultsList: View {
                 .foregroundStyle(isProminent ? Color.white : Color.white)
                 .frame(width: 42, height: 42)
                 .background(isProminent ? Color.black : Color.white.opacity(0.22), in: .circle)
-                .contentShape(.circle)
+                .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .help(help)
     }
 
@@ -341,7 +341,7 @@ struct SearchResultsList: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
 
             content()
         }
@@ -507,7 +507,7 @@ struct SearchSongRow: View {
                 isExplicit: song.isExplicit
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .contextMenu {
             Button(isSaved ? "Remove from Saved" : "Save", systemImage: isSaved ? "star.slash" : "star") {
                 Task { isSaved = await savedLibrary?.toggleSaved(song) ?? isSaved }

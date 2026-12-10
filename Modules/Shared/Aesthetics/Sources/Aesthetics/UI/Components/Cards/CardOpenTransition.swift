@@ -196,7 +196,7 @@ private struct TransitionFullScreenCover<Hero: View, Content: View>: View {
         } label: {
             Image(systemName: "xmark")
                 .frame(width: 20, height: 30)
-                .contentShape(.circle)
+                .contentShape(.rect)
         }
         .cardGlassButtonStyle()
         .padding(.trailing, 15)

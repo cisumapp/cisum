@@ -134,7 +134,7 @@ public struct HomeView: View {
                                     isExplicit: wrapped.display.isExplicit
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cisumPlain)
                             .onAppear {
                                 viewModel.loadMoreIfNeeded(currentItem: wrapped.item)
                             }
@@ -271,7 +271,7 @@ private struct HorizontalTrackSection: View {
                                 isExplicit: wrapped.display.isExplicit
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cisumPlain)
                     }
                 }
                 .padding(.horizontal, ResponsiveLayout.pageMargin())
@@ -318,7 +318,7 @@ private struct MacTopPicks: View {
                         .clipShape(.rect(cornerRadius: 18, style: .continuous))
                         .contentShape(.rect(cornerRadius: 18))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cisumPlain)
                 }
             }
             .padding(.horizontal, ResponsiveLayout.pageMargin())

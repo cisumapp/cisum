@@ -117,7 +117,7 @@ public struct MediaSongRow<Menu: View>: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
 
             HStack(spacing: 15) {
                 if let isSaved, let onToggleSave {
@@ -138,7 +138,7 @@ public struct MediaSongRow<Menu: View>: View {
                     }
                     .menuIndicator(.hidden)
                     .menuStyle(.button)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cisumPlain)
                     .fixedSize()
                 }
             }
@@ -407,6 +407,7 @@ public struct MediaPressStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .contentShape(.rect)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.18, dampingFraction: 1), value: configuration.isPressed)
     }

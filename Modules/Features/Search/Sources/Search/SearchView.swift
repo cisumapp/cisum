@@ -148,7 +148,7 @@ public struct SearchView: View {
                                 .padding()
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cisumPlain)
                             .scaleEffect(x: 1, y: -1)
 
                             Divider()

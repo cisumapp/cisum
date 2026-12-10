@@ -61,7 +61,7 @@ struct NowPlayingSongInfo: View, Equatable {
                         .foregroundColor(Color.white.opacity(0.8))
                         .fontWeight(.semibold)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .disabled(artist.isEmpty)
                 .accessibilityHint("Opens the artist's page")
 

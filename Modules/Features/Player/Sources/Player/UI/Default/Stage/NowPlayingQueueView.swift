@@ -30,6 +30,7 @@ struct NowPlayingQueueView: View {
                         QueueSectionHeader(title: "History").queueHeaderRow()
                         ForEach(player.queueHistory) { row in
                             QueueRowView(row: row, isPlayed: true)
+                                .contentShape(.rect)
                                 .onTapGesture { player.playQueueEntry(at: row.index) }
                         }
                         .onDelete { remove($0, from: player.queueHistory) }
@@ -42,6 +43,7 @@ struct NowPlayingQueueView: View {
                         .queueHeaderRow()
                     ForEach(player.queuePlayingNext) { row in
                         QueueRowView(row: row)
+                            .contentShape(.rect)
                             .onTapGesture { player.playQueueEntry(at: row.index) }
                     }
                     .onMove { move($0, $1, within: player.queuePlayingNext) }
@@ -54,6 +56,7 @@ struct NowPlayingQueueView: View {
                             .queueHeaderRow()
                         ForEach(player.queueAutoplay) { row in
                             QueueRowView(row: row)
+                                .contentShape(.rect)
                                 .onTapGesture { player.playQueueEntry(at: row.index) }
                         }
                         .onMove { move($0, $1, within: player.queueAutoplay) }
@@ -233,7 +236,7 @@ private struct QueueToggle: View {
                 }
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: isOn)

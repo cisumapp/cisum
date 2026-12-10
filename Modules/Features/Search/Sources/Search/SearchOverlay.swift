@@ -61,7 +61,7 @@ public struct SearchOverlayBar: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
             }
         }
         .padding(.horizontal, 14)
@@ -97,7 +97,7 @@ public struct SearchOverlayBar: View {
                             .fill(isSelected ? Color.fillStrong : Color.fillSubtle)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
             }
 
             if searchOverlay.canSwitchToGlobalFromShortcut {
@@ -114,7 +114,7 @@ public struct SearchOverlayBar: View {
                                 .fill(.fillSubtle)
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .keyboardShortcut(.return, modifiers: [.command])
             }
         }
@@ -147,7 +147,7 @@ public struct SearchOverlayBar: View {
                     .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
             }
         }
         .padding(8)

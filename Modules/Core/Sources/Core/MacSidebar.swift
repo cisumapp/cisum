@@ -131,7 +131,7 @@ struct MacSidebar: View {
                     if !isEditing { isExpanded.wrappedValue = true }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
             Button {
                 withAnimation(.snappy(duration: 0.2)) { isExpanded.wrappedValue.toggle() }
             } label: {
@@ -139,7 +139,7 @@ struct MacSidebar: View {
                     .rotationEffect(.degrees(isExpanded.wrappedValue ? 0 : -90))
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
             .help(isExpanded.wrappedValue ? "Collapse" : "Expand")
         }
         .font(.system(size: 11, weight: .semibold))
@@ -161,7 +161,7 @@ struct MacSidebar: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
     }
 
     private func isHidden(_ title: String) -> Bool {

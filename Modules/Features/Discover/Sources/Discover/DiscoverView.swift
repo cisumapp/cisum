@@ -276,7 +276,7 @@ private struct DiscoverChartRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
     }
 
     private func playItem(_ item: YouTubeChartItem) {

@@ -249,7 +249,7 @@ struct PlaylistTrackListView: View {
                                 reservesMenuSpace: true
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cisumPlain)
                         .contextMenu { trackMenu(for: track) }
 
                         // The row's padding (8) plus the "…" slot's own (10).
@@ -330,7 +330,7 @@ struct PlaylistTrackListView: View {
             .padding(.horizontal)
             .padding(.vertical, 6)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
     }
 
     private static func summary(of recipe: MixRecipe?) -> String {
@@ -827,7 +827,7 @@ extension PlaylistTrackListView {
 
             moreMenu
                 .menuStyle(.button)
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .menuIndicator(.hidden)
                 .frame(width: 36, height: 32)
                 .background(.black.opacity(0.32), in: .capsule)
@@ -869,7 +869,7 @@ extension PlaylistTrackListView {
             .frame(height: 32)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .help(label ?? "Shuffle")
     }
 
@@ -952,16 +952,16 @@ private struct MacTrackRow<Menu: View>: View {
             Text(track.albumName ?? "").lineLimit(1).frame(width: 190, alignment: .leading)
 
             HStack(spacing: 14) {
-                Button(action: onSave) { Image(systemName: "star") }
-                    .buttonStyle(.plain)
+                Button(action: onSave) { Image(systemName: "star").frame(width: 24, height: 24).contentShape(.rect) }
+                    .buttonStyle(.cisumPlain)
                     .help("Save")
                 SwiftUI.Menu {
                     menu()
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Image(systemName: "ellipsis").frame(width: 24, height: 24).contentShape(.rect)
                 }
                 .menuStyle(.button)
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .menuIndicator(.hidden)
                 .fixedSize()
             }

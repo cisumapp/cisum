@@ -359,7 +359,7 @@ public struct RootView: View {
                     .clipShape(.circle)
                     .contentShape(.circle)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .help("Profile")
 
                 SidebarToggle(navigationState: navigationState)
@@ -634,7 +634,7 @@ public struct RootView: View {
                 .frame(width: 20, height: 32)
                 .foregroundStyle(Color.white.opacity(0.45))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(Color.cisumPrimaryText)
         .padding(.horizontal, 10)
@@ -664,7 +664,7 @@ public struct RootView: View {
                         }
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .help(tab.title)
             }
         }
@@ -1012,7 +1012,7 @@ private struct SidebarToggle: View {
                 .frame(width: 20, height: 18)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .help(navigationState.isSidebarCollapsed ? "Show Sidebar" : "Hide Sidebar")
     }
 }

@@ -402,7 +402,7 @@ private struct ArtistTitleRow: View {
             .frame(height: 32)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .help(label ?? (symbol.hasPrefix("star") ? "Follow" : "Shuffle"))
     }
     #endif
@@ -455,7 +455,7 @@ private struct ArtistTitleRow: View {
                 Capsule().strokeBorder(Color.onMedia.opacity(0.1), lineWidth: 1)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .help(label ?? "Shuffle")
     }
 }

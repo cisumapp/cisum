@@ -20,6 +20,7 @@ struct CardGlassFallbackButtonStyle: ButtonStyle {
         configuration.label
             .padding(.horizontal, 8)
             .cisumGlass(in: Capsule(style: .continuous))
+            .contentShape(Capsule(style: .continuous))
             .opacity(configuration.isPressed ? 0.88 : 1)
     }
 }

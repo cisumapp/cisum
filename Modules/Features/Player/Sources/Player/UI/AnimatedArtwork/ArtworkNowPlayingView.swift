@@ -136,7 +136,7 @@ private extension ArtworkNowPlayingView {
                     .font(.body.weight(.medium))
                     .foregroundStyle(.white.opacity(0.75))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
             .disabled(player.currentArtist.isEmpty)
             .accessibilityHint("Opens the artist's page")
         }
@@ -212,6 +212,7 @@ private extension ArtworkNowPlayingView {
                     .opacity(player.playbackMode == .off ? 0.55 : 1)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 40, height: 40)
+                    .tapTarget()
             }
             .sensoryFeedback(.selection, trigger: player.playbackMode)
             .accessibilityLabel(PlaybackModeStyle.title(player.playbackMode))

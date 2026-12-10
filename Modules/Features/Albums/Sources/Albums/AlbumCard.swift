@@ -92,7 +92,7 @@ public struct AlbumCard: View {
                                         isExplicit: song.isExplicit
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.cisumPlain)
 
                                 Divider()
                                     .padding(.horizontal)
@@ -203,7 +203,7 @@ private struct RemoteAlbumTrackList: View {
                                 artworkURL: (track.artworkURLString ?? album.artworkURLString).flatMap { URL(string: $0) }
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cisumPlain)
 
                         Divider()
                             .padding(.horizontal)

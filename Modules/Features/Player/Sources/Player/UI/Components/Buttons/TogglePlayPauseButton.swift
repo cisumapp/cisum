@@ -33,6 +33,7 @@ struct TogglePlayPauseButton: View {
                     .font(.system(size: 50))
                     .contentTransition(.symbolEffect(.replace))
             }
+            .contentShape(.rect)
         }
         .sensoryFeedback(.selection, trigger: playerViewModel.isPlaying)
         .accessibilityLabel(playerViewModel.isPlaying ? "Pause" : "Play")

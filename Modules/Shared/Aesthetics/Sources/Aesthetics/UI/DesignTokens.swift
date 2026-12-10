@@ -149,6 +149,7 @@ private struct CisumButtonBody: View {
             .padding(.vertical, small ? 6 : 10)
             .foregroundStyle(foreground)
             .background(kind == .prominent ? Color.textPrimary : Color.fillStrong, in: Capsule())
+            .contentShape(Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)

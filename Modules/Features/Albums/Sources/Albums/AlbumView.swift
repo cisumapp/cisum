@@ -37,7 +37,7 @@ public struct AlbumView: View {
                             .frame(width: 160, height: 48)
                             .background(ink, in: .capsule)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cisumPlain)
 
                     Button {
                         playTracks(startingAt: tracks.isEmpty ? 0 : Int.random(in: 0 ..< tracks.count), shuffled: true)
@@ -48,7 +48,7 @@ public struct AlbumView: View {
                             .frame(width: 48, height: 48)
                             .background(ink.opacity(0.15), in: .circle)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cisumPlain)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
@@ -147,7 +147,7 @@ private struct AlbumTrackRow: View {
                                 #endif
                         }
                         .menuStyle(.button)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cisumPlain)
                     }
                     .font(.system(size: 20))
                 }
@@ -155,7 +155,7 @@ private struct AlbumTrackRow: View {
             }
             .padding()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
     }
 }
 #endif

@@ -53,6 +53,7 @@ public struct LoginView: View {
                                     Image(systemName: "chevron.left")
                                         .font(.system(size: 18, weight: .semibold))
                                         .foregroundStyle(.textPrimary)
+                                        .tapTarget()
                                 }
                                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
                             }
@@ -253,7 +254,7 @@ public struct LoginView: View {
             .disabled(isActionDisabled)
             .animation(.easeInOut(duration: 0.2), value: isActionDisabled)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
     }
 
     private var socialSection: some View {
@@ -287,7 +288,7 @@ public struct LoginView: View {
                 .cornerRadius(50)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
         }
     }
 
@@ -298,7 +299,7 @@ public struct LoginView: View {
                 .foregroundStyle(.textSecondary)
                 .underline(color: .textTertiary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .padding(.top, 4)
     }
 

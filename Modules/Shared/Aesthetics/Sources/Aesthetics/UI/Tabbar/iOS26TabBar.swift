@@ -292,6 +292,7 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
                     .font(isSearchExpanded ? .body : .title2)
                     .foregroundStyle(isSearchExpanded ? Color.textTertiary : Color.textPrimary)
                     .frame(width: isSearchExpanded ? nil : height, height: height)
+                    .contentShape(.rect)
                     .onTapGesture {
                         // Already in Search: the icon is Search's tab button, so tapping it
                         // again reselects Search (which pops its stack to the root).
@@ -333,6 +334,7 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
                     .foregroundStyle(.primary)
                     .frame(width: height, height: height)
                     .background(tabBarBackground())
+                    .contentShape(.rect)
             }
             .opacity(isKeyboardActive ? 1 : 0)
         }

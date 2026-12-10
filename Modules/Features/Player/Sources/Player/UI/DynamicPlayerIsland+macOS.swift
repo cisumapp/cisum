@@ -307,7 +307,7 @@ fileprivate extension DynamicPlayerIsland {
             Image(systemName: isLyricsExpanded ? "quote.bubble.fill" : "quote.bubble")
                 .font(.system(size: 20, weight: .semibold))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .accessibilityLabel(isLyricsExpanded ? "Hide lyrics" : "Show lyrics")
     }
 
@@ -318,7 +318,7 @@ fileprivate extension DynamicPlayerIsland {
             Image(systemName: "backward.fill")
                 .font(.system(size: 23, weight: .semibold))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .disabled(!playerViewModel.canSkipBackward)
         .opacity(playerViewModel.canSkipBackward ? 1 : 0.35)
         .accessibilityLabel("Previous")
@@ -331,7 +331,7 @@ fileprivate extension DynamicPlayerIsland {
             Image(systemName: playerViewModel.isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 34, weight: .bold))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .disabled(playerViewModel.currentVideoId == nil)
         .opacity(playerViewModel.currentVideoId == nil ? 0.35 : 1)
         .accessibilityLabel(playerViewModel.isPlaying ? "Pause" : "Play")
@@ -344,7 +344,7 @@ fileprivate extension DynamicPlayerIsland {
             Image(systemName: "forward.fill")
                 .font(.system(size: 23, weight: .semibold))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .disabled(!playerViewModel.canSkipForward)
         .opacity(playerViewModel.canSkipForward ? 1 : 0.35)
         .accessibilityLabel("Next")
@@ -355,7 +355,7 @@ fileprivate extension DynamicPlayerIsland {
             Image(systemName: "speaker.wave.2.fill")
                 .font(.system(size: 18, weight: .semibold))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .accessibilityLabel("Audio")
     }
 }

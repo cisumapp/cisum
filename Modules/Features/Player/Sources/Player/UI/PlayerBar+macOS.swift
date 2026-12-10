@@ -251,7 +251,7 @@ public struct PlayerBar: View {
                 .contentShape(.rect)
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(playerViewModel.currentTitle.isEmpty)
@@ -292,6 +292,7 @@ public struct PlayerBar: View {
 struct PressScaleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .contentShape(.rect)
             .scaleEffect(configuration.isPressed ? 0.88 : 1)
             .animation(.spring(response: 0.2, dampingFraction: 1), value: configuration.isPressed)
     }

@@ -1,3 +1,4 @@
+import Aesthetics
 import Models
 
 //
@@ -117,8 +118,9 @@ fileprivate extension DynamicPlayerIsland {
             playerViewModel.skipToPrevious()
         } label: {
             Image(systemName: "backward.fill")
+                .tapTarget()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .disabled(!playerViewModel.canSkipBackward)
         .opacity(playerViewModel.canSkipBackward ? 1 : 0.35)
         .accessibilityLabel("Previous")
@@ -129,8 +131,9 @@ fileprivate extension DynamicPlayerIsland {
             playerViewModel.togglePlayPause()
         } label: {
             Image(systemName: playerViewModel.isPlaying ? "pause.fill" : "play.fill")
+                .tapTarget()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .disabled(playerViewModel.currentVideoId == nil)
         .accessibilityLabel(playerViewModel.isPlaying ? "Pause" : "Play")
     }
@@ -140,8 +143,9 @@ fileprivate extension DynamicPlayerIsland {
             playerViewModel.skipToNext()
         } label: {
             Image(systemName: "forward.fill")
+                .tapTarget()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
         .disabled(!playerViewModel.canSkipForward)
         .opacity(playerViewModel.canSkipForward ? 1 : 0.35)
         .accessibilityLabel("Next")

@@ -50,6 +50,7 @@ struct SongActionButtons: View {
             } label: {
                 Image(systemName: isSaved ? "star.fill" : "star")
                     .contentTransition(.symbolEffect(.replace))
+                    .tapTarget()
             }
             .sensoryFeedback(.impact, trigger: isSaved)
             .disabled(videoId == nil)
@@ -60,6 +61,7 @@ struct SongActionButtons: View {
                     isAddToPlaylistPresented = true
                 } label: {
                     Image(systemName: "music.note")
+                        .tapTarget()
                 }
                 .disabled(videoId == nil)
                 .accessibilityLabel("Add to Playlist")
@@ -95,6 +97,7 @@ struct SongActionButtons: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
+                    .tapTarget()
             }
             .accessibilityLabel("More")
         }

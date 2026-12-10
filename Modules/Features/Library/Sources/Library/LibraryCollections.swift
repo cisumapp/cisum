@@ -215,7 +215,7 @@ struct LibraryPlaylistsView: View {
                 .foregroundStyle(selected ? Color.surfaceBackground : Color.textPrimary)
                 .background(selected ? Color.textPrimary : Color.surfaceRaised, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cisumPlain)
     }
 }
 
@@ -515,12 +515,12 @@ private extension View {
         // explicit inset (measured against the chrome's left edge).
         listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
             .listRowInsets(EdgeInsets(top: 4, leading: ResponsiveLayout.pageMargin() - 8, bottom: 4, trailing: ResponsiveLayout.pageMargin() - 8))
         #else
         listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
         #endif
     }
 

@@ -99,7 +99,7 @@ struct ArtistSavedSongsRow: View {
                 .padding(.vertical, 14)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
         }
     }
 }
@@ -126,7 +126,7 @@ struct ArtistCatalogSongs: View {
                         isExplicit: track.isExplicit
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
 
                 Divider()
                     .padding(.horizontal)
@@ -184,7 +184,7 @@ struct ArtistAbout: View {
             }
             .font(.body.weight(.semibold))
             .legibleForeground(.primary)
-            .buttonStyle(.plain)
+            .buttonStyle(.cisumPlain)
         }
         .pagePadding()
     }

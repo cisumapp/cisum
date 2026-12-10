@@ -30,6 +30,7 @@ struct NowPlayingFooter: View {
                         ? "quote.bubble.fill" : "quote.bubble"
                 )
                 .font(.title2)
+                .tapTarget()
             }
 
 //            AirPlayButton(activeTintColor: playerViewModel.currentAccentColor.opacity(0.2).uiColor)
@@ -49,6 +50,7 @@ struct NowPlayingFooter: View {
                 // nothing. The icon now actually reflects whether the queue is showing.
                 Image(systemName: playerViewModel.nowPlayingMode == .queue ? "list.bullet.circle.fill" : "list.bullet")
                     .font(.title2)
+                    .tapTarget()
             }
         }
         .foregroundColor(.white.opacity(0.8))

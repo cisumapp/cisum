@@ -228,7 +228,7 @@ public struct ProfileButton: View {
                             }
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
                 .frame(maxWidth: .infinity)
                 .frame(height: Layout.expandedProfileSize)
 
@@ -250,7 +250,7 @@ public struct ProfileButton: View {
                     } label: {
                         menuRow("Profile")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cisumPlain)
                 }
                 #endif
 
@@ -259,21 +259,21 @@ public struct ProfileButton: View {
                 } label: {
                     menuRow("Settings")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
 
                 Button {
                     choose(.plugins)
                 } label: {
                     menuRow("Plugins")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
 
                 Button {
                     openSupport()
                 } label: {
                     menuRow("Support")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cisumPlain)
 
                 if !customActions.isEmpty {
                     Rectangle()
@@ -289,7 +289,7 @@ public struct ProfileButton: View {
                         } label: {
                             menuRow(customAction.title)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cisumPlain)
                     }
                 }
             }
