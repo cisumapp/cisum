@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import Aesthetics
 import Kingfisher
 import Models
@@ -24,7 +24,7 @@ public struct AlbumView: View {
 
     public var body: some View {
         GeometryReader { geo in
-            PaletteScrollView(palette: viewModel.palette, heroHeight: geo.size.width) {
+            PaletteScrollView(palette: viewModel.palette, heroHeight: heroHeight(for: geo.size.width)) {
                 AlbumCover(isCardExpanded: true, viewModel: viewModel, album: album)
             } content: {
                 HStack(spacing: 12) {
@@ -64,6 +64,16 @@ public struct AlbumView: View {
                 }
             }
         }
+    }
+
+    /// The cover fills the width on a phone; in a Mac window that is far taller than the screen is,
+    /// so it stops at the height the artist page's hero uses.
+    private func heroHeight(for width: CGFloat) -> CGFloat {
+        #if os(macOS)
+        min(width, 460)
+        #else
+        width
+        #endif
     }
 
     /// The palette's title colour as it reads on the page: the play button's fill, the shuffle

@@ -281,11 +281,7 @@ public final class cisumModule {
     }
 
     public func albumDetailView(for id: String) -> some View {
-        #if os(iOS)
         AlbumDetailWrapper(albumID: id)
-        #else
-        EmptyView()
-        #endif
     }
 
     public var searchText: Binding<String> {
