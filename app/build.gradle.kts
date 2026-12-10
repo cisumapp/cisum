@@ -110,7 +110,6 @@ dependencies {
     implementation(libs.moshi.kotlin)
 
     implementation(libs.coil.compose)
-    implementation(libs.kyant.backdrop)
 
     implementation(libs.kotlinx.coroutines.android)
 

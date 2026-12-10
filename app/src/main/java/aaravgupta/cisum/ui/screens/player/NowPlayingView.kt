@@ -400,6 +400,7 @@ private fun PlayerControlsSection(
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun MusicProgressScrubber(
     currentTimeMs: () -> Long,
     durationMs: Long,
@@ -427,6 +428,15 @@ internal fun MusicProgressScrubber(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.Center
     ) {
+        // SliderConfig.playbackProgress: no thumb, a 7 pt track that grows to 17 pt while scrubbing,
+        // and the fill turns solid white under the finger.
+        val trackHeight by androidx.compose.animation.core.animateDpAsState(if (isDragging) 17.dp else 7.dp, aaravgupta.cisum.ui.components.IOSMotion.spring(0.3, 1.0), label = "scrubHeight")
+        val colors = SliderDefaults.colors(
+            activeTrackColor = Color.White.copy(alpha = if (isDragging) 1f else 0.6f),
+            inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+            disabledActiveTrackColor = Color.White.copy(alpha = 0.6f),
+            disabledInactiveTrackColor = Color.White.copy(alpha = 0.25f),
+        )
         Slider(
             value = sliderProgress,
             onValueChange = { value ->
@@ -440,11 +450,14 @@ internal fun MusicProgressScrubber(
             },
             enabled = safeDuration > 0L,
             valueRange = 0f..1f,
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Color.White.copy(alpha = 0.35f)
-            ),
+            colors = colors,
+            thumb = { Spacer(Modifier.size(0.dp)) },
+            track = { state ->
+                SliderDefaults.Track(
+                    state, Modifier.height(trackHeight), enabled = safeDuration > 0L, colors = colors,
+                    drawStopIndicator = null, thumbTrackGapSize = 0.dp,
+                )
+            },
             modifier = Modifier.fillMaxWidth()
         )
 

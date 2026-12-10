@@ -23,8 +23,6 @@ object Perf {
     /** The screen the user is on, set by the shell; frames are bucketed by it. */
     @Volatile var screen: String = "home"
 
-    /** A/B switch for measuring: `adb shell am start -n aaravgupta.cisum/.MainActivity --ez glass false`. */
-    @Volatile var glassEnabled: Boolean = true
 
     /** When the current play was requested; the player logs its stages against it. */
     @Volatile var playRequestedAt = 0L

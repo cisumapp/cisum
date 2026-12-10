@@ -76,6 +76,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import aaravgupta.cisum.ui.components.glassPress
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -104,13 +110,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import kotlin.math.roundToInt
 
 private data class TabSpec(val destination: cisumDestination, val title: String, val icon: ImageVector)
@@ -146,7 +145,6 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
         spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
         label = "overlayProgress",
     )
-    val backdrop = rememberLayerBackdrop()
     val c = Cisum.colors
 
     fun go(destination: cisumDestination) {
@@ -170,7 +168,6 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 }
                 .clip(RoundedCornerShape((32f * overlayProgress.coerceIn(0f, 1f)).dp))
                 .background(c.bg)
-                .layerBackdrop(backdrop)
         ) {
             NavHost(nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize()) {
                 composable(cisumDestination.Home.route) { HomeScreen(onProfile = openProfile) }
@@ -210,7 +207,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 nowPlaying?.let { track ->
-                    MiniPlayer(track, playback, backdrop, shell, onExpand = { isPlayerExpanded = true })
+                    MiniPlayer(track, playback, shell, onExpand = { isPlayerExpanded = true })
                 }
                 AnimatedContent(
                     targetState = route == cisumDestination.Search.route,
@@ -219,171 +216,153 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 ) { searching ->
                     if (searching) {
                         SearchBottomBar(
-                            searchViewModel, backdrop,
+                            searchViewModel,
                             onLibrary = { go(cisumDestination.Library) },
                             onClose = { searchViewModel.clear(); go(pillTabs.first { it.destination.route == lastPillTab }.destination) },
                         )
                     } else {
-                        TabBar(route, backdrop, onSelect = ::go, onSearch = { go(cisumDestination.Search) })
+                        TabBar(route, onSelect = ::go, onSearch = { go(cisumDestination.Search) })
                     }
                 }
             }
         }
 
-        PlayerOverlay(isPlayerExpanded, backdrop) { isPlayerExpanded = false }
+        PlayerOverlay(isPlayerExpanded) { isPlayerExpanded = false }
     }
 }
 
-/** The Liquid Glass material every floating control uses. */
+/**
+ * The floating bars are Material 3 surfaces dressed as iOS's: capsule shapes, the system
+ * material's colour, a soft shadow and a hairline edge. No backdrop blur or refraction on Android.
+ */
 @Composable
-private fun Modifier.glass(backdrop: LayerBackdrop, shape: Shape, cornerPx: Float): Modifier {
+private fun BarSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     val c = Cisum.colors
-    if (!aaravgupta.cisum.perf.Perf.glassEnabled) {
-        return background(if (c.isDark) Color(0xFF26262C) else c.elevatedSurface.copy(alpha = 0.96f), shape)
+    val color = if (c.isDark) Color(0xFF26262C) else c.elevatedSurface
+    val border = BorderStroke(0.5.dp, c.separatorLine)
+    if (onClick == null) {
+        Surface(modifier, shape = shape, color = color, shadowElevation = 8.dp, border = border, content = content)
+    } else {
+        val press = remember { MutableInteractionSource() }
+        Surface(
+            onClick, modifier.glassPress(press), shape = shape, color = color, shadowElevation = 8.dp,
+            border = border, interactionSource = press, content = content,
+        )
     }
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            vibrancy()
-            blur(14.dp.toPx())
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(refractionHeight = 16.dp.toPx(), refractionAmount = 14.dp.toPx(), depthEffect = true)
-            }
-        },
-        onDrawSurface = {
-            drawRoundRect(
-                color = if (c.isDark) Color.White.copy(alpha = 0.1f) else c.elevatedSurface.copy(alpha = 0.72f),
-                cornerRadius = CornerRadius(cornerPx, cornerPx),
-            )
-        },
-    )
 }
 
 @Composable
-private fun TabBar(route: String, backdrop: LayerBackdrop, onSelect: (cisumDestination) -> Unit, onSearch: () -> Unit) {
+private fun TabBar(route: String, onSelect: (cisumDestination) -> Unit, onSearch: () -> Unit) {
     val c = Cisum.colors
     val barHeight = 62.dp
     val selected = pillTabs.indexOfFirst { it.destination.route == route }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BoxWithConstraints(
-            Modifier.weight(1f).height(barHeight).glass(backdrop, RoundedCornerShape(50), 400f).padding(4.dp)
-        ) {
-            val w = maxWidth / pillTabs.size
-            val x by animateDpAsState(w * selected.coerceAtLeast(0), spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium), label = "tabThumb")
-            if (selected >= 0) {
-                Box(Modifier.offset(x = x).width(w).fillMaxHeight().background(c.primaryText.copy(alpha = 0.07f), RoundedCornerShape(50)))
-            }
-            Row(Modifier.fillMaxSize()) {
-                pillTabs.forEachIndexed { i, tab -> TabItem(tab, i == selected) { onSelect(tab.destination) } }
+        BarSurface(Modifier.weight(1f).height(barHeight)) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
+                pillTabs.forEachIndexed { i, tab ->
+                    // iOS tab bar: the selected tab takes the accent, the rest stay primary; Material's
+                    // indicator pill stands in for iOS 26's selection thumb.
+                    NavigationBarItem(
+                        selected = i == selected,
+                        onClick = { onSelect(tab.destination) },
+                        icon = { Icon(tab.icon, null, modifier = Modifier.size(26.dp)) },
+                        label = { Text(tab.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = c.yellow, selectedTextColor = c.yellow,
+                            unselectedIconColor = c.primaryText, unselectedTextColor = c.primaryText,
+                            indicatorColor = c.primaryText.copy(alpha = 0.07f),
+                        ),
+                    )
+                }
             }
         }
-        GlassCircle(Icons.Filled.Search, backdrop, barHeight, onSearch)
+        BarCircle(Icons.Filled.Search, barHeight, onSearch)
     }
 }
 
 @Composable
-private fun RowScope.TabItem(tab: TabSpec, selected: Boolean, onClick: () -> Unit) {
-    val c = Cisum.colors
-    // iOS tints the selected tab with the accent and leaves the rest in the primary colour.
-    val tint = if (selected) c.secondaryText.copy(alpha = 0.75f) else c.primaryText
-    Column(
-        Modifier.weight(1f).fillMaxHeight().clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(tab.icon, tab.title, tint = tint, modifier = Modifier.size(26.dp))
-        Text(tab.title, color = tint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-@Composable
-private fun GlassCircle(icon: ImageVector, backdrop: LayerBackdrop, size: Dp, onClick: () -> Unit) {
-    Box(
-        Modifier.size(size).glass(backdrop, CircleShape, 400f).clip(CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, null, tint = Cisum.colors.primaryText, modifier = Modifier.size(28.dp))
+private fun BarCircle(icon: ImageVector, size: Dp, onClick: () -> Unit) {
+    BarSurface(Modifier.size(size), onClick = onClick) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Cisum.colors.primaryText, modifier = Modifier.size(28.dp))
+        }
     }
 }
 
 /** The Search tab's bottom accessory: library shortcut, the search field, close. */
 @Composable
-private fun SearchBottomBar(vm: SearchViewModel, backdrop: LayerBackdrop, onLibrary: () -> Unit, onClose: () -> Unit) {
+private fun SearchBottomBar(vm: SearchViewModel, onLibrary: () -> Unit, onClose: () -> Unit) {
     val c = Cisum.colors
     val query by vm.query.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GlassCircle(Icons.AutoMirrored.Filled.QueueMusic, backdrop, 56.dp, onLibrary)
-        Row(
-            Modifier.weight(1f).height(56.dp).glass(backdrop, RoundedCornerShape(50), 400f).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Search, null, tint = c.secondaryText, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Artists, Songs, Playlists", style = IOSFont.body, color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicTextField(
-                    value = query,
-                    onValueChange = vm::onQueryChange,
-                    singleLine = true,
-                    textStyle = TextStyle(fontSize = 19.sp, color = c.primaryText),
-                    cursorBrush = SolidColor(c.yellow),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { vm.submit(); keyboard?.hide() }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                )
-            }
-            if (query.isNotEmpty()) {
-                Icon(Icons.Filled.Cancel, null, tint = c.secondaryText, modifier = Modifier.size(22.dp).clickable { vm.clear() })
+        BarCircle(Icons.AutoMirrored.Filled.QueueMusic, 56.dp, onLibrary)
+        BarSurface(Modifier.weight(1f).height(56.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Search, null, tint = c.secondaryText, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text("Artists, Songs, Playlists", style = IOSFont.body, color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicTextField(
+                        value = query,
+                        onValueChange = vm::onQueryChange,
+                        singleLine = true,
+                        textStyle = TextStyle(fontSize = 19.sp, color = c.primaryText),
+                        cursorBrush = SolidColor(c.yellow),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { vm.submit(); keyboard?.hide() }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    Icon(Icons.Filled.Cancel, null, tint = c.secondaryText, modifier = Modifier.size(22.dp).clickable { vm.clear() })
+                }
             }
         }
-        GlassCircle(Icons.Filled.Close, backdrop, 56.dp, onClose)
+        BarCircle(Icons.Filled.Close, 56.dp, onClose)
     }
 }
 
-/** MiniPlayer: the title over two lines and rewind / play / fast-forward, in glass. */
+/** MiniPlayer: the title over two lines and rewind / play / fast-forward. */
 @Composable
-private fun MiniPlayer(track: Track, playback: PlaybackStateSnapshot, backdrop: LayerBackdrop, controller: ShellViewModel, onExpand: () -> Unit) {
+private fun MiniPlayer(track: Track, playback: PlaybackStateSnapshot, controller: ShellViewModel, onExpand: () -> Unit) {
     val c = Cisum.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .glass(backdrop, RoundedCornerShape(50), 400f)
-            .clip(RoundedCornerShape(50))
-            .clickable(onClick = onExpand)
-            .padding(start = 22.dp, end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            track.title,
-            fontSize = 19.sp,
-            lineHeight = 21.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = c.primaryText,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        MiniButton(Icons.Filled.FastRewind) { controller.skipToPrevious() }
-        MiniButton(if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow) { controller.togglePlayPause() }
-        MiniButton(Icons.Filled.FastForward) { controller.skipToNext() }
+    BarSurface(Modifier.fillMaxWidth().height(60.dp), onClick = onExpand) {
+        Row(Modifier.padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                track.title,
+                fontSize = 19.sp,
+                lineHeight = 21.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.primaryText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            MiniButton(Icons.Filled.FastRewind) { controller.skipToPrevious() }
+            MiniButton(if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow) { controller.togglePlayPause() }
+            MiniButton(Icons.Filled.FastForward) { controller.skipToNext() }
+        }
     }
 }
 
 @Composable
 private fun MiniButton(icon: ImageVector, onClick: () -> Unit) {
-    Box(Modifier.size(46.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    IconButton(onClick, Modifier.size(46.dp)) {
         Icon(icon, null, tint = Cisum.colors.primaryText, modifier = Modifier.size(34.dp))
     }
 }
 
 /** The expanded player, dragged down to dismiss. */
 @Composable
-private fun PlayerOverlay(isExpanded: Boolean, backdrop: LayerBackdrop, onDismiss: () -> Unit) {
+private fun PlayerOverlay(isExpanded: Boolean, onDismiss: () -> Unit) {
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableFloatStateOf(1f) }
     val animatedDrag by animateFloatAsState(drag, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "drag")
