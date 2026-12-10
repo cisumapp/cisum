@@ -76,7 +76,9 @@ fun PlayerAppearanceScreen(onDone: () -> Unit, vm: SettingsViewModel = hiltViewM
             FormRow { Text(draft.theme.summary, style = IOSFont.caption, color = Cisum.colors.textSecondary) }
         }
 
-        if (draft.theme == PlayerThemeId.AnimatedArtwork) {
+        // ASCII and the breathing are AGSL shaders: Android 13 and later. Older devices show the still cover.
+        val shaders = android.os.Build.VERSION.SDK_INT >= 33
+        if (draft.theme == PlayerThemeId.AnimatedArtwork && shaders) {
             FormSection(
                 "ASCII",
                 footer = if (draft.asciiArtwork) "Finer detail draws more characters, which can use more battery and cost smoothness on older devices. Coarser is lighter but rougher." else null,

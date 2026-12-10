@@ -30,7 +30,8 @@ enum class PlayerThemeId(val raw: String, val displayName: String, val summary: 
     Vinyl("default", "Vinyl", "A spinning record with the queue either side."),
     AnimatedArtwork(
         "animatedArtwork", "Animated Artwork",
-        "The song's Spotify Canvas or Apple Music motion artwork behind the controls, or its cover when it has none.",
+        // iOS also plays Spotify Canvas / Apple Music motion video; Android has the cover only so far.
+        "The song's cover fills the screen behind the controls.",
     ),
 }
 

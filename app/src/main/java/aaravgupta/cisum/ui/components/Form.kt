@@ -42,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -195,6 +197,7 @@ fun <T> FormPicker(label: String, selection: T, options: List<T>, title: (T) -> 
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 /** `CisumSlider(value:in:step:)`: the brand-tinted slider. Snaps to whole steps when `step` is given. */
 @Composable
 fun CisumSlider(
@@ -207,13 +210,26 @@ fun CisumSlider(
 ) {
     val c = Cisum.colors
     val steps = step?.let { ((range.endInclusive - range.start) / it).roundToInt() - 1 } ?: 0
+    val colors = SliderDefaults.colors(
+        thumbColor = Color.White, activeTrackColor = c.accentFill, inactiveTrackColor = c.fillStrong,
+        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+    )
+    // UISlider's look: a 4 dp track with no gap and no stop dot, a 28 dp white thumb with a soft shadow.
     Slider(
         value, { v -> onChange(step?.let { s -> range.start + ((v - range.start) / s).roundToInt() * s } ?: v) },
-        modifier, enabled = enabled, valueRange = range, steps = steps.coerceAtLeast(0),
-        colors = SliderDefaults.colors(
-            thumbColor = Color.White, activeTrackColor = c.textPrimary, inactiveTrackColor = c.fillStrong,
-            activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
-        ),
+        modifier, enabled = enabled, valueRange = range, steps = steps.coerceAtLeast(0), colors = colors,
+        thumb = {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(28.dp).shadow(3.dp, androidx.compose.foundation.shape.CircleShape)
+                    .background(Color.White, androidx.compose.foundation.shape.CircleShape),
+            )
+        },
+        track = { state ->
+            SliderDefaults.Track(
+                state, Modifier.height(4.dp), enabled = enabled, colors = colors,
+                drawStopIndicator = null, thumbTrackGapSize = 0.dp,
+            )
+        },
     )
 }
 

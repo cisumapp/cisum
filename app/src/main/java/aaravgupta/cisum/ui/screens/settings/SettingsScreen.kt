@@ -68,7 +68,7 @@ fun SettingsScreen(
 
         FormSection(
             "AirPods",
-            footer = "Plays stereo music as spatial audio. Head tracking follows the setting in Control Center.",
+            footer = "Plays stereo music as spatial audio on headphones and devices that support it.",
         ) {
             FormToggle("Spatialize Stereo", s.spatializeStereo, separator = false) { v -> vm.update { it.copy(spatializeStereo = v) } }
         }

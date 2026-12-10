@@ -151,7 +151,7 @@ fun ArtworkNowPlayingView(
             }
 
             Box {
-                MusicProgressScrubber(positionMs, uiState.playbackDurationMs, onSeek, Modifier.height(56.dp))
+                MusicProgressScrubber(positionMs, uiState.playbackDurationMs, onSeek, Modifier.height(72.dp))
                 val label = listOf(uiState.streamingServiceName, uiState.audioCodecLabel).filter { it.isNotBlank() }.joinToString(" · ")
                 Text(label, fontSize = 11.sp, color = Color.White.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.45f).padding(bottom = 2.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
