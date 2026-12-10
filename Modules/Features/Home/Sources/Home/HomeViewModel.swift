@@ -28,6 +28,9 @@ private final class HomeFeedCache: Codable, Sendable {
 
     private static let currentVersion = 2
 
+    /// Chart region the feed was built for; a cache from another region is not reused. Nil in older caches.
+    let region: String?
+
     private static let cacheFileURL: URL = {
         let manager = FileManager.default
         #if os(macOS)
@@ -44,7 +47,8 @@ private final class HomeFeedCache: Codable, Sendable {
         #endif
     }()
 
-    init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date) {
+    init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date, region: String? = resolvedMusicRegionCode()) {
+        self.region = region
         self.topSongs = topSongs
         self.trending = trending
         self.items = items
@@ -181,7 +185,9 @@ final class HomeViewModel {
             return
         }
 
-        if !force, let cache = await HomeFeedCache.load(), Date().timeIntervalSince(cache.timestamp) < 21600 {
+        if !force, let cache = await HomeFeedCache.load(), Date().timeIntervalSince(cache.timestamp) < 21600,
+           cache.region == resolvedMusicRegionCode()
+        {
             topSongs = cache.topSongs
             trending = cache.trending
             items = cache.items
@@ -296,7 +302,7 @@ final class HomeViewModel {
 
     private func fetchTopSongs() async -> Result<[YouTubeChartItem], Error> {
         do {
-            let songs = try await youtube.charts.getTopSongs(country: "US")
+            let songs = try await youtube.charts.getTopSongs(country: resolvedMusicRegionCode())
             return .success(songs)
         } catch {
             return .failure(error)
@@ -305,7 +311,7 @@ final class HomeViewModel {
 
     private func fetchTrending() async -> Result<[YouTubeChartItem], Error> {
         do {
-            let items = try await youtube.charts.getTrending(country: "US")
+            let items = try await youtube.charts.getTrending(country: resolvedMusicRegionCode())
             return .success(items)
         } catch {
             return .failure(error)

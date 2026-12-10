@@ -24,6 +24,8 @@ public struct DiscoverView: View {
     @State private var didLoadInitialSections: Bool = false
     @State private var errorMessage: String?
     @State private var scrollOffset: CGFloat = 0
+    @State private var showRegionPicker = false
+    @AppStorage(musicRegionOverrideKey) private var regionOverride = ""
 
     public var body: some View {
         #if os(iOS)
@@ -32,8 +34,7 @@ public struct DiscoverView: View {
             scrollOffset: $scrollOffset,
             customActions: [
                 ProfileMenuCustomAction(title: "Change Region") {
-                    // TODO: Implement Region Change
-                    PerfLog.debug("Change Region selected")
+                    showRegionPicker = true
                 },
             ]
         ) {
@@ -85,6 +86,13 @@ public struct DiscoverView: View {
         // Reserves the translucent nav bar, which is drawn over the scroll content.
         .contentMargins(.top, 140)
         #endif
+        .sheet(isPresented: $showRegionPicker) {
+            RegionPicker(selection: $regionOverride)
+        }
+        .onChange(of: regionOverride) {
+            sections = []
+            Task { await loadDiscoverSections(force: true) }
+        }
         .task {
             if let cached = await DiscoverCache.load() {
                 sections = cached.sections
@@ -233,6 +241,50 @@ private struct DiscoverCache: Codable {
                 try? data.write(to: Self.cacheFileURL)
             }
         }
+    }
+}
+
+/// Charts country list. "" means follow the device region; the rest are the codes YouTube Music offers.
+private struct RegionPicker: View {
+    @Binding var selection: String
+    @Environment(\.dismiss) private var dismiss
+
+    private let countries: [(code: String, name: String)] = YouTubeChartsClient.supportedCountryCodes
+        .map { ($0, $0 == "ZZ" ? "Global" : (Locale.current.localizedString(forRegionCode: $0) ?? $0)) }
+        .sorted { $0.code == "ZZ" || ($1.code != "ZZ" && $0.name < $1.name) }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                row(code: "", name: "Automatic", detail: Locale.current.localizedString(forRegionCode: resolvedMusicRegionCode()))
+                ForEach(countries, id: \.code) { row(code: $0.code, name: $0.name, detail: nil) }
+            }
+            .navigationTitle("Region")
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+                .toolbar { Button("Done") { dismiss() } }
+        }
+    }
+
+    private func row(code: String, name: String, detail: String?) -> some View {
+        Button {
+            selection = code
+            dismiss()
+        } label: {
+            HStack {
+                Text("\(Self.flag(code)) \(name)")
+                Spacer()
+                if let detail { Text(detail).foregroundStyle(.secondary) }
+                if selection == code { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private static func flag(_ code: String) -> String {
+        guard code.count == 2, code != "ZZ" else { return "🌐" }
+        return String(code.uppercased().unicodeScalars.compactMap { Unicode.Scalar(127_397 + $0.value) }.map(Character.init))
     }
 }
 

@@ -217,7 +217,13 @@ private nonisolated func artistNoiseKeywords() -> [String] {
     ["topic", "provided to youtube by"]
 }
 
+/// UserDefaults key for the region picked in Discover's "Change Region". Unset means follow the device.
+public nonisolated let musicRegionOverrideKey = "musicRegionOverride"
+
 public nonisolated func resolvedMusicRegionCode() -> String {
+    if let chosen = UserDefaults.standard.string(forKey: musicRegionOverrideKey), chosen.count == 2 {
+        return chosen.uppercased()
+    }
     if let code = Locale.current.region?.identifier.trimmingCharacters(in: .whitespacesAndNewlines),
        code.count == 2
     {

@@ -29,6 +29,7 @@ public struct HomeView: View {
 
     @State private var scrollOffset: CGFloat = 0
     @State private var showRechords = false
+    @AppStorage(musicRegionOverrideKey) private var regionOverride = ""
 
     @State private var uniqueHistoryItemsWithDisplay: [HomeFeedItemWithDisplay] = []
 
@@ -174,6 +175,9 @@ public struct HomeView: View {
             await viewModel.loadIfNeeded()
         }
         // The newest entry, not the count: the count stops changing once the query is at its cap.
+        .onChange(of: regionOverride) {
+            Task { await viewModel.refresh() } // Top Songs and Trending follow Discover's region
+        }
         .onChange(of: recentHistory.first?.persistentModelID) { _, _ in
             updateUniqueHistoryItems()
         }
