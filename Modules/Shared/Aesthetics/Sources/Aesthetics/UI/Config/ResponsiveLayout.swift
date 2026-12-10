@@ -7,6 +7,17 @@ import SwiftUI
 
 /// Universally available device sizing and responsive layout configuration.
 public enum ResponsiveLayout {
+    /// The horizontal inset of a page's content from the edge of its column. A phone passes its own
+    /// margin (16 by default); every Mac page shares the chrome's 36 pt so the bar, the pills and
+    /// the content line up.
+    public static func pageMargin(_ phone: CGFloat = 16) -> CGFloat {
+        #if os(macOS)
+        36
+        #else
+        phone
+        #endif
+    }
+
     /// Size classes based on device screen width.
     public enum DeviceSizeClass {
         case compact
@@ -260,5 +271,12 @@ public enum ResponsiveLayout {
 
             self.mainVStackOffsetY = screenWidth * 0.09
         }
+    }
+}
+
+public extension View {
+    /// `.padding()` on a phone; on the Mac the sides take the page margin.
+    func pagePadding() -> some View {
+        padding(.horizontal, ResponsiveLayout.pageMargin()).padding(.vertical)
     }
 }

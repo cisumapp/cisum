@@ -83,17 +83,33 @@ public struct SearchView: View {
                     .scrollContentBackground(.hidden)
                     .safeAreaPadding(.top)
                     .contentMargins(.bottom, 140)
+                    #if os(macOS)
+                    // The rows and the header otherwise run to the sidebar's edge. A list adds about
+                    // 8 pt of its own, hence the subtraction.
+                    .padding(.horizontal, ResponsiveLayout.pageMargin() - 8)
+                    #endif
                 }
 
             case .loading:
                 // The results' own layout, empty: a top-artist card, then song rows.
                 VStack(alignment: .leading, spacing: 24) {
+                    #if os(macOS)
+                    // The same size as the artist card that replaces it, so the page does not jump.
+                    SkeletonBox(cornerRadius: 20)
+                        .frame(height: 260)
+                        .shimmering()
+                    #else
                     SkeletonBox(cornerRadius: 24)
                         .aspectRatio(7 / 6, contentMode: .fit)
                         .shimmering()
+                    #endif
                     TrackListSkeleton(count: 4)
+                        #if os(macOS)
+                        // Its rows carry about 8 pt of padding; this lines them up with the card above.
+                        .padding(.horizontal, -8)
+                        #endif
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, ResponsiveLayout.pageMargin(20))
                 .padding(.top, 72)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .transition(.opacity)

@@ -271,7 +271,7 @@ struct LibraryAlbumsView: View {
                     }
                 }
             }
-            .padding(.horizontal)
+            .padding(.horizontal, ResponsiveLayout.pageMargin())
         }
         .libraryPage(title: "Albums")
     }
@@ -332,7 +332,7 @@ struct LibraryArtistsView: View {
                     }
                 }
             }
-            .padding(.horizontal)
+            .padding(.horizontal, ResponsiveLayout.pageMargin())
         }
         .libraryPage(title: "Artists")
     }
@@ -399,7 +399,9 @@ struct LibrarySongList<Header: View>: View {
                     onPlay: { play(from: offset, shuffled: false) }
                 )
                 .libraryRow()
+                #if os(iOS)
                 .listRowInsets(EdgeInsets(top: 2, leading: 12, bottom: 2, trailing: 12))
+                #endif
             }
         }
     }
@@ -489,9 +491,19 @@ struct LibraryListRow: View {
 private extension View {
     /// The Library's list rows sit on the app background, not the system's grouped cards.
     func libraryRow() -> some View {
+        #if os(macOS)
+        // A Mac list's own row inset is about 10 pt, which sat the rows against the sidebar; they
+        // take the page margin the grids use. The table adds about 8 pt of its own on top of an
+        // explicit inset (measured against the chrome's left edge).
         listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .buttonStyle(.plain)
+            .listRowInsets(EdgeInsets(top: 4, leading: ResponsiveLayout.pageMargin() - 8, bottom: 4, trailing: ResponsiveLayout.pageMargin() - 8))
+        #else
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .buttonStyle(.plain)
+        #endif
     }
 
     func libraryPage(title: String) -> some View {

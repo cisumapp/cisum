@@ -35,12 +35,15 @@ struct ArtistSectionHeader: View {
 /// A heading over a row of cards that scrolls edge to edge: each card carries its own padding.
 struct ArtistShelf<Content: View>: View {
     let title: String
+    /// The side padding each card carries, so the Mac can top the first one up to the page margin and
+    /// line it up with the heading.
+    var cardInset: CGFloat = 28
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading) {
             ArtistSectionHeader(title: title)
-                .padding(.horizontal)
+                .padding(.horizontal, ResponsiveLayout.pageMargin())
                 .padding(.bottom)
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -48,6 +51,9 @@ struct ArtistShelf<Content: View>: View {
                     content
                 }
             }
+            #if os(macOS)
+            .contentMargins(.leading, max(0, ResponsiveLayout.pageMargin() - cardInset), for: .scrollContent)
+            #endif
             .scrollClipDisabled()
         }
         .padding(.vertical)
@@ -89,7 +95,7 @@ struct ArtistSavedSongsRow: View {
                         .font(.footnote.weight(.semibold))
                         .legibleForeground(.secondary)
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, ResponsiveLayout.pageMargin(24))
                 .padding(.vertical, 14)
                 .contentShape(.rect)
             }
@@ -126,7 +132,7 @@ struct ArtistCatalogSongs: View {
                     .padding(.horizontal)
             }
         }
-        .padding()
+        .pagePadding()
     }
 }
 
@@ -139,11 +145,11 @@ struct ArtistPageSkeleton: View {
                     .padding(.bottom)
                 TrackListSkeleton(count: 5)
             }
-            .padding()
+            .pagePadding()
 
             VStack(alignment: .leading) {
                 ArtistSectionHeader(title: "Albums")
-                    .padding(.horizontal)
+                    .padding(.horizontal, ResponsiveLayout.pageMargin())
                     .padding(.bottom)
                 HStack(spacing: 24) {
                     ForEach(0 ..< 3, id: \.self) { _ in
@@ -151,7 +157,7 @@ struct ArtistPageSkeleton: View {
                             .frame(width: 175, height: 175)
                     }
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, ResponsiveLayout.pageMargin(24))
                 .shimmering()
             }
         }
@@ -180,7 +186,7 @@ struct ArtistAbout: View {
             .legibleForeground(.primary)
             .buttonStyle(.plain)
         }
-        .padding()
+        .pagePadding()
     }
 }
 

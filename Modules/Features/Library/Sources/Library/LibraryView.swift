@@ -57,7 +57,7 @@ public struct LibraryView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .padding(.horizontal)
+            .padding(.horizontal, ResponsiveLayout.pageMargin())
             .padding(.top, 8)
 
             content
@@ -77,7 +77,7 @@ public struct LibraryView: View {
                 }
             }
         }
-        .padding(.horizontal)
+        .padding(.horizontal, ResponsiveLayout.pageMargin())
         #if os(iOS)
         // Clears the floating mini player.
         .safeAreaPadding(.bottom, 140)

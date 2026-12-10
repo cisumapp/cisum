@@ -59,7 +59,7 @@ public struct AlbumView: View {
                             playTracks(startingAt: index)
                         }
                         Divider()
-                            .padding(.horizontal)
+                            .padding(.horizontal, ResponsiveLayout.pageMargin())
                     }
                 }
             }

@@ -67,7 +67,7 @@ public struct HomeView: View {
             #if os(macOS)
             Text("Home")
                 .font(.system(size: 30, weight: .bold))
-                .padding(.horizontal)
+                .padding(.horizontal, ResponsiveLayout.pageMargin())
             #endif
 
             if viewModel.isLoading, viewModel.items.isEmpty {
@@ -118,7 +118,7 @@ public struct HomeView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Recommended for You")
                         .font(.title2.bold())
-                        .padding(.horizontal)
+                        .padding(.horizontal, ResponsiveLayout.pageMargin())
 
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                         ForEach(recommended) { wrapped in
@@ -140,7 +140,7 @@ public struct HomeView: View {
                             }
                         }
                     }
-                    .padding(.horizontal)
+                    .padding(.horizontal, ResponsiveLayout.pageMargin())
                 }
             }
 
@@ -254,7 +254,7 @@ private struct HorizontalTrackSection: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.title2.bold())
-                .padding(.horizontal)
+                .padding(.horizontal, ResponsiveLayout.pageMargin())
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
@@ -274,7 +274,7 @@ private struct HorizontalTrackSection: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, ResponsiveLayout.pageMargin())
             }
         }
     }
@@ -291,7 +291,7 @@ private struct MacTopPicks: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Top Picks for You")
                 .font(.title2.bold())
-                .padding(.horizontal)
+                .padding(.horizontal, ResponsiveLayout.pageMargin())
 
             HStack(spacing: 16) {
                 ForEach(items) { wrapped in
@@ -321,7 +321,7 @@ private struct MacTopPicks: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal)
+            .padding(.horizontal, ResponsiveLayout.pageMargin())
         }
     }
 }

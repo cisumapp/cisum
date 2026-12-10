@@ -77,7 +77,7 @@ public struct DiscoverView: View {
                 DiscoverSectionView(section: section)
             }
         }
-        .padding(.horizontal)
+        .padding(.horizontal, ResponsiveLayout.pageMargin())
         #if os(iOS)
         // Clears the floating mini player, which sits over the content on iOS. The macOS
         // transport lives in the band above the content, so nothing floats here.

@@ -56,7 +56,7 @@ struct ArtistTopSongs: View {
                         .padding(.horizontal)
                 }
             }
-            .padding()
+            .pagePadding()
         }
     }
 

@@ -91,7 +91,7 @@ struct SearchResultsList: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, ResponsiveLayout.pageMargin(20))
             .padding(.top, 12)
         }
         .contentMargins(.bottom, 140, for: .scrollContent)
@@ -321,6 +321,8 @@ struct SearchResultsList: View {
                 SearchSongRow(song: row.track) { play(row, in: rows) }
             }
         }
+        // A row carries about 8 pt of padding of its own; this lines its artwork up with the title above.
+        .padding(.horizontal, -8)
     }
     #endif
 
@@ -347,7 +349,7 @@ struct SearchResultsList: View {
 
     private var filterChips: some View {
         CisumGlassSegmented(selection: $filter, options: availableFilters) { $0.rawValue }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, ResponsiveLayout.pageMargin(20))
         .padding(.vertical, 8)
     }
 

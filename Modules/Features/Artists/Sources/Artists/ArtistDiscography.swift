@@ -34,7 +34,7 @@ struct ArtistDiscography: View {
                 }
                 .bold()
                 .legibleForeground(.primary)
-                .padding(.horizontal)
+                .padding(.horizontal, ResponsiveLayout.pageMargin())
                 .padding(.bottom)
 
                 // Edge to edge: each `AlbumCard` carries its own side padding, so the shelf
@@ -46,6 +46,10 @@ struct ArtistDiscography: View {
                         }
                     }
                 }
+                #if os(macOS)
+                // The cards carry about 28 pt of their own; the rest lines the first up with the heading.
+                .contentMargins(.leading, max(0, ResponsiveLayout.pageMargin() - 28), for: .scrollContent)
+                #endif
                 .scrollClipDisabled()
             }
             .padding(.vertical)

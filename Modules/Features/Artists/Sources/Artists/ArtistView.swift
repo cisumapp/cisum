@@ -156,7 +156,7 @@ public struct ArtistView: View {
             }
 
             if !page.similar.isEmpty {
-                ArtistShelf(title: "Fans Also Like") {
+                ArtistShelf(title: "Fans Also Like", cardInset: 12) {
                     ForEach(page.similar) { similar in
                         MediaTile(url: similar.photoURL, title: similar.name, subtitle: similar.audience, shape: .round) {
                             let next = Artist.findOrInsert(
