@@ -121,11 +121,21 @@ public final class PlayerModule {
     }
 
     /// The macOS lyrics and queue panel, which floats over the content's trailing edge.
-    /// Opens the lyrics or queue panel, or closes it when it is already showing.
+    /// Opens the side player on `mode`, or closes it when it is already showing that.
     public func toggleNowPlayingMode(_ mode: NowPlayingMode) {
         withAnimation(.spring(duration: 0.35)) {
-            viewModel.nowPlayingMode = viewModel.nowPlayingMode == mode ? .artwork : mode
+            if viewModel.showsSidePanel, viewModel.nowPlayingMode == mode {
+                viewModel.showsSidePanel = false
+            } else {
+                viewModel.nowPlayingMode = mode
+                viewModel.showsSidePanel = true
+            }
         }
+    }
+
+    /// Whether the Mac's side player is open: the chrome above the content is shorter then.
+    public var showsSidePanel: Bool {
+        viewModel.showsSidePanel
     }
 
     public func nowPlayingPanel() -> some View {

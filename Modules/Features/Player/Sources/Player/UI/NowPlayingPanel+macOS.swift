@@ -2,107 +2,359 @@
 //  NowPlayingPanel+macOS.swift
 //  Player
 //
-//  The Mac's lyrics and queue. On iOS they are stages of the full-screen player; the Mac has no
-//  full-screen player (the transport is the floating bar), so they live in a panel that floats
-//  over the trailing edge of the content, opened from the bar's lyrics and queue buttons.
+//  The Mac's side player. The Animated Artwork player's layout, in a panel down the trailing edge
+//  of the window: the cover full-bleed at the top fading into its own colour, a pill that swaps
+//  the cover for lyrics or the queue, then the title, the progress bar and the transport. While
+//  it is open it replaces the floating transport bar.
 //
 
 #if os(macOS)
 import Aesthetics
+import Models
+import PlaybackCore
+import SwiftData
 import SwiftUI
+import Utilities
 
 public struct NowPlayingPanel: View {
     @Environment(PlayerViewModel.self) private var player
+    @Environment(\.savedLibrary) private var savedLibrary
+    @Environment(\.router) private var router
+    @Environment(\.modelContext) private var modelContext
+    @State private var isSaved = false
+    @State private var isAddingToPlaylist = false
 
     public init() {}
 
     public var body: some View {
-        if player.nowPlayingMode != .artwork {
+        if player.showsSidePanel {
             panel
                 .transition(.move(edge: .trailing).combined(with: .opacity))
         }
     }
 
-    private static let width: CGFloat = 360
+    public static let width: CGFloat = 350
     private static let cornerRadius: CGFloat = 22
+    private static let modeSpring = Animation.spring(response: 0.42, dampingFraction: 1)
+
+    private var mode: NowPlayingMode { player.nowPlayingMode }
 
     private var panel: some View {
         VStack(spacing: 0) {
-            header
-            Group {
-                switch player.nowPlayingMode {
-                case .lyrics:
-                    LyricsView()
-                case .queue:
-                    NowPlayingQueueView()
-                        .environment(\.artworkTheme, true)
-                case .artwork:
-                    EmptyView()
-                }
-            }
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            topBar
+            stage
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            titleRow
+                .padding(.bottom, 14)
+            PanelProgress()
+                .padding(.bottom, 10)
+            transport
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 18)
+        // Width before the background and clip, or the panel takes the width the content asks for.
         .frame(width: Self.width)
         .foregroundStyle(.white)
-        .background { surface }
+        .background {
+            PanelCover(url: player.currentImageURL, showsCover: mode == .artwork, fallback: player.currentAccentColor)
+                .frame(width: Self.width)
+        }
         .clipShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+        }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+        .animation(Self.modeSpring, value: mode)
+        .task(id: player.currentVideoId) {
+            isSaved = await savedLibrary?.isSaved(fingerprint: player.savableTrack.fingerprint) ?? false
+        }
+        .sheet(isPresented: $isAddingToPlaylist) {
+            AddToPlaylistSheet(track: player.savableTrack)
+        }
     }
 
-    private var header: some View {
-        HStack(spacing: 10) {
-            modeButton("Lyrics", symbol: "quote.bubble", mode: .lyrics)
-            modeButton("Queue", symbol: "list.bullet", mode: .queue)
+    // MARK: - Top bar
+
+    private var topBar: some View {
+        HStack {
+            AirPlayPicker()
+                .frame(width: 28, height: 28)
+                .help("AirPlay")
+            Spacer(minLength: 0)
+            modePill
             Spacer(minLength: 0)
             Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 1)) {
-                    player.nowPlayingMode = .artwork
-                }
+                withAnimation(.spring(duration: 0.35)) { player.showsSidePanel = false }
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
-                    .background(Color.white.opacity(0.1), in: .circle)
-                    .contentShape(.circle)
+                Image(systemName: "rectangle.bottomhalf.inset.filled")
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(width: 28, height: 28)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help("Close")
-            .accessibilityLabel("Close")
+            .help("Show the transport bar instead")
+            .accessibilityLabel("Close player")
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
         .padding(.bottom, 10)
     }
 
-    private func modeButton(_ title: String, symbol: String, mode: NowPlayingMode) -> some View {
-        let isOn = player.nowPlayingMode == mode
+    private var modePill: some View {
+        HStack(spacing: 2) {
+            modeButton("quote.bubble", mode: .lyrics, label: "Lyrics")
+            modeButton("music.note", mode: .artwork, label: "Artwork")
+            modeButton("list.bullet", mode: .queue, label: "Queue")
+        }
+        .padding(3)
+        .background(.black.opacity(0.22), in: .capsule)
+        .overlay { Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1) }
+    }
+
+    private func modeButton(_ symbol: String, mode target: NowPlayingMode, label: String) -> some View {
+        let isOn = mode == target
         return Button {
-            withAnimation(.spring(response: 0.35, dampingFraction: 1)) {
-                player.nowPlayingMode = mode
-            }
+            withAnimation(Self.modeSpring) { player.nowPlayingMode = target }
         } label: {
-            Label(title, systemImage: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .foregroundStyle(isOn ? Color.black : Color.white.opacity(0.8))
-                .background(isOn ? Color.white : Color.white.opacity(0.1), in: .capsule)
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 36, height: 26)
+                .background(isOn ? Color.white.opacity(0.28) : .clear, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    /// Same dark material and hairline as the transport bar and the sidebar, so all the floating
-    /// surfaces sit at one key.
-    private var surface: some View {
-        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-        return shape.fill(.ultraThinMaterial)
-            .environment(\.colorScheme, .dark)
-            .overlay { shape.fill(Color.black.opacity(0.35)) }
-            .overlay { shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1) }
+    // MARK: - Stage
+
+    /// Over the cover the stage is empty (the cover is the panel's background); lyrics and the
+    /// queue fill it, fading out where they meet the title.
+    @ViewBuilder
+    private var stage: some View {
+        ZStack {
+            switch mode {
+            case .artwork:
+                Color.clear.accessibilityHidden(true)
+            case .lyrics:
+                LyricsView()
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            case .queue:
+                NowPlayingQueueView()
+                    .environment(\.artworkTheme, true)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .mask {
+            LinearGradient(
+                stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+    }
+
+    // MARK: - Title
+
+    private var titleRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(player.currentTitle.isEmpty ? "Not Playing" : player.currentTitle)
+                    .font(.system(size: 15, weight: .semibold))
+                Button(action: openArtist) {
+                    Text(player.currentArtist)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                }
+                .buttonStyle(.plain)
+                .disabled(player.currentArtist.isEmpty)
+                .help("Open the artist's page")
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            iconButton(isSaved ? "star.fill" : "star", help: isSaved ? "Remove from Saved" : "Save") {
+                let track = player.savableTrack
+                Task { isSaved = await savedLibrary?.toggleSaved(track) ?? isSaved }
+            }
+            Menu {
+                Button { isAddingToPlaylist = true } label: {
+                    Label("Add to Playlist", systemImage: "text.badge.plus")
+                }
+                Button { router.navigate(to: .equalizer) } label: {
+                    Label("Equalizer", systemImage: "slider.vertical.3")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(width: 24, height: 24)
+                    .contentShape(.rect)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("More")
+        }
+        .disabled(player.currentTitle.isEmpty)
+    }
+
+    private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .medium))
+                .frame(width: 24, height: 24)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    private func openArtist() {
+        guard !player.currentArtist.isEmpty else { return }
+        let page = Artist.findOrInsert(named: player.currentArtist, in: modelContext)
+        router.navigate(to: .artist(id: page.artistID))
+    }
+
+    // MARK: - Transport
+
+    private var transport: some View {
+        HStack {
+            Image(systemName: "shuffle")
+                .font(.system(size: 15, weight: .medium))
+                .opacity(player.playbackMode == .shuffle ? 1 : 0.55)
+                .frame(width: 32, height: 32)
+                .contentShape(.rect)
+                .onTapGesture { player.cyclePlaybackMode() }
+                .help("Playback mode")
+            Spacer()
+            control("backward.fill", size: 20, help: "Previous") { player.skipToPrevious() }
+                .disabled(!player.canSkipBackward)
+            Spacer()
+            control(player.isPlaying ? "pause.fill" : "play.fill", size: 32, help: player.isPlaying ? "Pause" : "Play") {
+                player.togglePlayPause()
+            }
+            .contentTransition(.symbolEffect(.replace))
+            Spacer()
+            control("forward.fill", size: 20, help: "Next") { player.skipToNext() }
+                .disabled(!player.canSkipForward)
+            Spacer()
+            control(
+                player.playbackMode == .repeatOne ? "repeat.1" : "repeat",
+                size: 15,
+                help: "Repeat"
+            ) { player.cyclePlaybackMode() }
+            .opacity(player.playbackMode == .repeatAll || player.playbackMode == .repeatOne ? 1 : 0.55)
+        }
+    }
+
+    private func control(_ symbol: String, size: CGFloat, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .medium))
+                .frame(minWidth: 32, minHeight: 32)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+/// The cover square across the top, fading into the colour its own edge already is, so the panel
+/// reads as the cover continuing down into the controls. Lyrics and the queue let the cover
+/// dissolve and leave only the colour.
+private struct PanelCover: View {
+    let url: URL?
+    let showsCover: Bool
+    let fallback: Color
+    @State private var tint: Color?
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                (tint ?? fallback).overlay(Color.black.opacity(0.18))
+                if let url {
+                    ArtworkImage(url: url, size: proxy.size.width * 2)
+                        .frame(width: proxy.size.width, height: proxy.size.width)
+                        .clipped()
+                        .mask {
+                            LinearGradient(
+                                stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
+                        .blur(radius: showsCover ? 0 : 24)
+                        .opacity(showsCover ? 1 : 0)
+                }
+            }
+        }
+        .animation(.smooth(duration: 0.45), value: showsCover)
+        .animation(.easeInOut(duration: 0.5), value: tint)
+        .task(id: url) {
+            guard let url else { tint = nil; return }
+            tint = await albumBackdrop(for: url)
+        }
+    }
+}
+
+/// The system AirPlay picker as a plain button.
+private struct AirPlayPicker: View {
+    var body: some View {
+        RoutePicker()
+    }
+}
+
+/// A full-width bar with the times under it. Reads `currentTime` itself, so only this re-renders
+/// at its rate.
+private struct PanelProgress: View {
+    @Environment(PlayerViewModel.self) private var player
+    @Environment(ProgressState.self) private var progress
+    @State private var dragFraction: Double?
+    @State private var isHovering = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            GeometryReader { geo in
+                let fraction = dragFraction ?? (player.duration > 0 ? progress.currentTime / player.duration : 0)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.25))
+                    Capsule().fill(Color.white.opacity(0.9))
+                        .frame(width: geo.size.width * min(max(fraction, 0), 1))
+                }
+                .frame(height: isHovering || dragFraction != nil ? 6 : 4)
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { dragFraction = min(max($0.location.x / geo.size.width, 0), 1) }
+                        .onEnded { _ in
+                            if let dragFraction { player.seek(to: dragFraction * player.duration) }
+                            dragFraction = nil
+                        }
+                )
+            }
+            .frame(height: 14)
+            .onHover { isHovering = $0 }
+            .animation(.spring(response: 0.25, dampingFraction: 1), value: isHovering)
+
+            HStack {
+                Text(Self.time(dragFraction.map { $0 * player.duration } ?? progress.currentTime))
+                Spacer()
+                Text(Self.time(player.duration))
+            }
+            .font(.system(size: 11, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(.white.opacity(0.7))
+        }
+    }
+
+    private static func time(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+        let total = Int(seconds.rounded())
+        return "\(total / 60):\(String(format: "%02d", total % 60))"
     }
 }
 #endif

@@ -27,6 +27,13 @@ public struct PlayerBar: View {
     public init() {}
 
     public var body: some View {
+        // The side player carries its own transport, so the bar steps aside while it is open.
+        if !playerViewModel.showsSidePanel {
+            bar
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: 16) {
             nowPlaying
                 .frame(width: 300, alignment: .leading)
@@ -82,15 +89,7 @@ public struct PlayerBar: View {
         }
     }
 
-    private var savableTrack: SavableTrack {
-        SavableTrack(
-            title: playerViewModel.currentTitle,
-            artist: playerViewModel.currentArtist,
-            artworkURL: playerViewModel.currentImageURL,
-            sourceTrackID: playerViewModel.currentVideoId,
-            youtubeMusicID: playerViewModel.currentVideoId
-        )
-    }
+    private var savableTrack: SavableTrack { playerViewModel.savableTrack }
 
     // MARK: - Now playing
 
@@ -215,10 +214,10 @@ public struct PlayerBar: View {
             }
 
             HStack(spacing: 16) {
-                transportButton("quote.bubble", help: "Lyrics", size: 13, isActive: playerViewModel.nowPlayingMode == .lyrics) {
+                transportButton("quote.bubble", help: "Lyrics", size: 13, isActive: false) {
                     toggle(.lyrics)
                 }
-                transportButton("list.bullet", help: "Queue", size: 13, isActive: playerViewModel.nowPlayingMode == .queue) {
+                transportButton("list.bullet", help: "Queue", size: 13, isActive: false) {
                     toggle(.queue)
                 }
             }
@@ -271,7 +270,8 @@ public struct PlayerBar: View {
     /// Opens the panel on `mode`, or closes it when it is already showing that.
     private func toggle(_ mode: NowPlayingMode) {
         withAnimation(.spring(response: 0.35, dampingFraction: 1)) {
-            playerViewModel.nowPlayingMode = playerViewModel.nowPlayingMode == mode ? .artwork : mode
+            playerViewModel.nowPlayingMode = mode
+            playerViewModel.showsSidePanel = true
         }
     }
 
@@ -298,7 +298,7 @@ struct PressScaleButtonStyle: ButtonStyle {
 }
 
 /// The system AirPlay picker, which lists the Mac's outputs and AirPlay devices.
-private struct RoutePicker: NSViewRepresentable {
+struct RoutePicker: NSViewRepresentable {
     func makeNSView(context _: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView()
         picker.isRoutePickerButtonBordered = false
@@ -401,6 +401,18 @@ private struct MacBarProgress: View {
         guard seconds.isFinite, seconds >= 0 else { return "0:00" }
         let total = Int(seconds.rounded())
         return "\(total / 60):\(String(format: "%02d", total % 60))"
+    }
+}
+extension PlayerViewModel {
+    /// The playing track as the library and Add to Playlist take it.
+    var savableTrack: SavableTrack {
+        SavableTrack(
+            title: currentTitle,
+            artist: currentArtist,
+            artworkURL: currentImageURL,
+            sourceTrackID: currentVideoId,
+            youtubeMusicID: currentVideoId
+        )
     }
 }
 #endif

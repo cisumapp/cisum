@@ -42,6 +42,10 @@ public final class PlayerViewModel: PlaybackCommands {
     /// Pure presentation state, owned here because the player's chrome toggles it from more than
     /// one place. A single case makes the three states mutually exclusive by construction.
     public var nowPlayingMode: NowPlayingMode = .artwork
+
+    /// The Mac's side player is open. It replaces the floating transport, and `nowPlayingMode`
+    /// picks what it shows. iOS has a full-screen player instead and never reads this.
+    public var showsSidePanel = false
     private let engine: PlaybackEngine
     private let resolver: PlaybackResolver
     private var nowPlayingCenter: NowPlayingCenter?

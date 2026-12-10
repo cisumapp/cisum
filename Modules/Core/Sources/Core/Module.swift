@@ -332,6 +332,10 @@ public final class cisumModule {
     }
 
     /// The macOS lyrics and queue panel.
+    public var showsSidePanel: Bool {
+        player.showsSidePanel
+    }
+
     public func nowPlayingPanel() -> some View {
         player.nowPlayingPanel()
     }

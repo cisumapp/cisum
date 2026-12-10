@@ -505,16 +505,17 @@ public struct RootView: View {
             .padding(.top, Self.chromeTop)
             .padding(.horizontal, 36)
 
-            // Lyrics and queue, below the navigation row and clear of the content's scroll bar.
-            cisum.nowPlayingPanel()
-                .padding(.top, Self.chromeHeight)
-                .padding(.trailing, 20)
-                .padding(.bottom, 20)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-
             spotifyBackgroundRefresh
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The side player takes the trailing edge for its whole height; the content and its
+        // chrome keep the rest.
+        .modifier(SidePanelInset(cisum: cisum))
+        .overlay(alignment: .trailing) {
+            cisum.nowPlayingPanel()
+                .padding(.vertical, 10)
+                .padding(.trailing, 10)
+        }
         // The whole column, chrome included: it is its own hosting controller and inherits none of
         // RootView's environment, so the player bar's "…" had the no-op router and Equalizer did
         // nothing.
@@ -984,6 +985,19 @@ private struct ZoomCoverBridge: View {
 #endif
 
 #if os(macOS)
+/// Leaves the side player its strip. A view of its own because the detail column is re-hosted only
+/// when the tab changes, so a value read in `RootView`'s body never reaches it; reading it here
+/// does.
+private struct SidePanelInset: ViewModifier {
+    let cisum: cisumModule
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.trailing, cisum.showsSidePanel ? NowPlayingPanel.width + 20 : 0)
+            .animation(.spring(duration: 0.35), value: cisum.showsSidePanel)
+    }
+}
+
 /// Folds the sidebar away or brings it back.
 private struct SidebarToggle: View {
     let navigationState: NavigationState
