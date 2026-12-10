@@ -505,6 +505,13 @@ public struct RootView: View {
             .padding(.top, Self.chromeTop)
             .padding(.horizontal, 36)
 
+            // Lyrics and queue, below the navigation row and clear of the content's scroll bar.
+            cisum.nowPlayingPanel()
+                .padding(.top, Self.chromeHeight)
+                .padding(.trailing, 20)
+                .padding(.bottom, 20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+
             spotifyBackgroundRefresh
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

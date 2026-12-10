@@ -327,6 +327,11 @@ public final class cisumModule {
         player.playerBar()
     }
 
+    /// The macOS lyrics and queue panel.
+    public func nowPlayingPanel() -> some View {
+        player.nowPlayingPanel()
+    }
+
     /// The rotating record behind the macOS content.
     public func vinylBackdrop(leadingInset: CGFloat = 0) -> some View {
         player.vinylBackdrop(leadingInset: leadingInset)

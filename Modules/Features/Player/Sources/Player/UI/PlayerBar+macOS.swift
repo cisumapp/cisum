@@ -201,8 +201,12 @@ public struct PlayerBar: View {
             }
 
             HStack(spacing: 16) {
-                transportButton("quote.bubble", help: "Lyrics", size: 13) {}
-                transportButton("list.bullet", help: "Queue", size: 13) {}
+                transportButton("quote.bubble", help: "Lyrics", size: 13, isActive: playerViewModel.nowPlayingMode == .lyrics) {
+                    toggle(.lyrics)
+                }
+                transportButton("list.bullet", help: "Queue", size: 13, isActive: playerViewModel.nowPlayingMode == .queue) {
+                    toggle(.queue)
+                }
             }
         }
     }
@@ -234,6 +238,13 @@ public struct PlayerBar: View {
         .fixedSize()
         .disabled(playerViewModel.currentTitle.isEmpty)
         .help("More")
+    }
+
+    /// Opens the panel on `mode`, or closes it when it is already showing that.
+    private func toggle(_ mode: NowPlayingMode) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 1)) {
+            playerViewModel.nowPlayingMode = playerViewModel.nowPlayingMode == mode ? .artwork : mode
+        }
     }
 
     // MARK: - Playback mode

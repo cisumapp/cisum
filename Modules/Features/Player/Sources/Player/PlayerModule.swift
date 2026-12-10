@@ -120,6 +120,17 @@ public final class PlayerModule {
         #endif
     }
 
+    /// The macOS lyrics and queue panel, which floats over the content's trailing edge.
+    public func nowPlayingPanel() -> some View {
+        #if os(iOS)
+        EmptyView()
+        #elseif os(macOS)
+        NowPlayingPanel()
+            .environment(viewModel)
+            .environment(viewModel.progress)
+        #endif
+    }
+
     /// The rotating record behind everything on macOS. Owned by the player module so the
     /// backdrop can spin with the transport rather than needing its own copy of that state.
     public func vinylBackdrop(leadingInset: CGFloat = 0) -> some View {

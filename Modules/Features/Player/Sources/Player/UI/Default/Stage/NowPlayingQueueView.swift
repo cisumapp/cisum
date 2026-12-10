@@ -6,7 +6,7 @@
 //  then what Autoplay added — with shuffle, repeat and autoplay as pill toggles.
 //
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import Aesthetics
 import Kingfisher
 import Models
@@ -220,7 +220,16 @@ private struct QueueToggle: View {
                 .frame(width: 44, height: 30)
                 .foregroundStyle(isOn ? Color.black : Color.white)
                 .background {
-                    if isOn { Capsule().fill(Color.white) } else { CisumGlassSurface(in: Capsule(style: .continuous)) }
+                    if isOn {
+                        Capsule().fill(Color.white)
+                    } else {
+                        #if os(macOS)
+                        // The Mac window is a fixed dark surface where glass resolves to a light grey.
+                        Capsule().fill(Color.white.opacity(0.12))
+                        #else
+                        CisumGlassSurface(in: Capsule(style: .continuous))
+                        #endif
+                    }
                 }
                 .contentShape(Capsule())
         }

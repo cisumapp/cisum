@@ -6,7 +6,7 @@
 //  View bodies are byte-identical to before the split.
 //
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import SwiftUI
 
 struct PlainLyricsView: View {

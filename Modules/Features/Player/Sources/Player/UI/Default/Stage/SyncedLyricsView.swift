@@ -6,7 +6,7 @@
 //  View bodies are byte-identical to before the split.
 //
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import Models
 import SwiftUI
 
@@ -79,7 +79,7 @@ struct LyricLineView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             sung(line.syllables ?? (isActive ? Self.estimatedSyllables(line.text, start: line.timestamp, gap: gapToNext) : nil), fallback: line.text, dimmed: 1)
-                .font(artwork ? .system(size: 32, weight: .bold) : .system(size: 34, weight: .heavy, design: .rounded))
+                .font(mainFont)
             // Backing vocals sit under the line, smaller and quieter, as in Apple Music.
             if let background = line.backgroundSyllables, !background.isEmpty {
                 sung(background, fallback: Self.joined(background), dimmed: 0.7)
@@ -102,6 +102,15 @@ struct LyricLineView: View {
         }
         .animation(.spring(response: 0.6, dampingFraction: 0.75), value: isActive)
         .animation(.spring(response: 0.6, dampingFraction: 0.75), value: distance)
+    }
+
+    /// The Mac panel is a ~360 pt column beside the content, so lines run smaller than the full-screen iOS player.
+    private var mainFont: Font {
+        #if os(macOS)
+        .system(size: 26, weight: .bold, design: .rounded)
+        #else
+        artwork ? .system(size: 32, weight: .bold) : .system(size: 34, weight: .heavy, design: .rounded)
+        #endif
     }
 
     /// Syllables filling as they are sung on the active line; plain text everywhere else.

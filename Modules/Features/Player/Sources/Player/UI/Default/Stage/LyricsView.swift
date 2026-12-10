@@ -6,7 +6,7 @@
 //  View bodies are byte-identical to before the split.
 //
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import Aesthetics
 import SwiftUI
 
@@ -44,6 +44,26 @@ struct LyricsView: View {
 
 /// Stands in for the lyrics while they load: the same left-aligned, widely spaced lines, shimmering,
 /// fading out towards the edges like the real lyrics do.
+/// A fraction of the available width. `containerRelativeFrame` resolves against the window on
+/// macOS, where the lyrics sit in a narrow panel, so the Mac measures its own container.
+private struct SkeletonLineWidth: ViewModifier {
+    let fraction: CGFloat
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .mask(alignment: .leading) {
+                GeometryReader { proxy in
+                    Rectangle().frame(width: proxy.size.width * fraction)
+                }
+            }
+        #else
+        content.containerRelativeFrame(.horizontal) { width, _ in width * fraction }
+        #endif
+    }
+}
+
 private struct LyricsSkeleton: View {
     private static let widths: [CGFloat] = [0.92, 0.7, 0.84, 0.5, 0.88, 0.64, 0.78, 0.56]
 
@@ -51,7 +71,7 @@ private struct LyricsSkeleton: View {
         VStack(alignment: .leading, spacing: 28) {
             ForEach(Self.widths.indices, id: \.self) { index in
                 SkeletonBox(cornerRadius: 10)
-                    .containerRelativeFrame(.horizontal) { width, _ in width * Self.widths[index] }
+                    .modifier(SkeletonLineWidth(fraction: Self.widths[index]))
                     .frame(height: 30)
                     .opacity(index == 0 ? 1 : 1 - Double(index) * 0.08)
             }
