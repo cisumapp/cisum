@@ -309,7 +309,7 @@ private struct AirPlayPicker: View {
 
 /// A full-width bar with the times under it. Reads `currentTime` itself, so only this re-renders
 /// at its rate.
-private struct PanelProgress: View {
+struct PanelProgress: View {
     @Environment(PlayerViewModel.self) private var player
     @Environment(ProgressState.self) private var progress
     @State private var dragFraction: Double?
@@ -351,7 +351,7 @@ private struct PanelProgress: View {
         }
     }
 
-    private static func time(_ seconds: Double) -> String {
+    static func time(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0 else { return "0:00" }
         let total = Int(seconds.rounded())
         return "\(total / 60):\(String(format: "%02d", total % 60))"

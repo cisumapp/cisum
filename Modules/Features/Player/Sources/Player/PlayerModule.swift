@@ -138,6 +138,17 @@ public final class PlayerModule {
         viewModel.showsSidePanel
     }
 
+    /// The full-window disc player, drawn above everything while `showsDiscPlayer` is on.
+    public func discPlayer() -> some View {
+        #if os(iOS)
+        EmptyView()
+        #elseif os(macOS)
+        DiscPlayer()
+            .environment(viewModel)
+            .environment(viewModel.progress)
+        #endif
+    }
+
     public func nowPlayingPanel() -> some View {
         #if os(iOS)
         EmptyView()

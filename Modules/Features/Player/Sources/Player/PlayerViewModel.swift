@@ -46,6 +46,9 @@ public final class PlayerViewModel: PlaybackCommands {
     /// The Mac's side player is open. It replaces the floating transport, and `nowPlayingMode`
     /// picks what it shows. iOS has a full-screen player instead and never reads this.
     public var showsSidePanel = false
+
+    /// The Mac's full-window disc player is open, over everything. iOS never reads this.
+    public var showsDiscPlayer = false
     private let engine: PlaybackEngine
     private let resolver: PlaybackResolver
     private var nowPlayingCenter: NowPlayingCenter?

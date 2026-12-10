@@ -340,6 +340,10 @@ public final class cisumModule {
         player.nowPlayingPanel()
     }
 
+    public func discPlayer() -> some View {
+        player.discPlayer()
+    }
+
     /// The rotating record behind the macOS content.
     public func vinylBackdrop(leadingInset: CGFloat = 0) -> some View {
         player.vinylBackdrop(leadingInset: leadingInset)

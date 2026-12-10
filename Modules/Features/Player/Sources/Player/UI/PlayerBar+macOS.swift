@@ -224,6 +224,10 @@ public struct PlayerBar: View {
                 transportButton("list.bullet", help: "Queue", size: 13, isActive: false) {
                     toggle(.queue)
                 }
+                transportButton("arrow.up.left.and.arrow.down.right", help: "Full Window Player", size: 12, isActive: false) {
+                    withAnimation(.easeOut(duration: 0.3)) { playerViewModel.showsDiscPlayer = true }
+                }
+                .disabled(playerViewModel.currentTitle.isEmpty)
             }
         }
     }

@@ -289,6 +289,7 @@ public struct RootView: View {
                 }
             }
         )
+        cisum.discPlayer()
         }
         // The window is created with `fullSizeContentView`, so its content view spans the
         // full window — but AppKit still lays views out against the window's *content layout
