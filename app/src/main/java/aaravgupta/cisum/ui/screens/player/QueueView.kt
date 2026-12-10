@@ -139,7 +139,8 @@ private fun ReorderableRow(
         dismiss,
         enableDismissFromStartToEnd = false,
         backgroundContent = {
-            Box(Modifier.fillMaxSize().background(Color(0xFFFF3B30)).padding(end = 20.dp), contentAlignment = Alignment.CenterEnd) {
+            // The rows are transparent over the player, so the red may only exist while swiping.
+            if (dismiss.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(Modifier.fillMaxSize().background(Color(0xFFFF3B30)).padding(end = 20.dp), contentAlignment = Alignment.CenterEnd) {
                 Text("Delete", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         },

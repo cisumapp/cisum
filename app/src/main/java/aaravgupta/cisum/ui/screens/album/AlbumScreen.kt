@@ -71,8 +71,12 @@ class AlbumViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val found = runCatching { SwiftCatalog.searchSongs("$title $artist") }.getOrDefault(emptyList())
-            _tracks.value = found.filter { it.album.equals(title, ignoreCase = true) }.distinctBy { it.id }
+            val firstArtist = artist.substringBefore(',').substringBefore('&').trim()
+            val found = runCatching { SwiftCatalog.searchSongs("$title $firstArtist") }.getOrDefault(emptyList())
+            // YouTube names one album several ways: "Half Girlfriend", "Half Girlfriend (Original
+            // Motion Picture Soundtrack)". Compare without bracketed suffixes or case.
+            val key = title.albumKey()
+            _tracks.value = found.filter { it.album?.albumKey() == key }.distinctBy { it.id }
         }
     }
 
@@ -82,6 +86,8 @@ class AlbumViewModel @Inject constructor(
         playback.play(if (shuffled) queue.first() else list[index], queue)
     }
 }
+
+internal fun String.albumKey() = replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "").trim().lowercase()
 
 /** AlbumView.swift: palette page, cover hero, Play (160×48) and Shuffle (48) buttons, numbered rows. */
 @Composable
