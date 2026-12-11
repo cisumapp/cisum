@@ -159,7 +159,8 @@ public final class PlaybackEngine {
     /// and logs the summary at the first audible frame.
     /// `cacheKey` (`AudioCache.key(for:)`) routes the bytes through the disk cache; `nil` streams
     /// straight from the URL.
-    public func play(_ stream: SourceStream, cacheKey: String? = nil, trace: PlaybackStartTrace? = nil) {
+    /// `startAt` resumes a track part-way, for a fallback that replaces a stream that died mid-play.
+    public func play(_ stream: SourceStream, cacheKey: String? = nil, trace: PlaybackStartTrace? = nil, startAt: Double = 0) {
         // The prepared track stays: if it is still next, the view model leaves it; if not, it is
         // replaced as soon as the queue says what is.
         finishFade(quickly: true)
@@ -173,6 +174,10 @@ public final class PlaybackEngine {
         trace?.detail(Equalizer.shared.isEnabled ? "eq=tap" : "eq=off")
 
         player.replaceCurrentItem(with: item)
+        if startAt > 0 {
+            player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            progress.currentTime = startAt
+        }
         // Every byte is on disk: skip AVPlayer's buffering-rate evaluation, measured at ~320 ms
         // between ready and the first audible frame on a cache hit.
         if cache == "hit" {
@@ -242,8 +247,14 @@ public final class PlaybackEngine {
     }
 
     private func item(for stream: SourceStream, cacheKey: String?) -> AVPlayerItem {
+        let owner = WeakItem()
         let asset = if let cacheKey {
-            AudioCache.shared.asset(for: stream, key: cacheKey)
+            AudioCache.shared.asset(for: stream, key: cacheKey, onRefused: { [weak self, owner] in
+                Task { @MainActor in
+                    guard let self, let item = owner.item else { return }
+                    self.rangeRefused(item)
+                }
+            })
         } else if stream.headers.isEmpty {
             AVURLAsset(url: stream.url)
         } else {
@@ -251,6 +262,7 @@ public final class PlaybackEngine {
         }
 
         let item = AVPlayerItem(asset: asset)
+        owner.item = item
         // A small target gets audio out sooner: on device a fresh item sat 1.4 s in
         // `WaitingWhileEvaluatingBufferingRate` before playing (Logging trace). Once the clock moves the
         // target goes back to the system default, so the rest of the track buffers deeply instead of
@@ -268,6 +280,21 @@ public final class PlaybackEngine {
             Task { await Equalizer.shared.attach(to: item) }
         }
         return item
+    }
+
+    /// Items whose file the server refused while they were not the current one (the idle deck).
+    private var refusedItems = Set<ObjectIdentifier>()
+
+    /// The server refused a later range of the current item's file. Playing on would end in a stall at
+    /// the end of the buffered part, so this is a failure now, carrying where it happened.
+    private func rangeRefused(_ item: AVPlayerItem) {
+        guard isCurrent(item) else {
+            refusedItems.insert(ObjectIdentifier(item))
+            return
+        }
+        let position = player.currentTime().seconds
+        PerfLog.warning("[CACHE] '\(currentTitle)': the server refuses the rest of this file (playing at \(String(format: "%.1f", position)) s); falling back")
+        onPlaybackFailed?(PlaybackError.rangeRefused(at: position.isFinite ? position : 0))
     }
 
     /// Where an item stops: the service's stated length when it gave one, else the file's own.
@@ -387,6 +414,8 @@ public final class PlaybackEngine {
         startTrace = trace
         currentTitle = preparedTitle
         watchFirstFrame()
+        // Refused while it was still the idle deck: it was not current then, so say so now.
+        if refusedItems.remove(ObjectIdentifier(next)) != nil { rangeRefused(next) }
 
         fadingOut = outgoing
         guard fade > 0 else {
@@ -832,12 +861,20 @@ enum PlaybackItemScope {
     }
 }
 
+/// Lets the cache loader's refusal callback find the item it belongs to, which is made after the asset.
+private final class WeakItem: @unchecked Sendable {
+    weak var item: AVPlayerItem?
+}
+
 public enum PlaybackError: Error, LocalizedError {
     case unknown
+    /// The server served the start of the file and refuses the rest, from `at` seconds on.
+    case rangeRefused(at: Double)
 
     public var errorDescription: String? {
         switch self {
         case .unknown: "Playback failed for an unknown reason."
+        case .rangeRefused: "The server stopped serving this stream part-way through."
         }
     }
 }

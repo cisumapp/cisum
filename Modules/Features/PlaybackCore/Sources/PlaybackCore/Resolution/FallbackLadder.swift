@@ -60,6 +60,11 @@ public struct FallbackLadder: Sendable {
         startedFrom = candidates.first
     }
 
+    /// The next fallback without taking it.
+    public func peekNext() -> PlaybackCandidate? {
+        remaining.first
+    }
+
     /// The next fallback to try, or `nil` when the ladder is exhausted.
     public mutating func next() -> PlaybackCandidate? {
         guard !remaining.isEmpty else { return nil }

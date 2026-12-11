@@ -245,6 +245,7 @@ public final class PlayerViewModel: PlaybackCommands {
                 trace.detail("\(selected.sourceID) \(selected.transportClass)")
                 AudioSession.activate()
                 let cacheKey = AudioCache.key(for: selected)
+                playingCandidate = selected
                 engine.play(selected.stream, cacheKey: cacheKey, trace: trace)
                 TrackAnalysisLibrary.shared.register(ref, cacheKey: cacheKey)
                 didStartPlaying(ref, selected: selected, requestID: generation)
@@ -340,11 +341,11 @@ public final class PlayerViewModel: PlaybackCommands {
         engine.onPlaybackEnded = { [weak self] in
             self?.skipToNext()
         }
-        engine.onPlaybackFailed = { [weak self] _ in
+        engine.onPlaybackFailed = { [weak self] error in
             // A failure here is overwhelmingly an expired CDN URL rather than a dead track, so the
             // right response is to drop the cached URL and try the same ref again. Advancing the
             // queue on the first failure is what made tracks appear to skip themselves.
-            self?.retryCurrentAfterFailure()
+            self?.retryCurrentAfterFailure(error)
         }
         engine.onReadyForPlayback = { [weak self] item in
             guard let self else { return }
@@ -383,8 +384,29 @@ public final class PlayerViewModel: PlaybackCommands {
     /// Owns both the fallback order and the termination condition; see `FallbackLadder`.
     private var ladder = FallbackLadder()
 
-    private func retryCurrentAfterFailure() {
+    /// The candidate playing now, so a refused range can skip the others signed by the same client.
+    private var playingCandidate: PlaybackCandidate?
+
+    /// The InnerTube client that signed a googlevideo URL (its `c` parameter).
+    private static func signingClient(_ candidate: PlaybackCandidate) -> String? {
+        URLComponents(url: candidate.stream.url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "c" }?.value
+    }
+
+    private func retryCurrentAfterFailure(_ error: Error) {
         guard let ref = nowPlaying.ref else { return }
+
+        // A stream that served its start and refused the rest is capped for every direct URL the same
+        // client signed, so those are skipped: the next one would play a minute and die the same way.
+        // The fallback resumes where the refusal happened instead of starting the track over.
+        var resumeAt = 0.0
+        if case let PlaybackError.rangeRefused(at) = error {
+            resumeAt = at
+            if let failed = playingCandidate, let client = Self.signingClient(failed) {
+                while let peeked = ladder.peekNext(), peeked.stream.kind == .direct, Self.signingClient(peeked) == client {
+                    _ = ladder.next()
+                }
+            }
+        }
 
         // A failure that arrives before this request has resolved belongs to the item being
         // replaced: `PlaybackEngine` keeps the outgoing item until the new one is ready, and its
@@ -405,7 +427,8 @@ public final class PlayerViewModel: PlaybackCommands {
             let trace = PlaybackStartTrace(title: ref.title)
             trace.detail("fallback \(next.sourceID) \(next.transportClass)")
             let cacheKey = AudioCache.key(for: next)
-            engine.play(next.stream, cacheKey: cacheKey, trace: trace)
+            playingCandidate = next
+            engine.play(next.stream, cacheKey: cacheKey, trace: trace, startAt: resumeAt)
             TrackAnalysisLibrary.shared.register(ref, cacheKey: cacheKey)
             nowPlaying.reportedStreamDuration = PlaybackTimeline.usable(next.stream.durationSeconds)
             // The fallback's own metadata is what describes playback now — not the candidate that

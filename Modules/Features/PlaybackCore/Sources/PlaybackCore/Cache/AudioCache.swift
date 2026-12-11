@@ -58,7 +58,12 @@ public final class AudioCache: Sendable {
     }
 
     /// An asset for `stream` served through the cache under `key`.
-    public func asset(for stream: SourceStream, key: String) -> AVURLAsset {
+    ///
+    /// `onRefused` runs once if the server answers a range with HTTP 403 after the asset was made. A
+    /// stream can serve its first chunk and refuse every later one (googlevideo caps some URLs at
+    /// about a fifth of the file); AVPlayer plays what it has buffered and then stalls without ever
+    /// reporting a failure, so the loader says so itself.
+    public func asset(for stream: SourceStream, key: String, onRefused: (@Sendable () -> Void)? = nil) -> AVURLAsset {
         recentKeys.withLock { keys in
             keys.removeAll { $0 == key }
             keys.append(key)
@@ -69,7 +74,7 @@ public final class AudioCache: Sendable {
         components.host = "audio"
         components.path = "/" + AudioCacheStore.fileName(for: key)
         let asset = AVURLAsset(url: components.url!)
-        let loader = AudioCacheLoader(key: key, stream: stream, store: store)
+        let loader = AudioCacheLoader(key: key, stream: stream, store: store, onRefused: onRefused)
         asset.resourceLoader.setDelegate(loader, queue: AudioCacheLoader.queue)
         // The resource loader holds its delegate weakly: the asset keeps it alive instead.
         objc_setAssociatedObject(asset, &AudioCacheLoader.associationKey, loader, .OBJC_ASSOCIATION_RETAIN)
@@ -316,12 +321,15 @@ final class AudioCacheLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     let key: String
     let stream: SourceStream
     let store: AudioCacheStore
+    private let onRefused: (@Sendable () -> Void)?
+    private let reportedRefusal = OSAllocatedUnfairLock(initialState: false)
     private let tasks = OSAllocatedUnfairLock(initialState: [ObjectIdentifier: Task<Void, Never>]())
 
-    init(key: String, stream: SourceStream, store: AudioCacheStore) {
+    init(key: String, stream: SourceStream, store: AudioCacheStore, onRefused: (@Sendable () -> Void)? = nil) {
         self.key = key
         self.stream = stream
         self.store = store
+        self.onRefused = onRefused
     }
 
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
@@ -378,6 +386,8 @@ final class AudioCacheLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         } catch {
             PerfLog.error("[CACHE] request failed after \(PlaybackStartTrace.ms(ContinuousClock.now - began)) ms (\(AudioCacheStore.label(key))): \(error.localizedDescription)")
             request.finishLoading(with: error)
+            let status = (error as NSError).userInfo["status"] as? Int
+            if status == 403, !reportedRefusal.withLock({ let was = $0; $0 = true; return was }) { onRefused?() }
         }
     }
 }
