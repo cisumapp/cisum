@@ -73,24 +73,7 @@ public struct PlayerBar: View {
     /// the same key as the sidebar. The hairline is what separates the bar from what is behind
     /// it once the scrim has flattened the glass's own highlight.
     private var surface: some View {
-        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-        return // Dark material, not Liquid Glass: `glassEffect` (plain or tinted) resolved to a light grey
-        // here, which washed out the white text on it.
-        shape.fill(.ultraThinMaterial)
-            .environment(\.colorScheme, .dark)
-        .overlay {
-            shape.fill(Color.black.opacity(0.2))
-        }
-        .overlay {
-            shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
-        }
-        // Glass catches light along its top edge.
-        .overlay {
-            shape.strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.25), .clear], startPoint: .top, endPoint: .center),
-                lineWidth: 1
-            )
-        }
+        MacGlassSurface(in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
     }
 
     private var savableTrack: SavableTrack { playerViewModel.savableTrack }

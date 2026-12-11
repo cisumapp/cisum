@@ -418,29 +418,16 @@ public struct RootView: View {
     /// being brighter than it.
     @ViewBuilder
     private var sidebarMaterial: some View {
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: Self.sidebarCornerRadius,
-            bottomLeadingRadius: Self.sidebarCornerRadius,
-            bottomTrailingRadius: Self.sidebarCornerRadius,
-            topTrailingRadius: Self.sidebarCornerRadius,
-            style: .continuous
+        MacGlassSurface(
+            in: UnevenRoundedRectangle(
+                topLeadingRadius: Self.sidebarCornerRadius,
+                bottomLeadingRadius: Self.sidebarCornerRadius,
+                bottomTrailingRadius: Self.sidebarCornerRadius,
+                topTrailingRadius: Self.sidebarCornerRadius,
+                style: .continuous
+            ),
+            scrim: Self.sidebarScrimOpacity
         )
-        // Dark material, not Liquid Glass: `glassEffect` (plain or tinted) resolved to a light grey
-        // here, which washed out the white text on it.
-        shape.fill(.ultraThinMaterial)
-            .environment(\.colorScheme, .dark)
-        .overlay {
-            shape.fill(Color.black.opacity(Self.sidebarScrimOpacity))
-        }
-        .overlay {
-            shape.fill(LinearGradient(colors: [.white.opacity(0.06), .clear], startPoint: .top, endPoint: .bottom))
-        }
-        // `glassEffect` draws its own highlight, but the scrim above sits on top of it, so the
-        // leading edge would otherwise lose the one cue that separates the panel from the
-        // canvas it floats over.
-        .overlay {
-            shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
-        }
     }
 
     /// How far the canvas colour is laid over the sidebar's material.
@@ -452,15 +439,9 @@ public struct RootView: View {
     // grey against the design's near-black sidebar.
     private static let sidebarScrimOpacity: Double = 0.15
 
-    /// Corner radius of the window itself. macOS 26 and later fix it (no custom radius any
-    /// more), so the surfaces inside have to match it rather than the other way round.
-    /// Measured from the window's alpha channel on macOS 27 (titled, full-size content, no
-    /// toolbar): the curve fits a 16pt continuous corner.
-    private static let windowCornerRadius: CGFloat = 16
-
-    /// Corner radius of the floating sidebar: concentric with the window corner, so the gap
-    /// between the two edges stays the same width all the way round the bend.
-    private static let sidebarCornerRadius: CGFloat = windowCornerRadius - MacSplitView.sidebarMargin
+    /// Corner radius of the floating sidebar: concentric with the window corner (see
+    /// `MacWindowMetrics`).
+    private static let sidebarCornerRadius: CGFloat = MacWindowMetrics.surfaceCornerRadius
 
     /// Trailing edge of the traffic lights, measured from the sidebar's leading edge: the
     /// 14pt inset plus three 12pt buttons and two 8pt gaps. `WindowDragRegion` starts here so
@@ -487,6 +468,10 @@ public struct RootView: View {
                 }
                 .environment(\.isDynamicPlayerExpanded, isDynamicPlayerExpanded)
                 .usingRouter(cisum.router)
+                // The side player takes the trailing edge. A safe-area inset, not padding on the
+                // whole column, so the page's own background keeps running under the panel
+                // instead of being pushed in with the content.
+                .modifier(SidePanelSafeInset(cisum: cisum))
                 // Content starts below the chrome and scrolls up under it. A safe-area inset
                 // rather than content margins: margins reach every nested scroll view, which
                 // would push each horizontal shelf down by the same amount.
@@ -516,6 +501,7 @@ public struct RootView: View {
             // covered.
             ChromeDragStrip()
                 .frame(height: Self.chromeTop)
+                .modifier(SidePanelPadding(cisum: cisum))
 
             VStack(spacing: 14) {
                 cisum.playerBar()
@@ -524,17 +510,17 @@ public struct RootView: View {
             // The design's bar sits low enough that the record's rim shows above it.
             .padding(.top, Self.chromeTop)
             .padding(.horizontal, 36)
+            .modifier(SidePanelPadding(cisum: cisum))
 
             spotifyBackgroundRefresh
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The side player takes the trailing edge for its whole height; the content and its
-        // chrome keep the rest.
-        .modifier(SidePanelInset(cisum: cisum))
+        // chrome keep the rest (see `SidePanelPadding` and `SidePanelSafeInset`).
         .overlay(alignment: .trailing) {
             cisum.nowPlayingPanel()
-                .padding(.vertical, 10)
-                .padding(.trailing, 10)
+                .padding(.vertical, MacWindowMetrics.surfaceInset)
+                .padding(.trailing, MacWindowMetrics.surfaceInset)
         }
         // The whole column, chrome included: it is its own hosting controller and inherits none of
         // RootView's environment, so the player bar's "…" had the no-op router and Equalizer did
@@ -708,26 +694,7 @@ public struct RootView: View {
     }
 
     private var navigationPillSurface: some View {
-        let shape = Capsule(style: .continuous)
-        return // Dark material, not Liquid Glass: `glassEffect` (plain or tinted) resolved to a light grey
-        // here, which washed out the white text on it.
-        shape.fill(.ultraThinMaterial)
-            .environment(\.colorScheme, .dark)
-        // Same scrim as the sidebar and the transport, so all three floating surfaces sit at
-        // one key instead of the pill reading lighter than the bar directly above it.
-        .overlay {
-            shape.fill(Color.black.opacity(0.2))
-        }
-        .overlay {
-            shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
-        }
-        // Glass catches light along its top edge.
-        .overlay {
-            shape.strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.25), .clear], startPoint: .top, endPoint: .center),
-                lineWidth: 1
-            )
-        }
+        MacGlassSurface(in: Capsule(style: .continuous))
     }
 
     #endif
@@ -1005,15 +972,35 @@ private struct ZoomCoverBridge: View {
 #endif
 
 #if os(macOS)
-/// Leaves the side player its strip. A view of its own because the detail column is re-hosted only
-/// when the tab changes, so a value read in `RootView`'s body never reaches it; reading it here
-/// does.
-private struct SidePanelInset: ViewModifier {
+/// Width the side player takes from the content column, margins included.
+///
+/// These are views of their own because the detail column is re-hosted only when the tab
+/// changes, so a value read in `RootView`'s body never reaches it; reading it here does.
+@MainActor private func sidePanelInset(_ cisum: cisumModule) -> CGFloat {
+    cisum.showsSidePanel ? NowPlayingPanel.width + 2 * MacWindowMetrics.surfaceInset : 0
+}
+
+/// Leaves the side player its strip, by padding: for the chrome, which must not run under it.
+private struct SidePanelPadding: ViewModifier {
     let cisum: cisumModule
 
     func body(content: Content) -> some View {
         content
-            .padding(.trailing, cisum.showsSidePanel ? NowPlayingPanel.width + 20 : 0)
+            .padding(.trailing, sidePanelInset(cisum))
+            .animation(.spring(duration: 0.35), value: cisum.showsSidePanel)
+    }
+}
+
+/// Leaves the side player its strip, as a safe-area inset: for the page, whose content is kept
+/// out of the strip while its background keeps running under the panel.
+private struct SidePanelSafeInset: ViewModifier {
+    let cisum: cisumModule
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .trailing, spacing: 0) {
+                Color.clear.frame(width: sidePanelInset(cisum))
+            }
             .animation(.spring(duration: 0.35), value: cisum.showsSidePanel)
     }
 }

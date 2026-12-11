@@ -66,7 +66,10 @@ public struct NowPlayingPanel: View {
 
     public static let width: CGFloat = 350
     static let floatingHeight: CGFloat = 590
-    private static let cornerRadius: CGFloat = 22
+    /// Docked, concentric with the window corner; popped out there is no window to match.
+    private var cornerRadius: CGFloat {
+        isFloating ? 22 : MacWindowMetrics.surfaceCornerRadius
+    }
     private static let modeSpring = Animation.spring(response: 0.42, dampingFraction: 1)
 
     private var mode: NowPlayingMode { player.nowPlayingMode }
@@ -98,9 +101,9 @@ public struct NowPlayingPanel: View {
                 // Floating, there is no title bar: drag from the cover, the way a PiP window moves.
                 .modifier(WindowDrag(isEnabled: isFloating))
         }
-        .clipShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
+        .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
