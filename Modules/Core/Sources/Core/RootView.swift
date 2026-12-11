@@ -452,9 +452,15 @@ public struct RootView: View {
     // grey against the design's near-black sidebar.
     private static let sidebarScrimOpacity: Double = 0.15
 
-    /// Corner radius of the floating surfaces. Wide enough to read as a detached panel rather
-    /// than a slightly-softened rectangle, but not so wide that it looks like a sheet.
-    private static let sidebarCornerRadius: CGFloat = 26 - MacSplitView.sidebarMargin
+    /// Corner radius of the window itself. macOS 26 and later fix it (no custom radius any
+    /// more), so the surfaces inside have to match it rather than the other way round.
+    /// Measured from the window's alpha channel on macOS 27 (titled, full-size content, no
+    /// toolbar): the curve fits a 16pt continuous corner.
+    private static let windowCornerRadius: CGFloat = 16
+
+    /// Corner radius of the floating sidebar: concentric with the window corner, so the gap
+    /// between the two edges stays the same width all the way round the bend.
+    private static let sidebarCornerRadius: CGFloat = windowCornerRadius - MacSplitView.sidebarMargin
 
     /// Trailing edge of the traffic lights, measured from the sidebar's leading edge: the
     /// 14pt inset plus three 12pt buttons and two 8pt gaps. `WindowDragRegion` starts here so
