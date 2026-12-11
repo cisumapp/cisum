@@ -21,10 +21,27 @@ private final class HomeFeedCache: Codable, Sendable {
     let loadedContinuationPages: Int
     let seenItemKeys: Set<String>
     let timestamp: Date
+    /// Bumped when the shape or the correctness of what is cached changes, so a file written by
+    /// an older build (for example, chart rows the SDK has since learned to parse) is dropped
+    /// instead of shown until it expires.
+    let version: Int
+
+    private static let currentVersion = 2
 
     private static let cacheFileURL: URL = {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let manager = FileManager.default
+        #if os(macOS)
+        // ~/Documents is the user's own folder, so the app keeps its files in ~/.cisum instead.
+        let directory = manager.homeDirectoryForCurrentUser.appending(path: ".cisum", directoryHint: .isDirectory)
+        try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        if let documents = manager.urls(for: .documentDirectory, in: .userDomainMask).first {
+            try? manager.removeItem(at: documents.appending(path: "home_feed_cache.json"))
+        }
+        return directory.appending(path: "home_feed_cache.json")
+        #else
+        let docs = manager.urls(for: .documentDirectory, in: .userDomainMask)[0]
         return docs.appendingPathComponent("home_feed_cache.json")
+        #endif
     }()
 
     init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date) {
@@ -35,6 +52,7 @@ private final class HomeFeedCache: Codable, Sendable {
         self.loadedContinuationPages = loadedContinuationPages
         self.seenItemKeys = seenItemKeys
         self.timestamp = timestamp
+        self.version = Self.currentVersion
     }
 
     func save() {
@@ -47,7 +65,10 @@ private final class HomeFeedCache: Codable, Sendable {
     static func load() async -> HomeFeedCache? {
         await Task.detached {
             guard let data = try? Data(contentsOf: cacheFileURL) else { return nil }
-            return try? JSONDecoder().decode(HomeFeedCache.self, from: data)
+            guard let cache = try? JSONDecoder().decode(HomeFeedCache.self, from: data),
+                  cache.version == currentVersion
+            else { return nil }
+            return cache
         }.value
     }
 
@@ -97,6 +118,9 @@ final class HomeViewModel {
     var isLoading = false
     var isLoadingMore = false
     var didLoadInitialFeed = false
+    /// When the chart lists and first page were fetched. Loading more pages re-saves the cache but
+    /// must not make that old data look new, or it would never expire.
+    private var feedFetchedAt = Date()
     var errorMessage: String?
     var footerMessage: String?
 
@@ -164,6 +188,7 @@ final class HomeViewModel {
             continuationToken = cache.continuationToken
             loadedContinuationPages = cache.loadedContinuationPages
             seenItemKeys = cache.seenItemKeys
+            feedFetchedAt = cache.timestamp
             isLoading = false
             didLoadInitialFeed = true
             return
@@ -238,6 +263,8 @@ final class HomeViewModel {
             footerMessage = "No more Home pages are available right now."
         }
 
+        feedFetchedAt = Date()
+
         HomeFeedCache(
             topSongs: topSongs,
             trending: trending,
@@ -245,7 +272,7 @@ final class HomeViewModel {
             continuationToken: continuationToken,
             loadedContinuationPages: loadedContinuationPages,
             seenItemKeys: seenItemKeys,
-            timestamp: Date()
+            timestamp: feedFetchedAt
         ).save()
     }
 
@@ -319,7 +346,7 @@ final class HomeViewModel {
                 continuationToken: continuationToken,
                 loadedContinuationPages: loadedContinuationPages,
                 seenItemKeys: seenItemKeys,
-                timestamp: Date()
+                timestamp: feedFetchedAt
             ).save()
         } catch {
             PerfLog.warning("Home: load more failed: \(error.localizedDescription)")

@@ -89,8 +89,12 @@ public struct DiscoverView: View {
             if let cached = await DiscoverCache.load() {
                 sections = cached.sections
                 didLoadInitialSections = true
-            }
-            if !didLoadInitialSections {
+                // Show the cached charts at once, then refresh them if they are old. macOS has
+                // no pull to refresh, so without this a cached page never updated.
+                if Date().timeIntervalSince(cached.timestamp) > DiscoverCache.maxAge {
+                    await loadDiscoverSections(force: true)
+                }
+            } else {
                 await loadDiscoverSections()
             }
         }
@@ -185,6 +189,9 @@ public struct DiscoverView: View {
             lastError = error
         }
 
+        if loadedSections.isEmpty, !sections.isEmpty {
+            return // a failed refresh keeps the charts already on screen
+        }
         sections = loadedSections
         if loadedSections.isEmpty {
             errorMessage = lastError?.localizedDescription ?? "No chart data was returned."
@@ -197,6 +204,13 @@ public struct DiscoverView: View {
 private struct DiscoverCache: Codable {
     let sections: [DiscoverSection]
     let timestamp: Date
+    /// Bumped when what is cached stops being trustworthy (a file written before the SDK parsed
+    /// charts correctly held rows titled "Unknown"), so such a file is dropped, not shown.
+    var version = Self.currentVersion
+
+    private static let currentVersion = 2
+    /// How long cached charts are shown without a refresh behind them.
+    static let maxAge: TimeInterval = 30 * 60
 
     static var cacheFileURL: URL {
         let paths = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
@@ -206,7 +220,10 @@ private struct DiscoverCache: Codable {
     static func load() async -> DiscoverCache? {
         await Task.detached {
             guard let data = try? Data(contentsOf: cacheFileURL) else { return nil }
-            return try? JSONDecoder().decode(DiscoverCache.self, from: data)
+            guard let cache = try? JSONDecoder().decode(DiscoverCache.self, from: data),
+                  cache.version == currentVersion
+            else { return nil }
+            return cache
         }.value
     }
 
