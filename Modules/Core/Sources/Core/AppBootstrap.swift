@@ -21,6 +21,7 @@ import Player
 import Playlists
 import Plugins
 import Profile
+import Rechords
 import Search
 import SwiftData
 import Utilities
@@ -391,6 +392,13 @@ enum AppBootstrap {
         #if canImport(SpotifySDK)
         Task(priority: .utility) { await SpotifyHistoryImport.run(store: listeningHistoryStore) }
         Task(priority: .utility) { await SpotifyWrappedImport.run() }
+        HistoryBackfill.loadWrapped = { await SpotifyWrappedImport.run() }
+        // Tunesimo signs in with the Spotify session cisum already has, so there is no token to paste.
+        TunesimoSignIn.credentials = {
+            guard let sdk = await SpotifySessionCoordinator.restoredSDK(),
+                  let tokens = try? await sdk.auth.currentSessionTokens() else { return nil }
+            return .init(accessToken: tokens.accessToken.value, refreshToken: tokens.refreshToken ?? "", expiresAt: tokens.accessToken.expiresAt)
+        }
         #endif
 
         // Every finished play is kept, so cisum's own listening feeds the station too. Under a

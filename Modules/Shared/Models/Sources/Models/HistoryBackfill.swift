@@ -47,6 +47,10 @@ public enum HistoryBackfill {
     public static let wrappedCacheKey = "rechords.wrapped.cache"
     public static let wrappedStatusKey = "rechords.wrapped.status"
 
+    /// Loads Wrapped now. Set by the app, which owns the Spotify session; Rechords calls it when the
+    /// switch is turned on, since waiting for the next launch left the screen empty.
+    @MainActor public static var loadWrapped: (@MainActor () async -> Void)?
+
     /// Day a history section header names: "Today", "Yesterday", a weekday ("Monday", last 7 days),
     /// or an absolute date ("Dec 1", "1 Dec", "December 1, 2025"). nil for anything else, so an
     /// unrecognised header drops its plays instead of dating them wrong.

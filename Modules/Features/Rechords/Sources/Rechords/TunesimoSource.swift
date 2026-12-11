@@ -1,9 +1,29 @@
 import AirbudsKit
 import Foundation
 import Security
+import Utilities
 
-/// Tunesimo (Airbuds) as a Rechords source. Opt-in: no token in the Keychain means no network call.
-/// Sign-in is pluggable through AirbudsKit's `TokenStorage`; today it is a developer-pasted token.
+/// What Tunesimo needs to sign a user in with their Spotify account.
+public struct TunesimoSpotifyCredentials: Sendable {
+    public let accessToken: String
+    public let refreshToken: String
+    public let expiresAt: Date
+
+    public init(accessToken: String, refreshToken: String, expiresAt: Date) {
+        self.accessToken = accessToken
+        self.refreshToken = refreshToken
+        self.expiresAt = expiresAt
+    }
+}
+
+/// Where the app says how to reach the signed-in Spotify session. Rechords does not own that session.
+public enum TunesimoSignIn {
+    @MainActor public static var credentials: (@MainActor () async -> TunesimoSpotifyCredentials?)?
+}
+
+/// Tunesimo (Airbuds) as a Rechords source. Opt-in: with no Spotify session and no stored token there
+/// is no network call. Tunesimo signs in with the Spotify token cisum already holds, and keeps the
+/// token it answers with in the Keychain through AirbudsKit's `TokenStorage`.
 public struct TunesimoSource: Sendable {
     public struct Result: Sendable {
         public let recap: RechordsRecap?
@@ -16,7 +36,7 @@ public struct TunesimoSource: Sendable {
 
         public var description: String {
             switch self {
-            case let .http(code): code == 401 ? "token rejected (401), paste a fresh one" : "HTTP \(code)"
+            case let .http(code): code == 401 ? "token rejected (401)" : "HTTP \(code)"
             case let .graphQL(messages): "graphQL: \(messages.joined(separator: "; "))"
             }
         }
@@ -46,6 +66,30 @@ public struct TunesimoSource: Sendable {
 
     /// nil when not connected. Tunesimo only serves weekly aggregates (monthly is paywalled), so this is a `.week` recap.
     public func fetchWeek() async throws -> Result? {
+        if try await storage.load() == nil, try await !signInWithSpotify() { return nil }
+        do {
+            return try await requestWeek()
+        } catch SourceError.http(401) {
+            // The stored token expired or was never valid: sign in again once, with a fresh Spotify token.
+            guard try await signInWithSpotify() else { throw SourceError.http(401) }
+            return try await requestWeek()
+        }
+    }
+
+    /// Signs in to Tunesimo with the app's Spotify session. false when there is no session.
+    private func signInWithSpotify() async throws -> Bool {
+        guard let provide = await MainActor.run(body: { TunesimoSignIn.credentials }),
+              let spotify = await provide() else {
+            PerfLog.info("[RECHORDS] Tunesimo: no signed-in Spotify session to sign in with")
+            return false
+        }
+        let expiry = ISO8601DateFormatter().string(from: spotify.expiresAt)
+        try await AirbudsClient(tokenStorage: storage)
+            .signInWithSpotify(accessToken: spotify.accessToken, refreshToken: spotify.refreshToken, expiry: expiry)
+        return true
+    }
+
+    private func requestWeek() async throws -> Result? {
         guard let token = try await storage.load() else { return nil }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"

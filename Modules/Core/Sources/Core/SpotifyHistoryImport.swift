@@ -6,6 +6,20 @@ import Models
 import Profile
 import SpotifySDK
 
+extension SpotifySessionCoordinator {
+    /// The signed-in SDK, once the session has been restored from the Keychain.
+    ///
+    /// These imports start at launch, before the restore has finished, and read `sdk` as nil: Wrapped
+    /// answered "Sign in to Spotify" to a signed-in user. Restoring is idempotent, and a second caller
+    /// that arrives mid-restore waits for it instead of reading an empty session.
+    @MainActor
+    static func restoredSDK() async -> SpotifySDK? {
+        await shared.restoreSessionIfNeeded()
+        for _ in 0 ..< 75 where shared.isRestoringSession { try? await Task.sleep(for: .milliseconds(200)) }
+        return shared.sdk
+    }
+}
+
 enum SpotifyHistoryImport {
     static func plays(from played: [SpotifyPlayedTrack], calendar: Calendar = .current) -> [ImportedPlay] {
         played.map { item in
@@ -29,7 +43,7 @@ enum SpotifyHistoryImport {
     @MainActor @discardableResult
     static func run(store: ListeningHistoryStore) async -> Int {
         guard UserDefaults.standard.bool(forKey: HistoryBackfill.spotifyOptInKey),
-              let sdk = SpotifySessionCoordinator.shared.sdk,
+              let sdk = await SpotifySessionCoordinator.restoredSDK(),
               let played = try? await sdk.restClient.fetchRecentlyPlayed() else { return 0 }
         return await store.importPlays(plays(from: played))
     }
@@ -42,7 +56,7 @@ enum SpotifyWrappedImport {
         let defaults = UserDefaults.standard
         guard defaults.bool(forKey: HistoryBackfill.wrappedOptInKey) else { return }
         func status(_ text: String) { defaults.set(text, forKey: HistoryBackfill.wrappedStatusKey) }
-        guard let sdk = SpotifySessionCoordinator.shared.sdk else { return status("Sign in to Spotify to load Wrapped") }
+        guard let sdk = await SpotifySessionCoordinator.restoredSDK() else { return status("Sign in to Spotify to load Wrapped") }
         do {
             let wrapped = try await sdk.spclient.wrapped()
             guard !wrapped.isEmpty else { return status("Spotify has no Wrapped live right now") }

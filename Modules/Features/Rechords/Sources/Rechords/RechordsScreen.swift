@@ -3,6 +3,7 @@ import Models
 import SpotifySDK
 import SwiftData
 import SwiftUI
+import Utilities
 
 /// The Rechords recap: the animated title with the stats for the chosen period underneath.
 public struct RechordsScreen: View {
@@ -18,8 +19,6 @@ public struct RechordsScreen: View {
     @AppStorage(HistoryBackfill.wrappedCacheKey) private var wrappedCache = Data()
     @AppStorage(HistoryBackfill.wrappedStatusKey) private var wrappedStatus = ""
     #if DEBUG
-    @State private var showDevToken = false
-    @State private var devToken = ""
     @State private var tunesimoStatus = "Tunesimo: not checked"
     #endif
 
@@ -32,6 +31,8 @@ public struct RechordsScreen: View {
                 : "Tunesimo: connected"
             #endif
         } catch {
+            // The error names an HTTP status or a GraphQL message, never a token.
+            PerfLog.warning("[RECHORDS] Tunesimo: \(error)")
             #if DEBUG
             tunesimoStatus = "Tunesimo: \(error)"
             #endif
@@ -82,8 +83,6 @@ public struct RechordsScreen: View {
                     Text("Read from your signed-in accounts when cisum opens. Spotify only keeps your last 50 plays, so open cisum often. Turning a switch off removes what it imported.")
                         .font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
                     #if DEBUG
-                    Button("Connect Tunesimo (dev token)") { showDevToken = true }
-                        .font(.caption).foregroundStyle(RechordsPalette.textSecondary)
                     Text(tunesimoStatus).font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
                     #endif
                 }
@@ -96,28 +95,15 @@ public struct RechordsScreen: View {
         .onChange(of: importYouTube) { _, on in if !on { removeImported(service: "youtube_music") } }
         .onChange(of: importSpotify) { _, on in if !on { removeImported(service: "spotify") } }
         .onChange(of: showWrapped) { _, on in
-            if !on { wrappedCache = Data(); wrappedStatus = "" }
+            if on {
+                wrappedStatus = "Loading Wrapped…"
+                Task { await HistoryBackfill.loadWrapped?() }
+            } else { wrappedCache = Data(); wrappedStatus = "" }
         }
         // Not preferredColorScheme: inside a sheet it flips the whole window dark.
         .environment(\.colorScheme, .dark)
         .task { await refreshTunesimo() }
         .task(id: entries.count) { flashbacks = Flashback.detect(from: entries) }
-        #if DEBUG
-        .alert("Tunesimo token", isPresented: $showDevToken) {
-            SecureField("Bearer token", text: $devToken)
-            Button("Save") {
-                let token = OAuth2Token(accessToken: devToken, refreshToken: "", expiry: "")
-                devToken = ""
-                Task {
-                    do { try await KeychainTunesimoTokenStorage().save(token) } catch { tunesimoStatus = "Tunesimo: save failed (\(error))" }
-                    await refreshTunesimo()
-                }
-            }
-            Button("Cancel", role: .cancel) { devToken = "" }
-        } message: {
-            Text("Stored in the Keychain on this device only.")
-        }
-        #endif
     }
 }
 
