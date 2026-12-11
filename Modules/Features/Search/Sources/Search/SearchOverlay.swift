@@ -66,7 +66,12 @@ public struct SearchOverlayBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
+        #if os(macOS)
+        // As wide as the recent-searches column under it.
+        .frame(width: 420)
+        #else
         .frame(width: 260)
+        #endif
         .cisumGlass(in: RoundedRectangle(cornerRadius: 50, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 50, style: .continuous)

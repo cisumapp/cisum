@@ -60,6 +60,13 @@ public struct SearchView: View {
                         systemImage: "magnifyingglass"
                     )
                 } else {
+                    #if os(macOS)
+                    RecentSearchesColumn(
+                        searches: searchViewModel.recentSearches,
+                        onSelect: { searchViewModel.applySuggestion($0) },
+                        onRemove: { searchViewModel.removeRecentSearch($0) }
+                    )
+                    #else
                     List {
                         Section("Recent Searches") {
                             ForEach(searchViewModel.recentSearches, id: \.self) { recent in
@@ -83,10 +90,6 @@ public struct SearchView: View {
                     .scrollContentBackground(.hidden)
                     .safeAreaPadding(.top)
                     .contentMargins(.bottom, 140)
-                    #if os(macOS)
-                    // The rows and the header otherwise run to the sidebar's edge. A list adds about
-                    // 8 pt of its own, hence the subtraction.
-                    .padding(.horizontal, ResponsiveLayout.pageMargin() - 8)
                     #endif
                 }
 
@@ -374,3 +377,90 @@ public struct SearchView: View {
         }
     }
 }
+
+#if os(macOS)
+/// Recent searches as one centred column, the same width as the search field above it, so the two
+/// read as one block instead of a field floating over a list that runs to the window's edge.
+private struct RecentSearchesColumn: View {
+    static let width: CGFloat = 420
+
+    let searches: [String]
+    let onSelect: (String) -> Void
+    let onRemove: (String) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("Recent Searches")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Clear") { searches.forEach(onRemove) }
+                        .buttonStyle(.cisumPlain)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+
+                ForEach(searches, id: \.self) { recent in
+                    RecentSearchRow(query: recent, onSelect: onSelect, onRemove: onRemove)
+                }
+            }
+            .frame(maxWidth: Self.width)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 20)
+            .padding(.bottom, 140)
+        }
+        .scrollContentBackground(.hidden)
+    }
+}
+
+private struct RecentSearchRow: View {
+    let query: String
+    let onSelect: (String) -> Void
+    let onRemove: (String) -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button {
+            onSelect(query)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "clock")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18)
+                Text(query)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.cisumPlain)
+        .background(isHovering ? Color.white.opacity(0.07) : .clear, in: .rect(cornerRadius: 10, style: .continuous))
+        .overlay(alignment: .trailing) {
+            if isHovering {
+                Button {
+                    onRemove(query)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.cisumPlain)
+                .padding(.trailing, 8)
+                .help("Remove")
+            }
+        }
+        .onHover { isHovering = $0 }
+    }
+}
+#endif
