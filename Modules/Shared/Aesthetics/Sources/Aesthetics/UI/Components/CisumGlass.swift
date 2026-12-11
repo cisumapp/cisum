@@ -62,6 +62,22 @@ public struct CisumGlassSurface<S: InsettableShape>: View {
     }
 
     public var body: some View {
+        #if os(macOS)
+        // On the Mac every glass surface is the shell's: clear glass under a dark tint, so the
+        // sidebar, transport bar, search and menus all read as one material. Small controls over
+        // artwork (`.clear`) stay untinted; they own their contrast.
+        if variant == .regular {
+            MacGlassSurface(in: shape)
+        } else {
+            nativeOrFrosted
+        }
+        #else
+        nativeOrFrosted
+        #endif
+    }
+
+    @ViewBuilder
+    private var nativeOrFrosted: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
             shape.fill(.clear).glassEffect(variant == .clear ? .clear : .regular, in: shape)
         } else {

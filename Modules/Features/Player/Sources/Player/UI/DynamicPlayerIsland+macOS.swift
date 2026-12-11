@@ -74,21 +74,10 @@ fileprivate extension DynamicPlayerIsland {
         }
     }
 
-    @ViewBuilder
     var surface: some View {
-        if #available(macOS 26.0, *) {
-            RoundedRectangle(cornerRadius: isHovering ? 21 : (isLyricsExpanded ? 21 : 50))
-                .fill(.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: isHovering ? 21 : (isLyricsExpanded ? 21 : 50))
-                )
-        } else {
-            RoundedRectangle(
-                cornerRadius: isHovering ? 21 : (isLyricsExpanded ? 21 : 50), style: .circular
-            )
-            .fill(.ultraThinMaterial)
-        }
+        MacGlassSurface(
+            in: RoundedRectangle(cornerRadius: isHovering ? 21 : (isLyricsExpanded ? 21 : 50), style: .continuous)
+        )
     }
 
     @ViewBuilder

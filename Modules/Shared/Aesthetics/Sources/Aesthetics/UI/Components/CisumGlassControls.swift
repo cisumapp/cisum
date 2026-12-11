@@ -210,7 +210,7 @@ public struct CisumGlassSegmented<Value: Hashable>: View {
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .background {
                             if selection == option {
-                                CisumGlassSurface(in: Capsule(style: .continuous))
+                                selectionBackground
                                     .matchedGeometryEffect(id: "selection", in: namespace)
                             }
                         }
@@ -221,6 +221,15 @@ public struct CisumGlassSegmented<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Capsule(style: .continuous).fill(Color.white.opacity(0.08)))
+        .background { track }
     }
+
+    #if os(macOS)
+    // The track is the shell's glass; glass can't sample glass, so the selection is a light fill on it.
+    private var track: some View { MacGlassSurface(in: Capsule(style: .continuous)) }
+    private var selectionBackground: some View { Capsule(style: .continuous).fill(Color.white.opacity(0.16)) }
+    #else
+    private var track: some View { Capsule(style: .continuous).fill(Color.white.opacity(0.08)) }
+    private var selectionBackground: some View { CisumGlassSurface(in: Capsule(style: .continuous)) }
+    #endif
 }
