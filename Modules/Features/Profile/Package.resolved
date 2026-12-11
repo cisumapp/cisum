@@ -1,5 +1,5 @@
 {
-  "originHash" : "6219f83c16f8f68c09d640c94912b30367895e2e54276fddf5574d143f524c40",
+  "originHash" : "75096b649f339e4792fbf9637535dc6d621f1da12656057bcb355893dec3af13",
   "pins" : [
     {
       "identity" : "clerk-ios",
@@ -8,24 +8,6 @@
       "state" : {
         "revision" : "76bbbe374f3aa49f1dde793d9a465864b3c03d9d",
         "version" : "1.2.3"
-      }
-    },
-    {
-      "identity" : "ffmpeg-kit-spm",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/tylerjonesio/ffmpeg-kit-spm.git",
-      "state" : {
-        "revision" : "b3a2c365e89c5ec8fdc0debd7b7030152b572620",
-        "version" : "5.1.2"
-      }
-    },
-    {
-      "identity" : "javascriptkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftwasm/JavaScriptKit.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "fba3be0d4647583b139a8a0af0e187ab97855713"
       }
     },
     {
@@ -62,6 +44,15 @@
       "state" : {
         "revision" : "750dc1cf8a06a9cf2e0dc8f1fe26c9c531a7da5b",
         "version" : "3.60.0"
+      }
+    },
+    {
+      "identity" : "settingskit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Aeastr/SettingsKit.git",
+      "state" : {
+        "revision" : "fd19f2df9ebfaa7cd78f514ac100997936943eb0",
+        "version" : "4.0.0"
       }
     },
     {
@@ -116,24 +107,6 @@
       "state" : {
         "revision" : "db774a277f60063a32d854f2980299caf06da041",
         "version" : "1.6.0"
-      }
-    },
-    {
-      "identity" : "swift-java-jni-core",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-java-jni-core",
-      "state" : {
-        "revision" : "b440a0be98381550cf189c903782e817619ffa05",
-        "version" : "0.5.1"
-      }
-    },
-    {
-      "identity" : "swift-syntax",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-syntax",
-      "state" : {
-        "revision" : "79e4b74a295b6eb74a8b585e3a39d29e70c1dbd1",
-        "version" : "603.0.2"
       }
     },
     {

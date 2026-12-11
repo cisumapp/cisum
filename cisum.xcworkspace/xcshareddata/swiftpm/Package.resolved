@@ -1,5 +1,5 @@
 {
-  "originHash" : "5e390ca22293d7a43f75eb966852efe6c691c7ddaacc7f4451466c5ad9312119",
+  "originHash" : "6bfef1d22f2753ea3485c74533159f599421094566b239d873737e9f580c3321",
   "pins" : [
     {
       "identity" : "clerk-ios",
@@ -44,6 +44,15 @@
       "state" : {
         "revision" : "750dc1cf8a06a9cf2e0dc8f1fe26c9c531a7da5b",
         "version" : "3.60.0"
+      }
+    },
+    {
+      "identity" : "settingskit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Aeastr/SettingsKit.git",
+      "state" : {
+        "revision" : "fd19f2df9ebfaa7cd78f514ac100997936943eb0",
+        "version" : "4.0.0"
       }
     },
     {

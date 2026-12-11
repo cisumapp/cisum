@@ -33,7 +33,11 @@ public final class ProfileModule {
     }
 
     public var settingsView: some View {
-        SettingsView()
+        settingsView(layout: .embedded)
+    }
+
+    public func settingsView(layout: SettingsLayout) -> some View {
+        SettingsView(layout: layout)
             .environment(prefetchSettings)
             .environment(networkMonitor)
             .environment(playbackControlSettings)

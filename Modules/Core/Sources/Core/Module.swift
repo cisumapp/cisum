@@ -205,16 +205,11 @@ public final class cisumModule {
         profile.settingsView
     }
 
-    /// The Mac's Settings window is its own scene with no navigation stack, so the rows that push
-    /// (Player Appearance, Equalizer) were disabled. This gives it one.
+    /// The Mac's Settings window: a sidebar of pages beside the selected one. SettingsKit keeps its
+    /// own navigation, so it needs no stack from here.
     public var settingsWindowView: some View {
-        NavigationStack {
-            settingsView
-                .navigationDestination(for: AppRoute.self) { route in
-                    if case .equalizer = route { self.applyEnvironment(to: EqualizerView()) }
-                }
-        }
-        .frame(minWidth: 560, idealWidth: 640, minHeight: 620, idealHeight: 760)
+        profile.settingsView(layout: .sidebar)
+            .frame(minWidth: 720, idealWidth: 820, minHeight: 480, idealHeight: 600)
     }
 
     public var pluginsView: some View {
