@@ -10,8 +10,8 @@
          <ExecutionAction
             ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
             <ActionContent
-               title = "Install Release build to /Applications"
-               scriptText = "# Release builds only: put the fresh app in /Applications. Never relaunches or kills a running copy.&#10;[ &quot;$CONFIGURATION&quot; = &quot;Release&quot; ] || exit 0&#10;[ &quot;$ACTION&quot; = &quot;build&quot; ] || exit 0&#10;APP=&quot;$BUILT_PRODUCTS_DIR/cisum.app&quot;&#10;[ -d &quot;$APP&quot; ] || exit 0&#10;rsync -a --delete &quot;$APP/&quot; /Applications/cisum.app/ &amp;&amp; echo &quot;Installed $APP to /Applications/cisum.app&quot;&#10;">
+               title = "Install build to /Applications"
+               scriptText = "# Any configuration: put the fresh app in /Applications, so a build from Xcode (Debug is what Cmd-B and Cmd-R use) lands there too. Never relaunches or kills a running copy.&#10;[ &quot;$ACTION&quot; = &quot;build&quot; ] || exit 0&#10;APP=&quot;$BUILT_PRODUCTS_DIR/cisum.app&quot;&#10;[ -d &quot;$APP&quot; ] || exit 0&#10;rsync -a --delete &quot;$APP/&quot; /Applications/cisum.app/ &amp;&amp; echo &quot;Installed $APP to /Applications/cisum.app&quot;&#10;">
                <EnvironmentBuildable>
                   <BuildableReference
                      BuildableIdentifier = "primary"
