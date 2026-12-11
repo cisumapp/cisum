@@ -188,6 +188,11 @@ public struct VinylDisk<Content: View>: View {
     /// backdrop and wants it subtle; the macOS band is small and needs the disc legible.
     var grooveOpacity: Double = 0.5
 
+    /// Exposure of the groove texture, -1 to 0. The texture is white on transparent; the macOS
+    /// design (Figma 86:6261) sets the layer's exposure to -100%, which darkens it to a mid grey
+    /// (about -0.45 here), so the grooves read as fine dark rings on a grey record. Left at 0 the texture stays white, as the iOS discs use it.
+    var grooveBrightness: Double = 0
+
     /// Declared last so the trailing closure binds here rather than to `rotation`.
     let content: () -> Content
 
@@ -195,11 +200,13 @@ public struct VinylDisk<Content: View>: View {
         size: CGFloat,
         rotation: Double = 0,
         grooveOpacity: Double = 0.5,
+        grooveBrightness: Double = 0,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.size = size
         self.rotation = rotation
         self.grooveOpacity = grooveOpacity
+        self.grooveBrightness = grooveBrightness
         self.content = content
     }
 
@@ -216,12 +223,17 @@ public struct VinylDisk<Content: View>: View {
 
                 Image.vinylGrooves
                     .resizable()
+                    .interpolation(.high)
+                    .antialiased(true)
                     .scaledToFill()
+                    .brightness(grooveBrightness)
                     .opacity(grooveOpacity)
                     .padding(5)
 
                 Image.vinylOverlay
                     .resizable()
+                    .interpolation(.high)
+                    .antialiased(true)
                     .scaledToFill()
             }
             .rotationEffect(.degrees(rotation))
@@ -230,6 +242,8 @@ public struct VinylDisk<Content: View>: View {
             // and spinning it made the whole disc read as a flat rotating image.
             Image.vinylCenter
                 .resizable()
+                .interpolation(.high)
+                .antialiased(true)
         }
         .frame(width: size, height: size)
     }

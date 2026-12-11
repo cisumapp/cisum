@@ -78,10 +78,12 @@ public struct VinylBackdrop: View {
     @State private var spin = VinylSpin()
 
     private func disc(rotation: Double, side: CGFloat) -> some View {
-        VinylDisk(size: side, rotation: rotation, grooveOpacity: 0.95) {
+        // The design's groove layer: full opacity, exposure -100%, which turns the white texture into
+        // a mid grey (about 55% in sRGB, measured from the design's own render), not black.
+        VinylDisk(size: side, rotation: rotation, grooveOpacity: 1, grooveBrightness: -0.55) {
             // The label area is deliberately empty — this is the "no art" disc. A faint
             // radial tint keeps the spindle from reading as a hole punched in the record.
-            Color.black.opacity(0.85)
+            Color(white: 0.05)
         }
     }
 
