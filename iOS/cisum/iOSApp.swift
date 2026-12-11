@@ -20,6 +20,8 @@ struct iOSApp: App {
 
     init() {
         PerfLog.info("cisum iOS app initializing")
+        // Written by the "ShellScript" build phase: branch@commit, SDK commit, source tree, build time.
+        PerfLog.info("build stamp: \(Bundle.main.object(forInfoDictionaryKey: "CisumBuildStamp") as? String ?? "none (not built by Xcode's script phase)")")
         MainThreadWatchdog.start()
         let timer = PerfLog.start("ios-app-init")
         self.cisum = cisumModule()
