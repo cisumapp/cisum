@@ -10,8 +10,10 @@
 import SwiftUI
 
 struct iOS26TabBar<SelectionValue: Hashable>: View {
+    /// What the bar's implicit spring watches. `dragOffset` is deliberately not here: while the
+    /// finger is down the lens is the finger, so those writes must not be animated (a spring
+    /// there makes it trail). The release springs it explicitly, in `onEnded`.
     private struct AnimationState: Equatable {
-        var dragOffset: CGFloat
         var isActive: Bool
         var activeTab: SelectionValue
         var isKeyboardActive: Bool
@@ -168,7 +170,6 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
 
     private var animationState: AnimationState {
         AnimationState(
-            dragOffset: dragOffset,
             isActive: isActive,
             activeTab: activeTab,
             isKeyboardActive: isKeyboardActive
@@ -199,6 +200,7 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
         visibleTabs: [TabViewData<SelectionValue>]
     ) -> some View {
         let tabCount = CGFloat(max(visibleTabs.count - 1, 0))
+        let lensIndex = Int((dragOffset / max(width, 1)).rounded())
 
         VStack(spacing: 6) {
             Image(systemName: tab.icon)
@@ -216,7 +218,10 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
         .foregroundStyle(activeTab == tab.value ? Color.textPrimary : Color.textSecondary)
         .frame(width: width, height: height)
         // The lens magnifies what sits under it while pressed.
-        .scaleEffect(isActive && !isSearchExpanded && Int((dragOffset / max(width, 1)).rounded()) == visibleTabs.firstIndex(where: { $0.value == tab.value }) ? 1.15 : 1)
+        .scaleEffect(isActive && !isSearchExpanded && lensIndex == visibleTabs.firstIndex(where: { $0.value == tab.value }) ? 1.15 : 1)
+        // The offset is no longer animated, so the magnified tab changing as the lens crosses a
+        // boundary needs its own spring or it would pop.
+        .animation(bouncyAnimation, value: lensIndex)
         .contentShape(.capsule)
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
@@ -236,7 +241,10 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
                     lastDragOffset = nil
                     let landingIndex = Int((dragOffset / width).rounded())
                     if visibleTabs.indices.contains(landingIndex) {
-                        dragOffset = CGFloat(landingIndex) * width
+                        // Release phase: the lens springs to the tab it is over.
+                        withAnimation(bouncyAnimation) {
+                            dragOffset = CGFloat(landingIndex) * width
+                        }
                         // A tap ends this zero-distance drag too; only a scrub onto another
                         // tab writes here, so a tap reaches the selection once (reselect pops).
                         let landing = visibleTabs[landingIndex].value
@@ -251,7 +259,9 @@ struct iOS26TabBar<SelectionValue: Hashable>: View {
                 .onEnded { _ in
                     activeTab = tab.value
                     if let index = visibleTabs.firstIndex(where: { $0.value == activeTab }) {
-                        dragOffset = CGFloat(index) * width
+                        withAnimation(bouncyAnimation) {
+                            dragOffset = CGFloat(index) * width
+                        }
                     }
                 }
         )
