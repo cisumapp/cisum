@@ -69,6 +69,14 @@ public struct MacSplitView: NSViewControllerRepresentable {
         let sidebarHost = NSHostingController(rootView: AnyView(sidebar.ignoresSafeArea(.all)))
         let detailHost = NSHostingController(rootView: AnyView(detail.ignoresSafeArea(.all)))
 
+        // The split view sizes its columns; SwiftUI must not size them back. By default a hosting
+        // controller turns its content's min/ideal/max size into constraints, so a tall page (search
+        // results) rewrote the column's constraints mid layout pass, stretched the window to the
+        // page's height, and in a Release build re-entered the window's constraint pass until AppKit
+        // aborted ("more Update Constraints passes than views"). Columns take the size they are given.
+        sidebarHost.sizingOptions = []
+        detailHost.sizingOptions = []
+
         let split = NSSplitViewController()
         // NSSplitView paints the divider itself (`drawDivider(in:)`), not through the divider
         // view, so clearing that view's layer left a dark line beside the sidebar.
