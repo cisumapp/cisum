@@ -118,6 +118,9 @@ private extension MusicProgressScrubber {
     func label(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 12, weight: .semibold))
+            // Fixed-width digits: the time ticks every second, and proportional ones made the
+            // label (and whatever sits beside it) change width as 1 became 0.
+            .monospacedDigit()
             .contentTransition(.numericText())
     }
 
