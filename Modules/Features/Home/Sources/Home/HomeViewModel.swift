@@ -26,7 +26,9 @@ private final class HomeFeedCache: Codable, Sendable {
     /// instead of shown until it expires.
     let version: Int
 
-    private static let currentVersion = 2
+    // 3: the charts SDK now names artists and reads song/video charts from chart playlists, so feeds
+    // cached with "Unknown / N subscribers" rows are dropped instead of shown for up to six hours.
+    private static let currentVersion = 3
 
     /// Chart region the feed was built for; a cache from another region is not reused. Nil in older caches.
     let region: String?

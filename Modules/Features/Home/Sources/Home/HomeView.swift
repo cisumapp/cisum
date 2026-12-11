@@ -73,13 +73,6 @@ public struct HomeView: View {
                 .padding(.horizontal, ResponsiveLayout.pageMargin())
             #endif
 
-            if viewModel.isLoading, viewModel.items.isEmpty {
-                ProgressView("Loading Home Feed...")
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 16)
-                    .tint(.primary)
-            }
-
             if let errorMessage = viewModel.errorMessage, viewModel.items.isEmpty {
                 ContentUnavailableView(
                     "Unable to Load Home",
@@ -147,6 +140,15 @@ public struct HomeView: View {
                     }
                     .padding(.horizontal, ResponsiveLayout.pageMargin())
                 }
+            }
+
+            // Below the sections, not above them: the feed arriving removes this, and above the
+            // sections that pushed everything already on screen up by the spinner's height.
+            if viewModel.isLoading, viewModel.items.isEmpty {
+                ProgressView("Loading Home Feed...")
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 16)
+                    .tint(.primary)
             }
 
             if viewModel.isLoadingMore {
