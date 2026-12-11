@@ -109,7 +109,7 @@ struct MacSidebar: View {
         }
     }
 
-    private static let libraryRows: [(item: SidebarItem, title: String, symbol: String)] = [
+    static let libraryRows: [(item: SidebarItem, title: String, symbol: String)] = [
         (.tab(.library), "Recently Added", "clock.arrow.circlepath"),
         (.page(.librarySongs), "Songs", "music.note"),
         (.page(.libraryArtists), "Artists", "music.microphone"),
@@ -191,11 +191,18 @@ struct MacSidebar: View {
         }
     }
 
+    private func open(_ item: SidebarItem) {
+        item.show(in: navigationState)
+    }
+}
+
+extension SidebarItem {
     /// Shows the item: a tab at its root, or a Library page or playlist as the only page on the
     /// Library tab's stack, so the back button returns to the Library rather than to whatever
     /// was open before.
-    private func open(_ item: SidebarItem) {
-        switch item {
+    @MainActor
+    func show(in navigationState: NavigationState) {
+        switch self {
         case let .tab(tab):
             navigationState.tabPaths[tab] = NavigationPath()
             navigationState.selectedTab = tab
@@ -206,6 +213,49 @@ struct MacSidebar: View {
             navigationState.tabPaths[.library] = NavigationPath([AppRoute.playlist(id: id)])
             navigationState.selectedTab = .library
         }
+    }
+}
+
+/// The sidebar's destinations as a pop-up menu, for when the sidebar is folded away (⌘S) and its
+/// rows are out of reach. The label is whatever the caller wants to click: the profile button.
+struct SidebarMenu<Label: View>: View {
+    let navigationState: NavigationState
+    let showProfile: () -> Void
+    @ViewBuilder let label: Label
+
+    @Query(sort: \Playlist.updatedAt, order: .reverse) private var playlists: [Playlist]
+
+    var body: some View {
+        Menu {
+            destination(.tab(.search), "Search", "magnifyingglass")
+            destination(.tab(.home), "Home", "house")
+            destination(.tab(.discover), "Discover", "square.grid.2x2")
+            Divider()
+            ForEach(MacSidebar.libraryRows, id: \.title) { row in
+                destination(row.item, row.title, row.symbol)
+            }
+            Divider()
+            destination(.page(.libraryPlaylists), "All Playlists", "music.note.list")
+            ForEach(playlists, id: \.playlistID) { playlist in
+                if playlist.playlistID == PlaylistLibraryStore.savedPlaylistID {
+                    destination(.playlist(playlist.playlistID), "Saved", "star.fill")
+                } else {
+                    destination(.playlist(playlist.playlistID), playlist.title, "music.note.list")
+                }
+            }
+            Divider()
+            Button("Profile", systemImage: "person.crop.circle", action: showProfile)
+        } label: {
+            label
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Go to")
+    }
+
+    private func destination(_ item: SidebarItem, _ title: String, _ symbol: String) -> some View {
+        Button(title, systemImage: symbol) { item.show(in: navigationState) }
     }
 }
 

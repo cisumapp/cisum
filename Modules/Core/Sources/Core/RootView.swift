@@ -281,7 +281,11 @@ public struct RootView: View {
                 // With the sidebar folded away its traffic lights go with it, so they and the
                 // way back to the sidebar move to the content's top-left corner.
                 .overlay(alignment: .topLeading) {
-                    CollapsedSidebarControls(navigationState: navigationState)
+                    CollapsedSidebarControls(
+                        navigationState: navigationState,
+                        profileImageURL: profileImageURL,
+                        showProfile: { cisum.router.navigate(to: .profile) }
+                    )
                 },
             detailKey: navigationState.selectedTab.index,
             isSidebarCollapsed: navigationState.isSidebarCollapsed,
@@ -1064,6 +1068,8 @@ private struct SidebarToggle: View {
 /// controller, and a check made in RootView's body was frozen at its first value.
 private struct CollapsedSidebarControls: View {
     let navigationState: NavigationState
+    let profileImageURL: URL?
+    let showProfile: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -1072,6 +1078,22 @@ private struct CollapsedSidebarControls: View {
                 HStack(spacing: 16) {
                     WindowControls()
                     SidebarToggle(navigationState: navigationState)
+                    // The sidebar's rows are out of reach while it is folded, so the profile
+                    // button opens them as a menu.
+                    SidebarMenu(navigationState: navigationState, showProfile: showProfile) {
+                        Group {
+                            if let profileImageURL {
+                                ArtworkImage(url: profileImageURL, size: 18)
+                            } else {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .resizable()
+                                    .foregroundStyle(Color.cisumSecondaryText)
+                            }
+                        }
+                        .frame(width: 18, height: 18)
+                        .clipShape(.circle)
+                        .contentShape(.circle)
+                    }
                 }
                 .padding(.leading, 14)
                 .padding(.top, 14)
@@ -1091,7 +1113,7 @@ private struct CollapsedSidebarControls: View {
 }
 #endif
 
-
+#if os(macOS)
 /// The drag strip above the player bar. `WindowDragRegion` and `WindowDragGesture` both make the
 /// whole hosting view report itself as draggable, so presses on the side player's buttons started
 /// a window drag instead of clicking. A plain gesture that starts the drag by hand claims only
@@ -1109,3 +1131,4 @@ private struct ChromeDragStrip: View {
             )
     }
 }
+#endif

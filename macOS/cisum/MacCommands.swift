@@ -45,7 +45,7 @@ struct MacCommands: Commands {
                 .keyboardShortcut("u", modifiers: [.command, .option])
             Divider()
             Button("Toggle Sidebar") { cisum.toggleSidebar() }
-                .keyboardShortcut("s", modifiers: [.command, .option])
+                .keyboardShortcut("s", modifiers: .command)
         }
 
         CommandMenu("Go") {
