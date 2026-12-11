@@ -27,9 +27,9 @@ public struct RootView: View {
     /// transitions, so it ignores this — but routing it through `PlayerModule.miniPlayer`
     /// keeps a single entry point that is guaranteed to inject the player environment.
     @Namespace private var playerAnimationNamespace
-    @Namespace private var tabPillNamespace
-    /// The tab the highlight is over while it is being dragged along the pill; nil otherwise.
-    @State private var pillDragTab: TabItem?
+    /// Leading edge of the pill's highlight while it is dragged along the pill, following the
+    /// pointer exactly; nil at rest, when the highlight sits on the selected tab.
+    @State private var pillDragX: CGFloat?
 
     #if os(iOS)
     @State var tabBarVisibility: Visibility = .visible
@@ -655,55 +655,59 @@ public struct RootView: View {
 
     /// One button per tab, with a highlight that slides to the selected one.
     private var tabPill: some View {
-        HStack(spacing: 0) {
-            ForEach(TabItem.allCases, id: \.self) { tab in
-                let isActive = (pillDragTab ?? navigationState.selectedTab) == tab
+        let tabs = Array(TabItem.allCases)
+        let restX = CGFloat(tabs.firstIndex(of: navigationState.selectedTab) ?? 0) * Self.pillTabWidth
+        let maxX = CGFloat(tabs.count - 1) * Self.pillTabWidth
+        // The tab the highlight is over, which is what lights up while it is dragged.
+        let litTab = pillDragX.map { Self.pillTab(atX: $0 + Self.pillTabWidth / 2) } ?? navigationState.selectedTab
+        return HStack(spacing: 0) {
+            ForEach(tabs, id: \.self) { tab in
                 Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
-                        selectTab(tab)
-                    }
+                    withAnimation(Self.pillSpring) { selectTab(tab) }
                 } label: {
                     Image(systemName: Self.pillIcon(for: tab))
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(isActive ? Color.cisumPrimaryText : Color.cisumPrimaryText.opacity(0.7))
+                        .foregroundStyle(litTab == tab ? Color.cisumPrimaryText : Color.cisumPrimaryText.opacity(0.7))
                         .frame(width: Self.pillTabWidth, height: 37)
-                        .background {
-                            if isActive {
-                                Capsule(style: .continuous)
-                                    .fill(Color.white.opacity(0.1))
-                                    .matchedGeometryEffect(id: "tab-highlight", in: tabPillNamespace)
-                            }
-                        }
                         .contentShape(.rect)
                 }
                 .buttonStyle(.cisumPlain)
                 .help(tab.title)
             }
         }
-        // Drag the highlight along the pill and land on the tab under the pointer, as on the iOS
-        // tab bar. Only the highlight moves while dragging: switching the page mid-drag
-        // re-renders the pill and ends the gesture. A minimum distance keeps a click a click.
+        .background(alignment: .leading) {
+            // One capsule moved by offset, not one per tab: dragging sets the offset directly, so
+            // it is the pointer; at rest it springs between tabs, and a selection made elsewhere
+            // (a shortcut, the sidebar) slides it too.
+            Capsule(style: .continuous)
+                .fill(Color.white.opacity(0.1))
+                .frame(width: Self.pillTabWidth, height: 37)
+                .offset(x: pillDragX ?? restX)
+                .animation(Self.pillSpring, value: navigationState.selectedTab)
+        }
+        // Track phase: the highlight is the pointer, with no animation, clamped to the pill's ends.
+        // Release phase: it springs to the tab it is over. Only the highlight moves while dragging;
+        // switching the page mid-drag re-renders the pill and ends the gesture. A minimum distance
+        // keeps a click a click.
         .simultaneousGesture(
             DragGesture(minimumDistance: 4)
                 .onChanged { value in
-                    let tab = Self.pillTab(atX: value.location.x)
-                    guard tab != (pillDragTab ?? navigationState.selectedTab) else { return }
-                    withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
-                        pillDragTab = tab
-                    }
+                    pillDragX = min(max(value.location.x - Self.pillTabWidth / 2, 0), maxX)
                 }
                 .onEnded { value in
                     let tab = Self.pillTab(atX: value.location.x)
-                    pillDragTab = nil
-                    guard tab != navigationState.selectedTab else { return }
-                    withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
-                        selectTab(tab)
+                    withAnimation(Self.pillSpring) {
+                        pillDragX = nil
+                        if tab != navigationState.selectedTab { selectTab(tab) }
                     }
                 }
         )
         .padding(4)
         .background { navigationPillSurface }
     }
+
+    /// No bounce: the pill is small and the move is a selection, not a thrown object.
+    private static let pillSpring = Animation.spring(response: 0.3, dampingFraction: 1)
 
     /// Width of one tab button in the pill.
     private static let pillTabWidth: CGFloat = 60
