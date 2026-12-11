@@ -28,6 +28,8 @@ public struct RootView: View {
     /// keeps a single entry point that is guaranteed to inject the player environment.
     @Namespace private var playerAnimationNamespace
     @Namespace private var tabPillNamespace
+    /// The tab the highlight is over while it is being dragged along the pill; nil otherwise.
+    @State private var pillDragTab: TabItem?
 
     #if os(iOS)
     @State var tabBarVisibility: Visibility = .visible
@@ -651,7 +653,7 @@ public struct RootView: View {
     private var tabPill: some View {
         HStack(spacing: 0) {
             ForEach(TabItem.allCases, id: \.self) { tab in
-                let isActive = navigationState.selectedTab == tab
+                let isActive = (pillDragTab ?? navigationState.selectedTab) == tab
                 Button {
                     withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
                         selectTab(tab)
@@ -660,7 +662,7 @@ public struct RootView: View {
                     Image(systemName: Self.pillIcon(for: tab))
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(isActive ? Color.cisumPrimaryText : Color.cisumPrimaryText.opacity(0.7))
-                        .frame(width: 60, height: 37)
+                        .frame(width: Self.pillTabWidth, height: 37)
                         .background {
                             if isActive {
                                 Capsule(style: .continuous)
@@ -674,8 +676,39 @@ public struct RootView: View {
                 .help(tab.title)
             }
         }
+        // Drag the highlight along the pill and land on the tab under the pointer, as on the iOS
+        // tab bar. Only the highlight moves while dragging: switching the page mid-drag
+        // re-renders the pill and ends the gesture. A minimum distance keeps a click a click.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 4)
+                .onChanged { value in
+                    let tab = Self.pillTab(atX: value.location.x)
+                    guard tab != (pillDragTab ?? navigationState.selectedTab) else { return }
+                    withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
+                        pillDragTab = tab
+                    }
+                }
+                .onEnded { value in
+                    let tab = Self.pillTab(atX: value.location.x)
+                    pillDragTab = nil
+                    guard tab != navigationState.selectedTab else { return }
+                    withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
+                        selectTab(tab)
+                    }
+                }
+        )
         .padding(4)
         .background { navigationPillSurface }
+    }
+
+    /// Width of one tab button in the pill.
+    private static let pillTabWidth: CGFloat = 60
+
+    /// The tab under a point in the pill's own coordinates, clamped to its ends.
+    private static func pillTab(atX x: CGFloat) -> TabItem {
+        let tabs = TabItem.allCases
+        let index = min(max(Int(x / pillTabWidth), 0), tabs.count - 1)
+        return tabs[tabs.index(tabs.startIndex, offsetBy: index)]
     }
 
     /// The design's glyphs for the pill, which are outline symbols unlike the iOS tab bar's.

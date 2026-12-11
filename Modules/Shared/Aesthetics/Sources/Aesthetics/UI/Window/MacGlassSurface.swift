@@ -31,18 +31,21 @@ public enum MacWindowMetrics {
 public struct MacGlassSurface<S: InsettableShape>: View {
     private let shape: S
     private let scrim: Double
+    private let tint: Double
 
     /// - Parameter scrim: how much canvas black is laid over the blur on the fallback path.
     ///   Ignored on macOS 26, where the glass draws its own rim and highlight.
-    public init(in shape: S, scrim: Double = 0.2) {
+    ///   Also the strength of the dark tint on the glass itself (the shell is always dark).
+    public init(in shape: S, scrim: Double = 0.2, tint: Double = 0.35) {
         self.shape = shape
         self.scrim = scrim
+        self.tint = tint
     }
 
     public var body: some View {
         if #available(macOS 26.0, *) {
             Color.clear
-                .glassEffect(.clear, in: shape)
+                .glassEffect(.clear.tint(.black.opacity(tint)), in: shape)
                 .environment(\.colorScheme, .dark)
         } else {
             shape.fill(.ultraThinMaterial)

@@ -60,6 +60,8 @@ struct MacCommands: Commands {
                 .keyboardShortcut("3", modifiers: .command)
             Button("Search") { cisum.showTab(.search) }
                 .keyboardShortcut("f", modifiers: .command)
+            Button("Quick Search") { cisum.focusSearch() }
+                .keyboardShortcut("k", modifiers: .command)
         }
     }
 

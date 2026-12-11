@@ -9,6 +9,7 @@
 #if os(macOS)
 import Aesthetics
 import Player
+import Search
 import SwiftUI
 
 public extension cisumModule {
@@ -19,6 +20,17 @@ public extension cisumModule {
 
     func showTab(_ tab: TabItem) {
         navigationState.selectedTab = tab
+    }
+
+    /// Jumps to Search from anywhere and puts the cursor in its field.
+    func focusSearch() {
+        let wasOnSearch = navigationState.selectedTab == .search
+        navigationState.selectedTab = .search
+        Task { @MainActor in
+            // The field does not exist until the tab has switched.
+            if !wasOnSearch { try? await Task.sleep(for: .milliseconds(200)) }
+            container.appServices.searchOverlayController.present()
+        }
     }
 
     func toggleSidebar() {
