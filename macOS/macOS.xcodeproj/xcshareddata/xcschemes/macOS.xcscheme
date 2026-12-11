@@ -6,6 +6,24 @@
       parallelizeBuildables = "YES"
       buildImplicitDependencies = "YES"
       buildArchitectures = "Automatic">
+      <PostActions>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "Install Release build to /Applications"
+               scriptText = "# Release builds only: put the fresh app in /Applications. Never relaunches or kills a running copy.&#10;[ &quot;$CONFIGURATION&quot; = &quot;Release&quot; ] || exit 0&#10;[ &quot;$ACTION&quot; = &quot;build&quot; ] || exit 0&#10;APP=&quot;$BUILT_PRODUCTS_DIR/cisum.app&quot;&#10;[ -d &quot;$APP&quot; ] || exit 0&#10;rsync -a --delete &quot;$APP/&quot; /Applications/cisum.app/ &amp;&amp; echo &quot;Installed $APP to /Applications/cisum.app&quot;&#10;">
+               <EnvironmentBuildable>
+                  <BuildableReference
+                     BuildableIdentifier = "primary"
+                     BlueprintIdentifier = "772039682F6AAAD500E85D4A"
+                     BuildableName = "cisum.app"
+                     BlueprintName = "cisum"
+                     ReferencedContainer = "container:macOS.xcodeproj">
+                  </BuildableReference>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
+      </PostActions>
       <BuildActionEntries>
          <BuildActionEntry
             buildForTesting = "YES"
