@@ -162,14 +162,12 @@ private extension ArtworkNowPlayingView {
     @ViewBuilder
     var capsule: some View {
         if mode == .artwork {
-            GlassPill(height: 50, spacing: 30, padding: 26, font: Self.rowFont, foreground: .white, clear: true) {
-                SongActionButtons(
-                    title: player.currentTitle,
-                    artist: player.currentArtist,
-                    isExplicit: player.isExplicit,
-                    videoId: player.currentVideoId,
-                    showsPlaylistButton: true
-                )
+            // On iOS 17 and 18 each button lays out about 44 pt wide, so the airy pill (243 pt) is wider
+            // than the slot between the two round buttons (214 pt) and pushed every row of the player
+            // past the screen edge. The tighter one is the same pill with the gaps closed up.
+            ViewThatFits(in: .horizontal) {
+                actionPill(spacing: 30, padding: 26)
+                actionPill(spacing: 8, padding: 14)
             }
         } else {
             Button { show(.artwork) } label: {
@@ -179,6 +177,18 @@ private extension ArtworkNowPlayingView {
             }
             .buttonStyle(MediaPressStyle())
             .accessibilityHint("Shows the artwork")
+        }
+    }
+
+    private func actionPill(spacing: CGFloat, padding: CGFloat) -> some View {
+        GlassPill(height: 50, spacing: spacing, padding: padding, font: Self.rowFont, foreground: .white, clear: true) {
+            SongActionButtons(
+                title: player.currentTitle,
+                artist: player.currentArtist,
+                isExplicit: player.isExplicit,
+                videoId: player.currentVideoId,
+                showsPlaylistButton: true
+            )
         }
     }
 
