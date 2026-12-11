@@ -33,13 +33,13 @@ enum MainWindowFactory {
     /// that shows the transport and a row of the grid below it.
     static let defaultSize = NSSize(width: 1098, height: 690)
 
-    /// Smallest the window is allowed to get, in points.
+    /// Smallest the window is allowed to get, in points: as wide as it opens, so the layout
+    /// is only ever seen at the width it was designed for.
     ///
-    /// Needed because the content is SwiftUI: an `NSHostingController` can report a small
-    /// fitting size early in layout, and `NSWindow` will shrink to fit it. Without a floor the
-    /// window collapsed to 611×98 — 190 (sidebar minimum) + 420 (detail minimum) + the
-    /// divider — which is the split view's smallest legal width and almost no height.
-    static let minimumSize = NSSize(width: 860, height: 560)
+    /// The floor is also a guard. Without it the window collapsed to 611×98 — 190 (sidebar
+    /// minimum) + 420 (detail minimum) + the divider — which is the split view's smallest
+    /// legal width and almost no height.
+    static let minimumSize = NSSize(width: defaultSize.width, height: 560)
 
     static func make(rootView: some View) -> NSWindow {
         let window = NSWindow(
@@ -69,13 +69,19 @@ enum MainWindowFactory {
         // side player's top-bar buttons did nothing.
         window.isMovableByWindowBackground = false
         window.isReleasedWhenClosed = false
-        window.contentMinSize = minimumSize
+        // On a display narrower than the window, the screen is the limit.
+        let screenWidth = NSScreen.main?.visibleFrame.width ?? minimumSize.width
+        window.contentMinSize = NSSize(width: min(minimumSize.width, screenWidth), height: minimumSize.height)
 
         let hosting = NSHostingController(rootView: rootView)
         // The window draws its own chrome (nav pills, sidebar). Left on, SwiftUI copies every page's
         // `.toolbar`, `.searchable` and back button into the empty NSToolbar above, over the traffic
         // lights and the sidebar.
         hosting.sceneBridgingOptions = []
+        // The user sizes the window, not the page. By default the hosting controller resizes the
+        // window to SwiftUI's ideal size, so a tall page (search results) stretched it to the
+        // full height of the screen.
+        hosting.sizingOptions = []
         window.contentViewController = hosting
         applyInitialFrame(to: window)
         return window
