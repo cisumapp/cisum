@@ -58,7 +58,7 @@ Other Android gotchas (from `StreamingKit/AndroidBridge/ANDROID.md`): nothing dr
 main actor on Android, so `@MainActor` view models can't be called from JNI as they are; no
 JavaScriptCore; no `Bundle.module` resources in an APK.
 
-## Decisions needed (Aarav)
+## Decisions (Aarav, 2026-12-14: A, move into cisum, Looper executor)
 
 1. **Persistence for the 17 `@Model` types on Android.**
    - **A (recommended): Swift owns storage everywhere.** Split each model into a `Sendable` value
