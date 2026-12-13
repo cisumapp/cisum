@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 //
 //  Song.swift
 //  Models
@@ -196,3 +197,4 @@ public final class Song {
         )
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 import Foundation
 import SwiftData
 
@@ -17,3 +18,4 @@ public final class QueueStateEntry {
         self.updatedAt = updatedAt
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Android: uses the Apple audio stack (excluded); Media3 counterpart in Kotlin, analysis phase 5
 //
 //  TrackAnalysisLibrary.swift
 //  PlaybackCore
@@ -153,3 +154,4 @@ public final class TrackAnalysisLibrary {
         }
     }
 }
+#endif

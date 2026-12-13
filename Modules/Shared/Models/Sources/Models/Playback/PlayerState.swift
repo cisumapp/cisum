@@ -1,3 +1,4 @@
+#if canImport(SwiftUI) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 //
 //  PlayerState.swift
 //  Models
@@ -190,3 +191,4 @@ public protocol PlaybackCommands: AnyObject, Sendable {
     func previewMix(from: PlayableRef, to: PlayableRef, recipes: Data?)
 }
 
+#endif

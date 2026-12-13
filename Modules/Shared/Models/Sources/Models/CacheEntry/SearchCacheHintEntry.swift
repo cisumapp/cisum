@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 //
 //  SearchCacheHintEntry.swift
 //  Models
@@ -33,3 +34,4 @@ public final class SearchCacheHintEntry {
         self.lastAccessedAt = lastAccessedAt
     }
 }
+#endif

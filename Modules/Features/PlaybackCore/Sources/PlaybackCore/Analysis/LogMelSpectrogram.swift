@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  LogMelSpectrogram.swift
 //  PlaybackCore
@@ -99,3 +100,4 @@ enum LogMelSpectrogram {
         return fb
     }()
 }
+#endif

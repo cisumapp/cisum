@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  PlaybackEngine.swift
 //  Player
@@ -878,3 +879,4 @@ public enum PlaybackError: Error, LocalizedError {
         }
     }
 }
+#endif

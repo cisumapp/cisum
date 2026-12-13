@@ -284,21 +284,34 @@ public enum CisumLink: Equatable, Sendable {
     // MARK: Tracklist codec (JSON → zlib → base64url), with guards
 
     private static func encodeTracks(_ tracks: [SharedSong]) -> String? {
+        #if os(Android)
+        guard let json = try? JSONEncoder().encode(tracks), let compressed = RawDeflate.compress(json)
+        else { return nil }
+        #else
         guard let json = try? JSONEncoder().encode(tracks),
               let compressed = try? (json as NSData).compressed(using: .zlib) as Data
         else { return nil }
+        #endif
         return (compressed as Data).base64URLEncodedString()
     }
 
     private static func decodeTracks(_ blob: String) -> [SharedSong]? {
         guard blob.count <= maxDataParamChars,
               let compressed = Data(base64URLEncoded: blob),
-              let json = try? (compressed as NSData).decompressed(using: .zlib) as Data,
+              let json = inflate(compressed),
               json.count <= maxInflatedBytes,
               let tracks = try? JSONDecoder().decode([SharedSong].self, from: json),
               tracks.count <= maxEmbeddedTracks
         else { return nil }
         return tracks
+    }
+
+    private static func inflate(_ compressed: Data) -> Data? {
+        #if os(Android)
+        RawDeflate.decompress(compressed, limit: maxInflatedBytes)
+        #else
+        try? (compressed as NSData).decompressed(using: .zlib) as Data
+        #endif
     }
 
     // MARK: Helpers

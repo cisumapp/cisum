@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Observation
 import Models
 
 /// The playback queue.

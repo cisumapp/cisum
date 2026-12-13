@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: needs the @Model value types, phase 3
 //
 //  PlaybackResolver.swift
 //  Player
@@ -536,3 +537,4 @@ public final class SourceRegistry {
         return ordered
     }
 }
+#endif

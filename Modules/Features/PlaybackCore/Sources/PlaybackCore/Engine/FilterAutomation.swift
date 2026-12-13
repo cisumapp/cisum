@@ -6,7 +6,12 @@
 //
 
 import Foundation
+#if canImport(os)
 import os
+#endif
+#if canImport(Android)
+import Android // pow/log on Float: Foundation doesn't re-export them on Android
+#endif
 
 /// A cutoff that glides from one frequency to another over a stretch of an item's own timeline.
 ///
@@ -154,6 +159,7 @@ public enum FilterStyle: String, Equatable, Sendable, Codable {
 ///
 /// The tap reads it on the audio thread, so a read never waits: if it is being written at that
 /// instant the block runs with no filtering, which is inaudible next to a glitch from blocking.
+#if canImport(os) // the AVFoundation tap's handoff; Android's engine is Media3
 final class TapAutomation: @unchecked Sendable {
     private let state = OSAllocatedUnfairLock<FilterAutomation?>(initialState: nil)
 
@@ -165,6 +171,7 @@ final class TapAutomation: @unchecked Sendable {
         state.withLockIfAvailable { $0 } ?? nil
     }
 }
+#endif
 
 /// Runs the cutoffs of a `FilterAutomation` over audio, block by block, one channel at a time.
 ///

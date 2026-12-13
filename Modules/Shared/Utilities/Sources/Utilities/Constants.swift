@@ -6,7 +6,9 @@
 //
 
 import Foundation
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
 
 #if canImport(UIKit)
 import UIKit
@@ -15,6 +17,7 @@ import UIKit
 public enum AppConstants {
     public static let dynamicPlayerIslandHeight: CGFloat = 45
 
+    #if canImport(SwiftUI)
     public static var safeAreaInsets: EdgeInsets {
         #if canImport(UIKit)
         MainActor.assumeIsolated {
@@ -24,6 +27,7 @@ public enum AppConstants {
         EdgeInsets()
         #endif
     }
+    #endif
 }
 
 #if canImport(UIKit)

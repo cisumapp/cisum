@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  AudioSession.swift
 //  Player
@@ -141,4 +142,5 @@ public enum AudioSession {
     }
 }
 
+#endif
 #endif

@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: needs the @Model value types, phase 3
 //
 //  SongMatcher.swift
 //  Player
@@ -267,3 +268,4 @@ public struct SongMatcher: Sendable {
         return attempts
     }
 }
+#endif

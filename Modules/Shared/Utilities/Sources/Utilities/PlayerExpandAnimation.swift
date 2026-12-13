@@ -1,3 +1,4 @@
+#if canImport(SwiftUI)
 //
 //  PlayerExpandAnimation.swift
 //
@@ -15,3 +16,4 @@ public extension Animation {
     }
 
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  AudioCache.swift
 //  PlaybackCore
@@ -397,3 +398,4 @@ final class AudioCacheLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
 private struct UncheckedRequest: @unchecked Sendable {
     let value: AVAssetResourceLoadingRequest
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  PlaybackStartTrace.swift
 //  PlaybackCore
@@ -98,3 +99,4 @@ public final class PlaybackStartTrace {
         Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  TrackAnalyzer.swift
 //  PlaybackCore
@@ -135,3 +136,4 @@ public enum TrackAnalyzer {
         return (starts[first], outro)
     }
 }
+#endif

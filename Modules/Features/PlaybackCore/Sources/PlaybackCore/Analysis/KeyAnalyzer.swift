@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  KeyAnalyzer.swift
 //  PlaybackCore
@@ -69,3 +70,4 @@ enum KeyAnalyzer {
         return cross / max((varA * varB).squareRoot(), 1e-12)
     }
 }
+#endif

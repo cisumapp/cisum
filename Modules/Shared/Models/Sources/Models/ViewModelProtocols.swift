@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import SwiftUI
 
 /// Single cycling playback mode surfaced in the now-playing menu (Apple Music style).
 /// Shuffle and repeat are mutually exclusive here; cycling order is off → shuffle → repeatAll → repeatOne.

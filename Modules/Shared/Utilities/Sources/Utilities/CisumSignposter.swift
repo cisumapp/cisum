@@ -25,6 +25,7 @@
 //  await CisumSignpost.playback.traceAsync("tap-to-play") { await doWork() }
 
 import Foundation
+#if canImport(os)
 import os.log
 import os.signpost
 
@@ -112,3 +113,28 @@ public extension OSSignposter {
     }
 
 }
+
+#else
+
+// Android: no Instruments. Same call surface as above, doing nothing, so call sites need no #if.
+public struct OSSignpostIntervalState: Sendable { @inlinable public init() {} }
+
+public struct CisumSignposter: Sendable {
+    @inlinable public init() {}
+    @discardableResult
+    @inlinable public func begin(_ name: StaticString, _ message: String = "") -> OSSignpostIntervalState { .init() }
+    @inlinable public func end(_ name: StaticString, state: OSSignpostIntervalState, _ message: String = "") {}
+    @inlinable public func event(_ name: StaticString, _ message: String = "") {}
+    @inlinable public func trace<T>(_ name: StaticString, _ message: String = "", operation: () throws -> T) rethrows -> T { try operation() }
+}
+
+public enum CisumSignpost {
+    public static let lifecycle = CisumSignposter()
+    public static let playback = CisumSignposter()
+    public static let resolver = CisumSignposter()
+    public static let cache = CisumSignposter()
+    public static let artwork = CisumSignposter()
+    public static let search = CisumSignposter()
+    public static let queue = CisumSignposter()
+}
+#endif

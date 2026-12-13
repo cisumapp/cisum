@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 public enum MediaProvider: String, Codable, CaseIterable, Sendable {
     // mainstream

@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 //
 //  MediaCacheEntry.swift
 //  Models
@@ -37,3 +38,4 @@ public final class MediaCacheEntry {
         self.lastAccessedAt = lastAccessedAt
     }
 }
+#endif

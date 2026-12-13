@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 //
 //  SearchHistoryEntry.swift
 //  Models
@@ -24,3 +25,4 @@ public final class SearchHistoryEntry {
         self.lastSearchedAt = lastSearchedAt
     }
 }
+#endif

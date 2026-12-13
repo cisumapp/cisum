@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 //
 //  ListeningHistoryEntry.swift
 //  Models
@@ -52,3 +53,4 @@ public final class ListeningHistoryEntry {
         self.origin = origin
     }
 }
+#endif

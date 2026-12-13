@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: extends the @Model PlaylistItem, phase 3
 //
 //  LibraryIndex.swift
 //  Models
@@ -115,3 +116,4 @@ public struct LibraryIndex {
         return normalized.isEmpty ? text.lowercased() : normalized
     }
 }
+#endif

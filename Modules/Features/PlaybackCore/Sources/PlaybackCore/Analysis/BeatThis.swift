@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  BeatThis.swift
 //  PlaybackCore
@@ -170,3 +171,4 @@ final class BeatThisModel: @unchecked Sendable {
         return (try read("beat"), try read("downbeat"))
     }
 }
+#endif

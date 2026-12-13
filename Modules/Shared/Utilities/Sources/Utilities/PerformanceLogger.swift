@@ -26,7 +26,9 @@
 //
 
 import Foundation
+#if canImport(OSLog)
 import OSLog
+#endif
 
 /// Minimal performance logger that captures file/function/line and timing.
 public enum PerfLog {
@@ -248,6 +250,7 @@ public enum PerfLog {
         // The unified log rather than stdout: `print` never reaches Console.app, `log show`, or a
         // device sysdiagnose, and it interleaved with nothing the SDKs wrote. Messages are written to
         // keep signed URLs and tokens out, so they are logged as public.
+        #if canImport(OSLog)
         let logger = Logger(subsystem: subsystem, category: module)
         switch level {
         case .trace, .debug: logger.debug("\(text, privacy: .public)")
@@ -255,6 +258,11 @@ public enum PerfLog {
         case .warning: logger.warning("\(text, privacy: .public)")
         case .error: logger.error("\(text, privacy: .public)")
         }
+        #else
+        // Android has no unified log. `observer` carries the line to Kotlin (logcat); this launch's
+        // lines are also kept for `getLogFileURL`.
+        AndroidLogBuffer.shared.append("\(Date().formatted(.iso8601)) [\(module)] \(text)")
+        #endif
     }
 
     // MARK: - Diagnostics
@@ -267,6 +275,7 @@ public enum PerfLog {
     public static func getLogFileURL() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("cisum-diagnostics.log")
         let lines: [String]
+        #if canImport(OSLog)
         do {
             let store = try OSLogStore(scope: .currentProcessIdentifier)
             lines = try store.getEntries()
@@ -276,7 +285,29 @@ public enum PerfLog {
         } catch {
             lines = ["Could not read the log: \(error.localizedDescription)"]
         }
+        #else
+        lines = AndroidLogBuffer.shared.lines
+        #endif
         try? lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
         return url
     }
 }
+
+#if !canImport(OSLog)
+/// This launch's log lines on Android, capped so a long session can't grow without bound.
+/// ponytail: one lock around an array; fine at log rates, a ring buffer if it ever shows in a profile.
+final class AndroidLogBuffer: @unchecked Sendable {
+    static let shared = AndroidLogBuffer()
+    private let lock = NSLock()
+    private var storage: [String] = []
+    private let cap = 5_000
+
+    func append(_ line: String) {
+        lock.lock(); defer { lock.unlock() }
+        storage.append(line)
+        if storage.count > cap { storage.removeFirst(storage.count - cap) }
+    }
+
+    var lines: [String] { lock.lock(); defer { lock.unlock() }; return storage }
+}
+#endif

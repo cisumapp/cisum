@@ -1,3 +1,4 @@
+#if canImport(SwiftUI) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 //
 //  MotionArtwork.swift
 //  Models
@@ -45,3 +46,4 @@ public struct MotionArtworkSource: Sendable {
 public extension EnvironmentValues {
     @Entry var motionArtwork: MotionArtworkSource?
 }
+#endif

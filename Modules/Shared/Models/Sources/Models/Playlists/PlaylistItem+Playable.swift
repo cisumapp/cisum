@@ -1,3 +1,4 @@
+#if canImport(SwiftData) // Android: extends the @Model PlaylistItem, phase 3
 //
 //  PlaylistItem+Playable.swift
 //  Models
@@ -69,3 +70,4 @@ public extension PlaylistItem {
         )
     }
 }
+#endif

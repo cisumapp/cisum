@@ -21,8 +21,11 @@ let package = Package(
             name: "Models",
             dependencies: [
                 .product(name: "Utilities", package: "Utilities"),
+                // Apple's NSData zlib codec is Darwin-only; Android uses the NDK's libz directly.
+                .target(name: "CZlib", condition: .when(platforms: [.android])),
             ]
         ),
+        .systemLibrary(name: "CZlib"),
         .testTarget(
             name: "ModelsTests",
             dependencies: ["Models"]

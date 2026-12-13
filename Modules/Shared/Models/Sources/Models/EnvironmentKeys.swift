@@ -1,3 +1,4 @@
+#if canImport(SwiftUI) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
 import SwiftUI
 
 public extension EnvironmentValues {
@@ -30,3 +31,4 @@ public extension EnvironmentValues {
     /// Loads the stories for a Spotify playlist id; empty unless it is a Blend. `nil` without Spotify.
     @Entry var blendStories: (@Sendable (String) async -> [BlendStory])?
 }
+#endif

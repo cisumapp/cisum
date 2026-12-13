@@ -7,6 +7,10 @@
 
 import Foundation
 
+// DateComponentsFormatter isn't in swift-corelibs-foundation. Only the SwiftUI scrubber formats
+// times this way; on Android the Kotlin UI formats its own.
+#if !os(Android)
+
 public extension BinaryFloatingPoint {
     func asTimeString(style: DateComponentsFormatter.UnitsStyle) -> String {
         let formatter = style == .positional ? positionalTimeFormatter : makeTimeFormatter(style)
@@ -26,3 +30,4 @@ private func makeTimeFormatter(_ style: DateComponentsFormatter.UnitsStyle) -> D
     formatter.zeroFormattingBehavior = .pad
     return formatter
 }
+#endif

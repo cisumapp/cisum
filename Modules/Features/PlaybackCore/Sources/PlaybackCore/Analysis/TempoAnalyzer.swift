@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) // Apple audio stack. Android: Media3 engine in Kotlin; analysis is phase 5 (docs/ANDROID-ARCHITECTURE.md)
 //
 //  TempoAnalyzer.swift
 //  PlaybackCore
@@ -189,3 +190,4 @@ enum TempoAnalyzer {
         return frames.reversed().map { (Double($0 * hop) + Double(frameSize) * 0.75) / sampleRate }
     }
 }
+#endif
