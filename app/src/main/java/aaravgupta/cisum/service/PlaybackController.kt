@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class PlaybackStateSnapshot(
     val isConnected: Boolean = false,
@@ -35,15 +37,27 @@ data class PlaybackStateSnapshot(
     val errorMessage: String? = null
 )
 
-/** The queue as the player holds it: Media3's playlist, in play order (shuffle applied). */
+/**
+ * The queue as Swift's `PlaybackQueue` (PlaybackCore, the one iOS runs) holds it. Media3's playlist
+ * mirrors it item for item, with Media3's own shuffle off, so the notification's controls agree.
+ */
 data class QueueState(
     val tracks: List<Track> = emptyList(),
     /** Index in [tracks] of what is playing. History is everything before it. */
     val currentIndex: Int = -1,
-    val shuffle: Boolean = false,
-    /** Player.REPEAT_MODE_OFF / ONE / ALL. */
-    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val mode: PlaybackMode = PlaybackMode.Off,
 )
+
+/** iOS's single cycling playback mode (`Models.PlaybackMode`); [raw] is its Swift rawValue. */
+enum class PlaybackMode(val raw: String) {
+    Off("off"), Shuffle("shuffle"), RepeatAll("repeatAll"), RepeatOne("repeatOne");
+
+    val isRepeat get() = this == RepeatAll || this == RepeatOne
+
+    companion object {
+        fun of(raw: String) = entries.firstOrNull { it.raw == raw } ?: Off
+    }
+}
 
 class PlaybackController(
     context: Context
@@ -60,6 +74,11 @@ class PlaybackController(
     private val _playbackState = MutableStateFlow(PlaybackStateSnapshot())
     val playbackState: StateFlow<PlaybackStateSnapshot> = _playbackState.asStateFlow()
 
+    /** Swift's queue and the Media3 mirror change together, one op at a time. */
+    private val queueLock = Mutex()
+    /** Swift's queue carries `PlayableRef`s; these give back the full tracks behind them. */
+    private val tracksById = HashMap<String, Track>()
+
     private val _queue = MutableStateFlow(QueueState())
     val queue: StateFlow<QueueState> = _queue.asStateFlow()
 
@@ -68,22 +87,18 @@ class PlaybackController(
     }
 
     fun playTracks(queue: List<Track>, startTrackId: String) {
-        if (queue.isEmpty()) {
-            return
+        if (queue.isEmpty()) return
+        queue.forEach { tracksById[it.id] = it }
+        val start = queue.indexOfFirst { it.id == startTrackId }.coerceAtLeast(0)
+        // An unshuffled replace leaves Swift's queue exactly as given, so Media3 starts now instead of
+        // after the main-actor hop (which waits behind the player's expand animation, ~150 ms).
+        withController { c ->
+            c.shuffleModeEnabled = false
+            c.setMediaItems(queue.map { it.toMediaItem() }, start, 0L)
+            c.prepare()
+            c.play()
         }
-
-        withController { controller ->
-            val startIndex = queue.indexOfFirst { it.id == startTrackId }
-                .let { if (it >= 0) it else 0 }
-
-            controller.setMediaItems(
-                queue.map { track -> track.toMediaItem() },
-                startIndex,
-                0L
-            )
-            controller.prepare()
-            controller.play()
-        }
+        queueOp("replace", "refs" to queue.toRefs(), "start" to start)
     }
 
     fun togglePlayPause() {
@@ -129,29 +144,93 @@ class PlaybackController(
     }
 
     /** Plays the queue entry at [index] (an index into [QueueState.tracks]). */
-    fun playQueueEntry(index: Int) = withController { c ->
-        c.playlistIndex(index)?.let { c.seekTo(it, 0L); c.play() }
+    fun playQueueEntry(index: Int) = queueOp("jump", "index" to index) { c, _ ->
+        c.seekTo(index, 0L)
+        c.play()
     }
 
-    fun moveQueueEntry(from: Int, to: Int) = withController { c ->
-        val a = c.playlistIndex(from) ?: return@withController
-        val b = c.playlistIndex(to.coerceAtMost(_queue.value.tracks.lastIndex)) ?: return@withController
-        c.moveMediaItem(a, b)
-    }
+    /** Moves an entry so it ends up at [to], as Compose's reorder reports it. */
+    fun moveQueueEntry(from: Int, to: Int) =
+        // Swift takes `List.onMove`'s destination: the index to land before, counted with the entry in place.
+        queueOp("move", "from" to from, "to" to if (to > from) to + 1 else to, apply = ::mirrorAroundCurrent)
 
-    fun removeQueueEntry(index: Int) = withController { c ->
-        c.playlistIndex(index)?.let(c::removeMediaItem)
-    }
+    fun removeQueueEntry(index: Int) = queueOp("remove", "index" to index) { c, _ -> c.removeMediaItem(index) }
 
-    fun toggleShuffle() = withController { c -> c.shuffleModeEnabled = !c.shuffleModeEnabled }
+    /** The queue's shuffle pill: shuffle ↔ off. */
+    fun toggleShuffle() = setMode(if (_queue.value.mode == PlaybackMode.Shuffle) PlaybackMode.Off else PlaybackMode.Shuffle)
 
-    /** off → all → one → off, as iOS's repeat pill cycles. */
-    fun cycleRepeat() = withController { c ->
-        c.repeatMode = when (c.repeatMode) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
+    /** The queue's repeat pill: off → all → one → off, as iOS's `cycleRepeat`. */
+    fun cycleRepeat() = setMode(
+        when (_queue.value.mode) {
+            PlaybackMode.RepeatAll -> PlaybackMode.RepeatOne
+            PlaybackMode.RepeatOne -> PlaybackMode.Off
+            else -> PlaybackMode.RepeatAll
         }
+    )
+
+    /** The transport's mode button: off → shuffle → repeat all → repeat one, as iOS's `cyclePlaybackMode`. */
+    fun cyclePlaybackMode() = queueOp("cycleMode", apply = ::mirrorAroundCurrent)
+
+    private fun setMode(mode: PlaybackMode) = queueOp("setMode", "mode" to mode.raw, apply = ::mirrorAroundCurrent)
+
+    /**
+     * Runs `queue.<op>` on Swift's queue, then [apply] mirrors the result into Media3. Ops are
+     * serialized, so Media3 never sees them out of order.
+     */
+    private fun queueOp(op: String, vararg args: Pair<String, Any?>, apply: (MediaController, QueueState) -> Unit = { _, _ -> }) {
+        scope.launch {
+            queueLock.withLock {
+                val state = runCatching { swiftQueue(op, *args) }
+                    .onFailure { android.util.Log.e("cisum", "queue.$op failed", it) }
+                    .getOrNull() ?: return@withLock
+                _queue.value = state
+                withController { c ->
+                    apply(c, state)
+                    c.repeatMode = when (state.mode) {
+                        PlaybackMode.RepeatAll -> Player.REPEAT_MODE_ALL
+                        PlaybackMode.RepeatOne -> Player.REPEAT_MODE_ONE
+                        else -> Player.REPEAT_MODE_OFF
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun swiftQueue(op: String, vararg args: Pair<String, Any?>): QueueState {
+        val json = org.json.JSONObject(aaravgupta.cisum.swift.SwiftBridge.call("queue.$op", *args))
+        val entries = json.getJSONArray("entries")
+        return QueueState(
+            tracks = (0 until entries.length()).map { entries.getJSONObject(it).toTrack() },
+            currentIndex = if (json.isNull("position")) -1 else json.optInt("position", -1),
+            mode = PlaybackMode.of(json.optString("mode")),
+        )
+    }
+
+    /** A `PlayableRef` back to the track it came from, or one built from the ref when it is unknown. */
+    private fun org.json.JSONObject.toTrack(): Track {
+        val id = getString("sourceTrackID")
+        return tracksById[id] ?: Track(
+            id = id,
+            title = optString("title"),
+            artist = optString("artist"),
+            artworkUrl = optString("artworkURL").ifEmpty { null },
+            durationMs = (optDouble("durationSeconds", 0.0) * 1000).toLong(),
+            streamUrl = "",
+            album = optString("album").ifEmpty { null },
+        )
+    }
+
+    /**
+     * Makes Media3's playlist match [state] without touching the playing item: everything after it
+     * is replaced first, then everything before it, so the current index lands on Swift's position.
+     */
+    private fun mirrorAroundCurrent(c: MediaController, state: QueueState) {
+        val pos = state.currentIndex
+        if (pos < 0 || c.mediaItemCount == 0) return
+        val items = state.tracks.map { it.toMediaItem() }
+        val cur = c.currentMediaItemIndex
+        c.replaceMediaItems(cur + 1, c.mediaItemCount, items.subList(pos + 1, items.size))
+        c.replaceMediaItems(0, cur, items.subList(0, pos))
     }
 
     fun release() {
@@ -218,11 +297,11 @@ class PlaybackController(
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 publishState(player)
-                if (events.containsAny(
-                        Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
-                        Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
-                    )
-                ) publishQueue(player)
+                // A track ending, next / previous and the notification's buttons move Media3 on
+                // its own; Swift's position follows, so the queue's history stays right.
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) &&
+                    player.currentMediaItemIndex != _queue.value.currentIndex
+                ) queueOp("jump", "index" to player.currentMediaItemIndex)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -235,7 +314,6 @@ class PlaybackController(
         playerListener = listener
         controller.addListener(listener)
         publishState(controller)
-        publishQueue(controller)
         startStatePublisher(controller)
 
         val queuedActions = pendingActions.toList()
@@ -277,31 +355,6 @@ class PlaybackController(
         )
     }
 
-    /** Play order, which differs from the playlist's index order while shuffle is on. */
-    private fun Player.playOrder(): List<Int> {
-        val timeline = currentTimeline
-        if (timeline.isEmpty) return emptyList()
-        val order = mutableListOf<Int>()
-        var i = timeline.getFirstWindowIndex(shuffleModeEnabled)
-        while (i != androidx.media3.common.C.INDEX_UNSET && order.size < timeline.windowCount) {
-            order += i
-            i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, shuffleModeEnabled)
-        }
-        return order
-    }
-
-    private fun Player.playlistIndex(queueIndex: Int): Int? = playOrder().getOrNull(queueIndex)
-
-    private fun publishQueue(player: Player) {
-        val order = player.playOrder()
-        _queue.value = QueueState(
-            tracks = order.map { player.getMediaItemAt(it).toTrack() },
-            currentIndex = order.indexOf(player.currentMediaItemIndex),
-            shuffle = player.shuffleModeEnabled,
-            repeatMode = player.repeatMode,
-        )
-    }
-
     private fun formatPlaybackError(error: PlaybackException): String {
         return listOfNotNull(
             error.errorCodeName.takeIf { it.isNotBlank() },
@@ -333,12 +386,24 @@ private fun Track.toMediaItem(): MediaItem {
         )
         .build()
 }
-private fun MediaItem.toTrack() = Track(
-    id = mediaId,
-    title = mediaMetadata.title?.toString().orEmpty(),
-    artist = mediaMetadata.artist?.toString().orEmpty(),
-    artworkUrl = mediaMetadata.artworkUri?.toString(),
-    durationMs = mediaMetadata.durationMs ?: 0L,
-    streamUrl = localConfiguration?.uri?.toString().orEmpty(),
-    album = mediaMetadata.albumTitle?.toString(),
-)
+/** As Swift `PlayableRef`s, the JSON `queue.replace` / `queue.append` take. */
+private fun List<Track>.toRefs(): String = org.json.JSONArray(map { t ->
+    org.json.JSONObject()
+        .put("sourceID", if (youTubeId.matches(t.id)) "youtube" else "url")
+        .put("sourceTrackID", t.id)
+        .put("title", t.title)
+        .put("artist", t.artist)
+        .putOpt("artworkURL", t.artworkUrl?.takeIf { it.isNotBlank() })
+        .putOpt("durationSeconds", (t.durationMs / 1000.0).takeIf { t.durationMs > 0 })
+        .putOpt("album", t.album)
+}).toString()
+
+/** Names for the four playback modes, as iOS's `PlaybackModeStyle`. */
+object PlaybackModeStyle {
+    fun title(mode: PlaybackMode) = when (mode) {
+        PlaybackMode.Off -> "Shuffle Off"
+        PlaybackMode.Shuffle -> "Shuffle On"
+        PlaybackMode.RepeatAll -> "Repeat Queue"
+        PlaybackMode.RepeatOne -> "Repeat Song"
+    }
+}

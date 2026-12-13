@@ -1,5 +1,6 @@
 package aaravgupta.cisum.ui.screens.player
 
+import aaravgupta.cisum.service.PlaybackMode
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.service.QueueState
 import aaravgupta.cisum.ui.components.ArtworkImage
@@ -88,10 +89,10 @@ fun QueueView(
         item(key = "playing-next") {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Playing Next", style = IOSFont.headline, color = Color.White, modifier = Modifier.weight(1f))
-                QueueToggle(Icons.Default.Shuffle, queue.shuffle, "Shuffle", onShuffle)
+                QueueToggle(Icons.Default.Shuffle, queue.mode == PlaybackMode.Shuffle, "Shuffle", onShuffle)
                 QueueToggle(
-                    if (queue.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                    queue.repeatMode != Player.REPEAT_MODE_OFF, "Repeat", onRepeat,
+                    if (queue.mode == PlaybackMode.RepeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                    queue.mode.isRepeat, "Repeat", onRepeat,
                 )
             }
         }

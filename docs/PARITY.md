@@ -100,7 +100,7 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 | Plain lyrics | `Default/Stage/PlainLyricsView.swift` | `LyricsView.kt` | done | |
 | Lyrics skeleton (8 lines, shimmer, edge fade) | `Default/Stage/LyricsView.swift` | `LyricsView.kt` | done | |
 | Lyrics unavailable state | `LyricsView.swift` | `LyricsView.kt` | done | |
-| Queue: Playing Next, reorder, remove, shuffle/repeat | `Default/Stage/NowPlayingQueueView.swift`, `PlaybackCore/Queue/PlaybackQueue.swift` | `ui/screens/player/QueueView.kt` | done | Media3 playlist is the queue. |
+| Queue: Playing Next, reorder, remove, shuffle/repeat | `Default/Stage/NowPlayingQueueView.swift`, `PlaybackCore/Queue/PlaybackQueue.swift` | `ui/screens/player/QueueView.kt`, `service/PlaybackController.kt` | done | Order, shuffle and mode come from Swift's `PlaybackQueue` over `queue.*` (needs Swift branch `android-core`); Media3's playlist mirrors it with its own shuffle off. The artwork transport cycles iOS's single mode (off → shuffle → repeat all → repeat one). Screenshot 12. |
 | Mini player | `Player/UI/ExpandablePlayer.swift` | `cisumApp.kt` `MiniPlayer` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Player expand/collapse pan, collapsed padding (spring 0.4/0.82, smooth 0.3) | `ExpandablePlayer.swift:161,177` | `cisumApp.kt` `PlayerOverlay` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Player background: palette (easeInOut 0.5), cover (smooth 0.45), video blur (smooth 0.5) | `Components/PlayerBackground.swift` | `ui/screens/player/CoverHero.kt` | partial | Cover hero (palette edge easeInOut 0.5, cover smooth 0.45) done. Video layer missing with Animated Artwork. |

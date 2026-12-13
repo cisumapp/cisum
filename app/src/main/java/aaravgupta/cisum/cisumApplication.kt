@@ -18,6 +18,9 @@ class cisumApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         Perf.mark("app.onCreate")
+        // On the main thread, before anything else touches Swift: libdispatch binds its main queue to
+        // the thread that loads it, and the main actor must be Android's main thread.
+        aaravgupta.cisum.swift.SwiftBridge.load()
         Perf.time("SwiftJS.install") { SwiftJS.install(this) }
         // visitorData + signature timestamp now, so the first play does not wait on them.
         scope.launch { runCatching { aaravgupta.cisum.swift.SwiftBridge.call("youtube.warmUp") } }

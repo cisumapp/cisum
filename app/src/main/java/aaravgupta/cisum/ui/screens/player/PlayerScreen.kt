@@ -18,8 +18,8 @@ fun PlayerScreen(
             uiState = uiState, appearance = appearance, positionMs = { position.value },
             mode = viewModel.mode.collectAsStateWithLifecycle().value, onToggleMode = viewModel::toggleMode,
             onTogglePlayback = viewModel::togglePlayback, onSkipPrevious = viewModel::skipToPrevious,
-            onSkipNext = viewModel::skipToNext, onSeek = viewModel::seekTo, onRepeat = viewModel::cycleRepeat,
-            repeatMode = viewModel.queue.collectAsStateWithLifecycle().value.repeatMode,
+            onSkipNext = viewModel::skipToNext, onSeek = viewModel::seekTo, onCyclePlaybackMode = viewModel::cyclePlaybackMode,
+            playbackMode = viewModel.queue.collectAsStateWithLifecycle().value.mode,
             stage = { stage(it, viewModel, uiState.isPlaying, position) },
         )
         return

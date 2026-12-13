@@ -1,5 +1,8 @@
 package aaravgupta.cisum.ui.screens.player
 
+import aaravgupta.cisum.service.PlaybackMode
+import aaravgupta.cisum.service.PlaybackModeStyle
+import androidx.compose.material.icons.filled.Shuffle
 import aaravgupta.cisum.data.settings.Appearance
 import aaravgupta.cisum.ui.components.IOSMotion
 import aaravgupta.cisum.ui.components.glassPress
@@ -81,8 +84,8 @@ fun ArtworkNowPlayingView(
     onSkipPrevious: () -> Unit,
     onSkipNext: () -> Unit,
     onSeek: (Long) -> Unit,
-    onRepeat: () -> Unit,
-    repeatMode: Int,
+    onCyclePlaybackMode: () -> Unit,
+    playbackMode: PlaybackMode,
     stage: @Composable (NowPlayingMode) -> Unit,
 ) {
     val track = uiState.nowPlaying
@@ -166,10 +169,19 @@ fun ArtworkNowPlayingView(
                 Spacer(Modifier.weight(1f))
                 Transport(Icons.Default.FastForward, "Next", 40, uiState.canSkipNext, onSkipNext)
                 Spacer(Modifier.weight(1f))
-                Icon(
-                    if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, "Repeat", tint = Color.White,
-                    modifier = Modifier.size(40.dp).alpha(if (repeatMode == Player.REPEAT_MODE_OFF) 0.55f else 1f).clickable(onClick = onRepeat).padding(8.dp),
-                )
+                // iOS's single mode button: off → shuffle → repeat all → repeat one, the icon cross-fading.
+                AnimatedContent(playbackMode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "mode") { mode ->
+                    Icon(
+                        when (mode) {
+                            PlaybackMode.Shuffle -> Icons.Default.Shuffle
+                            PlaybackMode.RepeatOne -> Icons.Default.RepeatOne
+                            else -> Icons.Default.Repeat
+                        },
+                        PlaybackModeStyle.title(mode), tint = Color.White,
+                        modifier = Modifier.size(40.dp).alpha(if (mode == PlaybackMode.Off) 0.55f else 1f)
+                            .clickable(onClick = onCyclePlaybackMode).padding(8.dp),
+                    )
+                }
             }
         }
     }

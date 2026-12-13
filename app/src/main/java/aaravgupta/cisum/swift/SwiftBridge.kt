@@ -24,6 +24,17 @@ object SwiftBridge {
             System.loadLibrary("c++_shared")
             System.loadLibrary("CisumBridge")
         }
+        // Swift's main actor runs on Android's main thread: its queue is drained from the main
+        // Looper. Before this, any @MainActor hop (the play queue, the view models) waits forever.
+        check(android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) { "SwiftBridge must load on the main thread" }
+        attachMainLooper()
+    }
+
+    /** Loads the library (this object's init). Call first, from the main thread: see cisumApplication. */
+    fun load() = Unit
+
+    private fun attachMainLooper() {
+        if (!nativeAttachMainLooper()) Log.e(Perf.TAG, "Swift main actor: could not attach to the main Looper")
     }
 
     /** Called by Swift, once, from a Swift thread. Kept by the R8 rule for this package. */
@@ -31,6 +42,7 @@ object SwiftBridge {
 
     private external fun nativeCallAsync(method: String, argsJson: String, callback: NativeCallback): Long
     private external fun nativeCancel(handle: Long)
+    private external fun nativeAttachMainLooper(): Boolean
 
     suspend fun call(method: String, vararg args: Pair<String, Any?>): String {
         val json = JSONObject()
