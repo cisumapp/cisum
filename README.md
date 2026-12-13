@@ -23,19 +23,19 @@
 
 ## Why cisum
 
-- **Bring your own library.** Connect Spotify, Apple Music, Tidal, Deezer or Qobuz.
-- **Bit-perfect, highest-quality audio.**
-- **Offline-first playback.**
+- **Bring your playlists.** Import from Spotify and Apple Music.
+- **Animated album covers**, plus an optional ASCII mode that redraws the art live.
 - **Fast.** Cold tap-to-audio dropped from 1.2s+ to under 500 ms, and cached tracks start in about 200 ms.
 - **No ads, free and open source.**
-- **300+ users** so far.
+- **300+ beta testers** so far.
+
 
 ## Features
 
 - Search, Home and Discover, plus Albums, Artists, Playlists and your Library
 - Radio
 - Lyrics, with a Lock Screen **Live Activity**
-- **cisum Rechords**, your listening recap
+- **cisum Rechords**, your listening recap (coming soon)
 - **Plugins**: install sources from a registry, so new providers don't need an app update
 - A **vinyl-record shell** on macOS
 
