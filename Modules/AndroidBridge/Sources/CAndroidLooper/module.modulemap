@@ -1,0 +1,5 @@
+module CAndroidLooper [system] {
+    header "shim.h"
+    link "android"
+    export *
+}
