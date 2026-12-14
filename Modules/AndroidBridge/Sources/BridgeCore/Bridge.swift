@@ -113,6 +113,9 @@ public enum Bridge {
             let url = try await spotify.canvasURL(trackID: trackID)
             return try json(["trackId": trackID, "url": url?.absoluteString ?? NSNull()])
 
+        case "search.federated":
+            return try await federatedSearch(try arg("query"))
+
         case let m where m.hasPrefix("listen.") || m.hasPrefix("history.") || m.hasPrefix("search."):
             return try await historyCall(m, args)
 

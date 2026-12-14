@@ -5,6 +5,7 @@ import Models
 import Networking
 import Observation
 import Player
+import SearchCore
 import iTunesKit
 import SwiftUI
 import Utilities
@@ -16,22 +17,6 @@ import SpotifySDK
 @Observable
 @MainActor
 public class SearchViewModel: SearchViewModelInterface {
-    private enum UnifiedTopResultsPolicy {
-        nonisolated static let limit: Int = 25
-        // Spotify, YouTube Music, YouTube and Apple Music (the `.providerSDK` slot)
-        nonisolated static let services: [FederatedService] = [.spotify, .youtubeMusic, .youtube, .providerSDK]
-        nonisolated static let maxPerService: [FederatedService: Int] = [
-            .spotify: 10,
-            .youtubeMusic: 8,
-            .youtube: 4,
-            .providerSDK: 8,
-        ]
-    }
-
-    private enum YouMightLikePolicy {
-        nonisolated static let limit: Int = 8
-        nonisolated static let services: [FederatedService] = [.spotify, .providerSDK, .youtubeMusic, .youtube]
-    }
 
     private let youtube: YouTube
     private let settings: PrefetchSettings
@@ -278,11 +263,11 @@ public class SearchViewModel: SearchViewModelInterface {
     }
 
     private nonisolated func performUnifiedRanking(for query: String, sections: [FederatedSearchSection]) async -> [FederatedSearchItem] {
-        buildUnifiedTopResults(for: query, in: sections)
+        SearchRanking.buildUnifiedTopResults(for: query, in: sections)
     }
 
     private nonisolated func performYouMightLikeRanking(for query: String, sections: [FederatedSearchSection], anchorResults: [FederatedSearchItem], excludingIDs: Set<String>) async -> [FederatedSearchItem] {
-        buildYouMightLikeResults(for: query, in: sections, anchorResults: anchorResults, excludingIDs: excludingIDs)
+        SearchRanking.buildYouMightLikeResults(for: query, in: sections, anchorResults: anchorResults, excludingIDs: excludingIDs)
     }
 
     private func clearAllResults() {
@@ -330,23 +315,10 @@ public class SearchViewModel: SearchViewModelInterface {
         async let artists = (try? await music.searchArtists(query)) ?? []
         async let playlists = (try? await music.searchPlaylists(query)) ?? []
 
-        func item(id: String, title: String, subtitle: String, artworkURL: URL?, payload: FederatedSearchPayload) -> FederatedSearchItem {
-            FederatedSearchItem(
-                id: "ytm:\(id)", title: title, subtitle: subtitle, artworkURL: artworkURL, durationSeconds: nil,
-                isPlayable: false, isExplicit: false, audioQualityLabel: nil, audioCodecLabel: nil, payload: payload
-            )
-        }
         return await (
-            artists.map { item(id: $0.id, title: $0.name, subtitle: $0.subscriberCount ?? "Artist", artworkURL: Self.largeArtwork($0.thumbnailURL), payload: .youtubeArtist(browseID: $0.id)) },
-            playlists.map { item(id: $0.id, title: $0.title, subtitle: $0.author ?? "", artworkURL: $0.thumbnailURL, payload: .youtubePlaylist(browseID: $0.id)) }
+            artists.map(SearchItems.youtubeMusic),
+            playlists.map(SearchItems.youtubeMusic)
         )
-    }
-
-    /// Artist rows come with 120px photos (`…=w120-h120-…`); the same URL serves any size.
-    nonisolated static func largeArtwork(_ url: URL?) -> URL? {
-        guard let url else { return nil }
-        let string = url.absoluteString.replacingOccurrences(of: "=w120-h120", with: "=w544-h544")
-        return URL(string: string) ?? url
     }
 
     private func applySpotifySearchResult(_ result: Result<SpotifySearchItems, Error>) {
@@ -412,7 +384,7 @@ public class SearchViewModel: SearchViewModelInterface {
     }
 
     public func firstSectionErrorMessage() -> String? {
-        for service in UnifiedTopResultsPolicy.services {
+        for service in SearchRanking.UnifiedTopResultsPolicy.services {
             guard let section = federatedSections.first(where: { $0.service == service }) else {
                 continue
             }
@@ -424,438 +396,12 @@ public class SearchViewModel: SearchViewModelInterface {
         return nil
     }
 
-    private struct UnifiedRankingContext {
-        let normalizedQuery: String
-        let youtubeArtistSignals: [String: Double]
-        let dominantArtist: String?
-        let queryHasArtistHint: Bool
-        /// Credited artists whose whole name is in the query ("anti-hero taylor swift").
-        let namedArtists: [Set<String>]
-    }
-
-    private nonisolated func buildUnifiedTopResults(for query: String, in sections: [FederatedSearchSection]) -> [FederatedSearchItem] {
-        let candidates = UnifiedTopResultsPolicy.services.flatMap { service in
-            sections.first(where: { $0.service == service })?.items ?? []
-        }
-        guard !candidates.isEmpty else { return [] }
-
-        let context = makeUnifiedRankingContext(for: query, candidates: candidates)
-        var groupedCandidates: [String: [(item: FederatedSearchItem, score: Double)]] = [:]
-        let queryTokens = tokenSet(from: query)
-
-        // A result that shares no word with the query is a source padding its list, not an answer.
-        for item in candidates where share(of: queryTokens, foundIn: tokenSet(from: "\(item.title) \(item.subtitle)")) > 0 {
-            let key = unifiedResultDedupKey(for: item)
-            let score = unifiedResultScore(for: item, context: context)
-            PerfLog.info("SearchRanking: [\(item.service.rawValue)] '\(item.title) - \(primaryArtistName(from: item.subtitle))' -> Total Score: \(String(format: "%.3f", score))")
-            groupedCandidates[key, default: []].append((item: item, score: score))
-        }
-
-        let rankedGroups: [(item: FederatedSearchItem, score: Double)] = groupedCandidates.values.compactMap { group in
-            guard let representative = group.max(by: { $0.score < $1.score }) else {
-                return nil
-            }
-
-            let distinctServiceCount = Set(group.map(\.item.service)).count
-            let consensusBoost = consensusConfidenceBoost(forDistinctServiceCount: distinctServiceCount)
-            return (item: representative.item, score: representative.score + consensusBoost)
-        }
-        .sorted { lhs, rhs in
-            if lhs.score == rhs.score {
-                return providerPriority(for: lhs.item.service) < providerPriority(for: rhs.item.service)
-            }
-            return lhs.score > rhs.score
-        }
-
-        let finalResults = enforceServiceDiversity(
-            on: rankedGroups.map(\.item),
-            limit: UnifiedTopResultsPolicy.limit,
-            queryHasArtistHint: context.queryHasArtistHint
-        )
-
-        PerfLog.info("SearchViewModel: Unified ranking order for '\(query)':")
-        for (index, item) in finalResults.enumerated() {
-            PerfLog.info("  [\(index)] \(item.title) - \(item.subtitle) (Source: \(item.service))")
-        }
-
-        return finalResults
-    }
-
-    private nonisolated func buildYouMightLikeResults(
-        for query: String,
-        in sections: [FederatedSearchSection],
-        anchorResults: [FederatedSearchItem],
-        excludingIDs: Set<String>
-    ) -> [FederatedSearchItem] {
-        let candidates = YouMightLikePolicy.services
-            .flatMap { service in
-                sections.first(where: { $0.service == service })?.items ?? []
-            }
-            .filter { !excludingIDs.contains($0.id) }
-        guard !candidates.isEmpty else { return [] }
-
-        let normalizedQuery = normalizedRankingText(query)
-        let anchorTitle = normalizedRankingText(anchorResults.first?.title ?? "")
-        let anchorArtist = normalizedRankingText(primaryArtistName(from: anchorResults.first?.subtitle ?? ""))
-
-        let ranked = candidates.enumerated().map { index, item in
-            let itemTitle = normalizedRankingText(item.title)
-            let itemArtist = normalizedRankingText(primaryArtistName(from: item.subtitle))
-
-            let querySimilarity = tokenOverlapScore(itemTitle, normalizedQuery)
-            let anchorSimilarity = max(
-                tokenOverlapScore(itemTitle, anchorTitle),
-                tokenOverlapScore(itemArtist, anchorArtist)
-            )
-            let serviceBoost = item.service == .youtube ? 0.08 : 0.05
-            let positionBoost = max(0.0, 0.12 - (Double(index) * 0.02))
-            let score = (0.58 * querySimilarity) + (0.30 * anchorSimilarity) + serviceBoost + positionBoost
-
-            return (item: item, score: score)
-        }
-        .sorted { lhs, rhs in
-            if lhs.score == rhs.score {
-                return providerPriority(for: lhs.item.service) < providerPriority(for: rhs.item.service)
-            }
-            return lhs.score > rhs.score
-        }
-        .map(\.item)
-
-        let deduplicated = dedupeByMetadataPreservingOrder(ranked)
-        return Array(deduplicated.prefix(YouMightLikePolicy.limit))
-    }
-
-    private nonisolated func dedupeByMetadataPreservingOrder(_ items: [FederatedSearchItem]) -> [FederatedSearchItem] {
-        var seen = Set<String>()
-        var deduped: [FederatedSearchItem] = []
-
-        for item in items {
-            let key = unifiedResultDedupKey(for: item)
-            if seen.insert(key).inserted {
-                deduped.append(item)
-            }
-        }
-
-        return deduped
-    }
-
-    private nonisolated func makeUnifiedRankingContext(for query: String, candidates: [FederatedSearchItem]) -> UnifiedRankingContext {
-        let normalizedQuery = normalizedRankingText(query)
-        let youtubeArtistSignals = buildYouTubeArtistSignals(from: candidates)
-        let dominantArtist = youtubeArtistSignals
-            .max(by: { lhs, rhs in lhs.value < rhs.value })?
-            .key
-        let queryHasArtistHint = queryContainsArtistHint(
-            normalizedQuery,
-            candidateArtists: Array(youtubeArtistSignals.keys)
-        )
-
-        return UnifiedRankingContext(
-            normalizedQuery: normalizedQuery,
-            youtubeArtistSignals: youtubeArtistSignals,
-            dominantArtist: dominantArtist,
-            queryHasArtistHint: queryHasArtistHint,
-            namedArtists: namedArtists(in: normalizedQuery, candidates: candidates)
-        )
-    }
-
-    private nonisolated func namedArtists(in normalizedQuery: String, candidates: [FederatedSearchItem]) -> [Set<String>] {
-        let query = tokenSet(from: normalizedQuery)
-        let artists = Set(candidates.map { tokenSet(from: primaryArtistName(from: $0.subtitle)) })
-        return artists.filter { !$0.isEmpty && $0.isSubset(of: query) }
-    }
-
-    private nonisolated func buildYouTubeArtistSignals(from candidates: [FederatedSearchItem]) -> [String: Double] {
-        var signals: [String: Double] = [:]
-
-        let youtubeItems = candidates.filter { $0.service == .youtube }
-        for (index, item) in youtubeItems.enumerated() {
-            guard case let .youtube(ref) = item.payload, !ref.isMusic else { continue }
-
-            let artist = normalizedRankingText(normalizedMusicDisplayArtist(ref.artist, title: ref.title))
-            guard !artist.isEmpty else { continue }
-
-            let viewCount = parseYouTubeViewCount(ref.viewCount ?? "")
-            let positionWeight = max(0.30, 1.0 - (Double(index) * 0.16))
-            let viewWeight = log10(max(10.0, viewCount + 10.0))
-            let totalWeight = positionWeight + (viewWeight * 0.22)
-
-            signals[artist, default: 0] += totalWeight
-        }
-
-        let youtubeMusicItems = candidates.filter { $0.service == .youtubeMusic }
-        for (index, item) in youtubeMusicItems.enumerated() {
-            let artist = normalizedRankingText(primaryArtistName(from: item.subtitle))
-            guard !artist.isEmpty else { continue }
-            let weight = max(0.20, 0.55 - (Double(index) * 0.10))
-            signals[artist, default: 0] += weight
-        }
-
-        return signals
-    }
-
-    private nonisolated func queryContainsArtistHint(_ normalizedQuery: String, candidateArtists: [String]) -> Bool {
-        if normalizedQuery.contains(" by ") {
-            return true
-        }
-
-        let queryTokens = tokenSet(from: normalizedQuery)
-        guard queryTokens.count >= 3 else { return false }
-
-        for artist in candidateArtists {
-            let artistTokenSet = Set(tokenSet(from: artist).filter { $0.count > 2 })
-            guard !artistTokenSet.isEmpty else { continue }
-
-            let overlap = Double(queryTokens.intersection(artistTokenSet).count) / Double(artistTokenSet.count)
-            if overlap >= 0.67 {
-                return true
-            }
-        }
-
-        return false
-    }
-
-    private nonisolated func unifiedResultScore(for item: FederatedSearchItem, context: UnifiedRankingContext) -> Double {
-        let searchableText = normalizedRankingText("\(item.title) \(primaryArtistName(from: item.subtitle))")
-        let queryTokens = tokenSet(from: context.normalizedQuery)
-        let itemTokens = tokenSet(from: searchableText)
-
-        let overlap: Double = if queryTokens.isEmpty {
-            0
-        } else {
-            Double(queryTokens.intersection(itemTokens).count) / Double(queryTokens.count)
-        }
-
-        let containsBoost = (!context.normalizedQuery.isEmpty && searchableText.contains(context.normalizedQuery)) ? 0.16 : 0
-        let prefixBoost = (!context.normalizedQuery.isEmpty && searchableText.hasPrefix(context.normalizedQuery)) ? 0.06 : 0
-        let providerBoost = providerConfidenceBoost(for: item.service, queryHasArtistHint: context.queryHasArtistHint)
-        let qualityBoost = qualityConfidenceBoost(for: item)
-        let playabilityBoost = item.isPlayable ? 0.03 : -0.12
-
-        let artistAlignment = itemArtistAlignmentScore(for: item, dominantArtist: context.dominantArtist)
-        let artistBoost = inferredArtistBoost(
-            for: item.service,
-            alignment: artistAlignment,
-            hasDominantArtist: context.dominantArtist != nil,
-            queryHasArtistHint: context.queryHasArtistHint
-        )
-
-        // The query names an artist and this result is credited to someone else: a cover or a
-        // fan upload that only mentions them in its title.
-        let itemArtist = tokenSet(from: primaryArtistName(from: item.subtitle))
-        let otherArtistPenalty = !context.namedArtists.isEmpty && !context.namedArtists.contains { $0.isSubset(of: itemArtist) } ? -0.35 : 0
-
-        let totalScore = (0.68 * overlap)
-            + otherArtistPenalty
-            + containsBoost
-            + prefixBoost
-            + providerBoost
-            + qualityBoost
-            + playabilityBoost
-            + artistBoost
-
-        PerfLog.info("SearchRankingBreakdown: '\(item.title)' -> overlap:\(String(format: "%.2f", 0.68 * overlap)) contains:\(containsBoost) prefix:\(prefixBoost) provider:\(providerBoost) quality:\(qualityBoost) playability:\(playabilityBoost) artist:\(String(format: "%.2f", artistBoost))")
-
-        return totalScore
-    }
-
-    private nonisolated func itemArtistAlignmentScore(for item: FederatedSearchItem, dominantArtist: String?) -> Double {
-        guard let dominantArtist, !dominantArtist.isEmpty else { return 0 }
-        let itemArtist = normalizedRankingText(primaryArtistName(from: item.subtitle))
-        guard !itemArtist.isEmpty else { return 0 }
-        return tokenOverlapScore(itemArtist, dominantArtist)
-    }
-
-    private nonisolated func inferredArtistBoost(
-        for service: FederatedService,
-        alignment: Double,
-        hasDominantArtist: Bool,
-        queryHasArtistHint _: Bool
-    ) -> Double {
-        guard hasDominantArtist else { return 0 }
-
-        switch service {
-        case .youtubeMusic:
-            if alignment >= 0.75 {
-                return 0.08
-            }
-            if alignment >= 0.45 {
-                return 0.04
-            }
-            return 0
-        case .youtube:
-            if alignment >= 0.75 {
-                return 0.06
-            }
-            if alignment >= 0.45 {
-                return 0.03
-            }
-            return 0
-        case .spotify:
-            return 0
-        case .providerSDK:
-            // ProviderSDK has exact metadata from the native provider; trust it highly.
-            if alignment >= 0.75 {
-                return 0.09
-            }
-            if alignment >= 0.45 {
-                return 0.05
-            }
-            return 0
-        }
-    }
-
-    private nonisolated func consensusConfidenceBoost(forDistinctServiceCount count: Int) -> Double {
-        switch count {
-        case 3...:
-            0.10
-        case 2:
-            0.06
-        default:
-            0
-        }
-    }
-
-    private nonisolated func enforceServiceDiversity(
-        on rankedItems: [FederatedSearchItem],
-        limit: Int,
-        queryHasArtistHint _: Bool
-    ) -> [FederatedSearchItem] {
-        guard limit > 0 else { return [] }
-
-        var selected: [FederatedSearchItem] = []
-        var selectedIDs = Set<String>()
-        var serviceCounts: [FederatedService: Int] = [:]
-
-        for item in rankedItems {
-            let cap = UnifiedTopResultsPolicy.maxPerService[item.service] ?? limit
-
-            if serviceCounts[item.service, default: 0] >= cap {
-                continue
-            }
-
-            if selectedIDs.insert(item.id).inserted {
-                selected.append(item)
-                serviceCounts[item.service, default: 0] += 1
-            }
-
-            if selected.count == limit {
-                return selected
-            }
-        }
-
-        if selected.count < limit {
-            for item in rankedItems {
-                guard selectedIDs.insert(item.id).inserted else { continue }
-                selected.append(item)
-                if selected.count == limit {
-                    break
-                }
-            }
-        }
-
-        // Log the final selected group for debugging
-        PerfLog.info("SearchRanking: --- Final Top Results ---")
-        for (i, finalItem) in selected.enumerated() {
-            PerfLog.info("SearchRanking: #\(i + 1) [\(finalItem.service.rawValue)] '\(finalItem.title)'")
-        }
-
-        return selected
-    }
-
-    private nonisolated func unifiedResultDedupKey(for item: FederatedSearchItem) -> String {
-        let title = normalizedRankingText(item.title)
-        let artist = normalizedRankingText(primaryArtistName(from: item.subtitle))
-        return "\(title)|\(artist)"
-    }
-
-    nonisolated func primaryArtistName(from subtitle: String) -> String {
-        if let first = subtitle.split(separator: "•").first {
-            let artist = String(first).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !artist.isEmpty {
-                return artist
-            }
-        }
-
-        return subtitle
-    }
-
-    private nonisolated func parseYouTubeViewCount(_ value: String) -> Double {
-        let lowercased = value
-            .lowercased()
-            .replacingOccurrences(of: ",", with: "")
-
-        if let compactRange = lowercased.range(of: "([0-9]+(?:\\.[0-9]+)?)\\s*([kmb])", options: .regularExpression) {
-            let compact = String(lowercased[compactRange])
-            let numericPart = compact.replacingOccurrences(of: "[^0-9.]", with: "", options: .regularExpression)
-            guard let number = Double(numericPart) else { return 0 }
-
-            if compact.contains("b") {
-                return number * 1_000_000_000
-            }
-            if compact.contains("m") {
-                return number * 1_000_000
-            }
-            if compact.contains("k") {
-                return number * 1000
-            }
-            return number
-        }
-
-        if let numberRange = lowercased.range(of: "[0-9]+(?:\\.[0-9]+)?", options: .regularExpression),
-           let number = Double(lowercased[numberRange])
-        {
-            if lowercased.contains("billion") {
-                return number * 1_000_000_000
-            }
-            if lowercased.contains("million") {
-                return number * 1_000_000
-            }
-            if lowercased.contains("thousand") {
-                return number * 1000
-            }
-            return number
-        }
-
-        return 0
-    }
-
-    nonisolated func providerPriority(for service: FederatedService) -> Int {
-        switch service {
-        case .providerSDK:
-            // ISRC-based providers (Qobuz, Tidal, etc.) rank highest — they carry
-            // better audio quality and standardized metadata.
-            1
-        case .youtubeMusic:
-            2
-        case .youtube:
-            3
-        case .spotify:
-            4
-        }
-    }
-
-    private nonisolated func providerConfidenceBoost(for service: FederatedService, queryHasArtistHint: Bool) -> Double {
-        switch service {
-        case .providerSDK:
-            // ISRC-based providers get the highest confidence boost — they
-            // provide better audio quality and standardized metadata.
-            queryHasArtistHint ? 0.05 : 0.06
-        case .youtube:
-            queryHasArtistHint ? 0.03 : 0.04
-        case .youtubeMusic:
-            queryHasArtistHint ? 0.02 : 0.03
-        case .spotify:
-            0
-        }
-    }
-
     private func upsertCanonicalYouTubeMusicSongs(_ songs: [YouTubeMusicSong]) {
         guard let centralMediaStore else { return }
 
         Task {
             for song in songs {
-                let artistName = primaryArtistName(from: song.artistsDisplay)
+                let artistName = SearchRanking.primaryArtistName(from: song.artistsDisplay)
                 _ = await centralMediaStore.upsertSong(
                     .init(
                         title: song.title,
@@ -886,29 +432,6 @@ public class SearchViewModel: SearchViewModelInterface {
         return normalizedArtist.isEmpty ? normalizedTitle : "\(normalizedTitle)|\(normalizedArtist)"
     }
 
-    private nonisolated func qualityConfidenceBoost(for item: FederatedSearchItem) -> Double {
-        let quality = normalizedRankingText(item.audioQualityLabel ?? "")
-        let codec = normalizedRankingText(item.audioCodecLabel ?? "")
-
-        var boost: Double = 0
-
-        if quality.contains("hi res") || quality.contains("hi-res") {
-            boost += 0.15
-        } else if quality.contains("lossless") || quality == "cd" {
-            boost += 0.10
-        } else if quality.contains("high") {
-            boost += 0.05
-        }
-
-        if codec == "flac" {
-            boost += 0.02
-        } else if codec == "aac" {
-            boost += 0.005
-        }
-
-        return boost
-    }
-
     private nonisolated func fetchYouTubeMusicSectionItems(query: String, updateUI: Bool) async -> Result<[FederatedSearchItem], Error> {
         do {
             let results = try await youtube.music.search(query)
@@ -936,20 +459,7 @@ public class SearchViewModel: SearchViewModelInterface {
                 }
             }
 
-            let items = results.prefix(5).map { song in
-                FederatedSearchItem(
-                    id: "ytm-\(song.videoId)",
-                    title: normalizedMusicDisplayTitle(song.title, artist: song.artistsDisplay),
-                    subtitle: "\(normalizedMusicDisplayArtist(song.artistsDisplay, title: song.title)) • \(song.album ?? "Single")",
-                    artworkURL: song.thumbnailURL,
-                    durationSeconds: song.duration,
-                    isPlayable: true,
-                    isExplicit: song.isExplicit,
-                    audioQualityLabel: nil,
-                    audioCodecLabel: nil,
-                    payload: .youtube(YouTubeMediaRef(videoID: song.videoId, title: song.title, artist: song.artistsDisplay, album: song.album, artworkURL: song.thumbnailURL, durationSeconds: song.duration, isExplicit: song.isExplicit, isMusic: true))
-                )
-            }
+            let items = results.prefix(5).map(SearchItems.youtubeMusic)
 
             return .success(items)
         } catch {
@@ -992,20 +502,7 @@ public class SearchViewModel: SearchViewModelInterface {
                 }.prefix(5))
             }
 
-            let items = topVideos.map { video in
-                FederatedSearchItem(
-                    id: "yt-\(video.id)",
-                    title: normalizedMusicDisplayTitle(video.title, artist: video.author),
-                    subtitle: normalizedMusicDisplayArtist(video.author, title: video.title),
-                    artworkURL: normalizedArtworkURL(from: video.thumbnailURL),
-                    durationSeconds: self.parseVideoDurationSeconds(video.lengthInSeconds),
-                    isPlayable: true,
-                    isExplicit: false,
-                    audioQualityLabel: nil,
-                    audioCodecLabel: nil,
-                    payload: .youtube(YouTubeMediaRef(videoID: video.id, title: video.title, artist: video.author, artworkURL: normalizedArtworkURL(from: video.thumbnailURL), durationSeconds: self.parseVideoDurationSeconds(video.lengthInSeconds), isExplicit: false, isMusic: false, viewCount: video.viewCount))
-                )
-            }
+            let items = topVideos.map(SearchItems.youtube)
 
             return .success(Array(items))
         } catch {
@@ -1049,20 +546,7 @@ public class SearchViewModel: SearchViewModelInterface {
                     }.prefix(5))
                 }
 
-                let items = topVideos.map { video in
-                    FederatedSearchItem(
-                        id: "yt-\(video.id)",
-                        title: normalizedMusicDisplayTitle(video.title, artist: video.author),
-                        subtitle: normalizedMusicDisplayArtist(video.author, title: video.title),
-                        artworkURL: normalizedArtworkURL(from: video.thumbnailURL),
-                        durationSeconds: self.parseVideoDurationSeconds(video.lengthInSeconds),
-                        isPlayable: true,
-                        isExplicit: false,
-                        audioQualityLabel: nil,
-                        audioCodecLabel: nil,
-                        payload: .youtube(YouTubeMediaRef(videoID: video.id, title: video.title, artist: video.author, artworkURL: normalizedArtworkURL(from: video.thumbnailURL), durationSeconds: self.parseVideoDurationSeconds(video.lengthInSeconds), isExplicit: false, isMusic: false, viewCount: video.viewCount))
-                    )
-                }
+                let items = topVideos.map(SearchItems.youtube)
 
                 return .success(Array(items))
             } catch {
@@ -1078,31 +562,7 @@ public class SearchViewModel: SearchViewModelInterface {
     private nonisolated func fetchAppleMusicSectionItems(query: String) async -> Result<[FederatedSearchItem], Error> {
         do {
             let results = try await SearchService().search(term: query, media: "music", entity: "song", limit: 10).results
-            return .success(results.compactMap { result in
-                guard let trackID = result.trackId.map(String.init), let title = result.trackName else { return nil }
-                let artist = result.artistName ?? ""
-                let artwork = result.artworkUrl100.flatMap { URL(string: $0.replacingOccurrences(of: "100x100bb", with: "600x600bb")) }
-                let duration = result.trackTimeMillis.map { TimeInterval($0) / 1000 }
-                let representation = MediaRepresentation(
-                    providerID: "apple_music", providerTrackID: trackID, title: title, artist: artist,
-                    album: result.collectionName, durationSeconds: duration, isrc: nil, artworkURL: artwork
-                )
-                return FederatedSearchItem(
-                    id: "apple-\(trackID)",
-                    title: title,
-                    subtitle: result.collectionName.map { "\(artist) • \($0)" } ?? artist,
-                    artworkURL: artwork,
-                    durationSeconds: duration,
-                    isPlayable: true,
-                    isExplicit: result.trackExplicitness == "explicit",
-                    audioQualityLabel: nil,
-                    audioCodecLabel: nil,
-                    payload: .providerSDK(ProviderMediaRef(
-                        canonicalID: trackID, title: title, artist: artist, album: result.collectionName,
-                        artworkURL: artwork, durationSeconds: duration, representations: [representation]
-                    ))
-                )
-            })
+            return .success(results.compactMap(SearchItems.appleMusic))
         } catch {
             return .failure(error)
         }
@@ -1137,78 +597,9 @@ public class SearchViewModel: SearchViewModelInterface {
                 // result is not something they added. Tapping one imports it.
             }
 
-            // Tracks
-            let trackItems: [FederatedSearchItem] = sourceTracks.map { track in
-                let spotifyTrack = SpotifySearchTrack(
-                    id: track.id,
-                    title: track.name,
-                    artistName: track.artists.first?.name ?? "Unknown Artist",
-                    albumName: track.album?.name,
-                    artworkURL: track.album?.images.first?.url,
-                    durationSeconds: TimeInterval(track.durationMS) / 1000,
-                    previewURL: track.previewURL,
-                    isrc: track.isrc
-                )
-                return FederatedSearchItem(
-                    id: "spotify-\(track.id)",
-                    title: spotifyTrack.title,
-                    subtitle: "\(spotifyTrack.artistName) • \(spotifyTrack.albumName ?? "Spotify")",
-                    artworkURL: spotifyTrack.artworkURL,
-                    durationSeconds: spotifyTrack.durationSeconds,
-                    isPlayable: true, // resolved via hidden providers
-                    isExplicit: track.isExplicit ?? false,
-                    audioQualityLabel: nil,
-                    audioCodecLabel: nil,
-                    payload: .spotify(spotifyTrack)
-                )
-            }
-
-            // Artists
-            let artistItems: [FederatedSearchItem] = sourceArtists.map { artist in
-                let artworkURL = artist.images.first?.url
-                return FederatedSearchItem(
-                    id: "spotify-artist-\(artist.id)",
-                    title: artist.name,
-                    subtitle: "Artist",
-                    artworkURL: artworkURL,
-                    durationSeconds: nil,
-                    isPlayable: false,
-                    isExplicit: false,
-                    audioQualityLabel: nil,
-                    audioCodecLabel: nil,
-                    payload: .spotifyArtist(SpotifySearchArtist(
-                        id: artist.id,
-                        name: artist.name,
-                        artworkURL: artworkURL,
-                        genres: artist.genres
-                    ))
-                )
-            }
-
-            // Playlists
-            let playlistItems: [FederatedSearchItem] = sourcePlaylists.map { playlist in
-                let artworkURL = playlist.images.first?.url
-                let ownerName = playlist.owner?.displayName ?? "Spotify"
-                return FederatedSearchItem(
-                    id: "spotify-playlist-\(playlist.id)",
-                    title: playlist.name,
-                    subtitle: "Playlist • \(ownerName)",
-                    artworkURL: artworkURL,
-                    durationSeconds: nil,
-                    isPlayable: false,
-                    isExplicit: false,
-                    audioQualityLabel: nil,
-                    audioCodecLabel: nil,
-                    payload: .spotifyPlaylist(SpotifySearchPlaylist(
-                        id: playlist.id,
-                        uri: playlist.uri,
-                        name: playlist.name,
-                        ownerName: ownerName,
-                        artworkURL: artworkURL,
-                        totalTracks: playlist.totalTracks
-                    ))
-                )
-            }
+            let trackItems = sourceTracks.map(SearchItems.spotify)
+            let artistItems = sourceArtists.map(SearchItems.spotify)
+            let playlistItems = sourcePlaylists.map(SearchItems.spotify)
 
             return .success(SpotifySearchItems(
                 tracks: trackItems,
@@ -1221,19 +612,6 @@ public class SearchViewModel: SearchViewModelInterface {
         #else
         return .failure(FederatedSearchError.providerUnavailable("SpotifySDK is not linked to this target."))
         #endif
-    }
-
-    private nonisolated func parseVideoDurationSeconds(_ value: String?) -> TimeInterval? {
-        guard let value, !value.isEmpty else { return nil }
-        if let numeric = Double(value) {
-            return numeric
-        }
-        let parts = value.split(separator: ":").compactMap { Int($0) }
-        switch parts.count {
-        case 2: return TimeInterval(parts[0] * 60 + parts[1])
-        case 3: return TimeInterval(parts[0] * 3600 + parts[1] * 60 + parts[2])
-        default: return nil
-        }
     }
 
     #if canImport(SpotifySDK)

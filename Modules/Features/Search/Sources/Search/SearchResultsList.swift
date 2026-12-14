@@ -7,6 +7,7 @@ import Models
 import Player
 import Playlists
 import SwiftData
+import SearchCore
 import SwiftUI
 import Tracks
 import Utilities
@@ -105,37 +106,19 @@ struct SearchResultsList: View {
         searchViewModel.unifiedTopResults
     }
 
-    /// The artists the query names, then the artists of the top songs; sources pad their artist
-    /// lists with anyone popular, and those are left out. Spotify's first, then YouTube Music's,
-    /// one per name.
     private var artists: [FederatedSearchItem] {
-        let query = tokenSet(from: searchViewModel.searchText)
-        let topSongArtists = songs.prefix(3).map { normalizedRankingText($0.displayArtist) }
-        var seen = Set<String>()
-        let relevant = (searchViewModel.spotifyArtistResults + searchViewModel.youtubeArtistResults).filter { artist in
-            let name = normalizedRankingText(artist.title)
-            guard !name.isEmpty, seen.insert(name).inserted else { return false }
-            return isNamed(artist, in: query) || topSongArtists.contains { $0.contains(name) }
-        }
-        return relevant.filter { isNamed($0, in: query) } + relevant.filter { !isNamed($0, in: query) }
+        SearchSelection.artists(
+            query: searchViewModel.searchText, songs: songs,
+            spotify: searchViewModel.spotifyArtistResults, youtube: searchViewModel.youtubeArtistResults
+        )
     }
 
-    /// Every word of the artist's name is in the query ("anti-hero taylor swift"), or the query is
-    /// the start of their name ("kendrick").
-    private func isNamed(_ artist: FederatedSearchItem, in query: Set<String>) -> Bool {
-        let name = tokenSet(from: artist.title)
-        return share(of: name, foundIn: query) == 1 || share(of: query, foundIn: name) == 1
-    }
-
-    /// YouTube Music's first: those open as a `PlaylistCard` with their tracks and no import.
-    /// Spotify's only fill in when YouTube has none, so the shelf never mixes cards and tiles.
     private var playlists: [FederatedSearchItem] {
-        searchViewModel.youtubePlaylistResults.isEmpty ? searchViewModel.spotifyPlaylistResults : searchViewModel.youtubePlaylistResults
+        SearchSelection.playlists(youtube: searchViewModel.youtubePlaylistResults, spotify: searchViewModel.spotifyPlaylistResults)
     }
 
     private func songs(by artist: FederatedSearchItem) -> [FederatedSearchItem] {
-        let name = normalizedRankingText(artist.title)
-        return songs.filter { normalizedRankingText($0.displayArtist).contains(name) }
+        SearchSelection.songs(by: artist, in: songs)
     }
 
     /// The user's own songs matching the query.
@@ -169,7 +152,7 @@ struct SearchResultsList: View {
         let artists = self.artists
         let libraryMatches = self.libraryMatches
         // The artist the query names, if one does — it heads the results with their songs.
-        let artist = artists.first.flatMap { isNamed($0, in: tokenSet(from: searchViewModel.searchText)) ? $0 : nil }
+        let artist = SearchSelection.namedArtist(in: artists, query: searchViewModel.searchText)
         let cardSongs = Array((artist.map(songs(by:)) ?? songs).prefix(4))
 
         if let artist {
