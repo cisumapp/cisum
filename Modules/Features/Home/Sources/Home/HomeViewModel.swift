@@ -247,7 +247,9 @@ final class HomeViewModel {
         switch await mainHomeResult {
         case let .success(homeContinuation):
             continuationToken = homeContinuation.continuationToken
-            mergedItems.append(contentsOf: mapMainItems(homeContinuation.items))
+            // Signed in, the main feed is the personal one, so it leads; signed out it is only a regional fallback.
+            let mainItems = mapMainItems(homeContinuation.items)
+            if OAuthTokenStorage.load() != nil { mergedItems.insert(contentsOf: mainItems, at: 0) } else { mergedItems.append(contentsOf: mainItems) }
         case let .failure(error):
             PerfLog.error("Home: main feed load failed: \(error.localizedDescription)")
             continuationToken = nil
