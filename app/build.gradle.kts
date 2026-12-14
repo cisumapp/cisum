@@ -107,6 +107,7 @@ dependencies {
     implementation(libs.moshi.kotlin)
 
     implementation(libs.coil.compose)
+    implementation(libs.kyant.backdrop) // Apache-2.0
 
     implementation(libs.kotlinx.coroutines.android)
 

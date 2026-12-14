@@ -17,6 +17,8 @@ import androidx.tracing.trace
  * Read with: adb logcat -s Perf
  */
 object Perf {
+    /** A/B switch for measuring: `adb shell am start -n aaravgupta.cisum/.MainActivity --ez glass false`. */
+    @Volatile var glassEnabled: Boolean = true
     const val TAG = "Perf"
     private val processStart = SystemClock.elapsedRealtime()
 

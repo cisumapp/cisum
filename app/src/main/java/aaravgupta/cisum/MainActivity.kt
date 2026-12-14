@@ -14,6 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Perf.mark("activity.onCreate")
         Perf.installFrameMetrics(this)
+        Perf.glassEnabled = intent.getBooleanExtra("glass", true)
 
         enableEdgeToEdge()
         setContent {

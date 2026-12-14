@@ -89,16 +89,11 @@ import kotlin.math.roundToInt
 class TabItem(val title: String, val icon: ImageVector)
 
 /**
- * Material 3 surface dressed as iOS's glass: capsule, the bar material's colour, a soft shadow and a
- * hairline edge. No backdrop blur or refraction on Android.
+ * iOS's glass capsule for the bar, its circles and the mini player (see `Modifier.glass`).
  */
 @Composable
 fun BarSurface(modifier: Modifier = Modifier, shape: Shape = CircleShape, content: @Composable () -> Unit) {
-    val c = Cisum.colors
-    Surface(
-        modifier, shape = shape, color = if (c.isDark) Color(0xFF26262C) else c.elevatedSurface,
-        shadowElevation = 8.dp, border = BorderStroke(0.5.dp, c.separatorLine), content = content,
-    )
+    GlassSurface(modifier, shape, content)
 }
 
 /**

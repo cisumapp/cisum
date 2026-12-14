@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
@@ -154,11 +155,16 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
     }
     val openProfile = { go(cisumDestination.Profile) }
 
+    // The pages are recorded into this layer, and the floating controls drawn over them sample it.
+    val glassBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     Box(modifier.fillMaxSize().background(Color.Black)) {
         Box(
             Modifier
                 .fillMaxSize()
+                // Its own layer: without one, glass blurred over this page kept showing its first frame.
+                .graphicsLayer()
                 .background(c.bg)
+                .layerBackdrop(glassBackdrop)
         ) {
             androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalCardOverlay provides cardOverlay) {
             NavHost(nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize()) {
@@ -198,6 +204,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
         }
 
         Box(Modifier.align(Alignment.BottomCenter)) {
+          androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalGlassBackdrop provides glassBackdrop) {
             val query by searchViewModel.query.collectAsStateWithLifecycle()
             val searching = route == cisumDestination.Search.route
             aaravgupta.cisum.ui.components.TabBar(
@@ -224,6 +231,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                     }
                 },
             )
+          }
         }
 
         // After NavHost: the last back callback registered wins, and NavHost's would pop the page under the player.
