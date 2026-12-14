@@ -28,10 +28,13 @@ private final class HomeFeedCache: Codable, Sendable {
 
     // 3: the charts SDK now names artists and reads song/video charts from chart playlists, so feeds
     // cached with "Unknown / N subscribers" rows are dropped instead of shown for up to six hours.
-    private static let currentVersion = 3
+    private static let currentVersion = 4
 
     /// Chart region the feed was built for; a cache from another region is not reused. Nil in older caches.
     let region: String?
+
+    /// Whether the feed was fetched with a YouTube sign-in, so signing in (or out) does not keep showing the old feed for six hours.
+    let signedIn: Bool
 
     private static let cacheFileURL: URL = {
         let manager = FileManager.default
@@ -49,8 +52,9 @@ private final class HomeFeedCache: Codable, Sendable {
         #endif
     }()
 
-    init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date, region: String? = resolvedMusicRegionCode()) {
+    init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date, region: String? = resolvedMusicRegionCode(), signedIn: Bool = OAuthTokenStorage.load() != nil) {
         self.region = region
+        self.signedIn = signedIn
         self.topSongs = topSongs
         self.trending = trending
         self.items = items
@@ -188,7 +192,8 @@ final class HomeViewModel {
         }
 
         if !force, let cache = await HomeFeedCache.load(), Date().timeIntervalSince(cache.timestamp) < 21600,
-           cache.region == resolvedMusicRegionCode()
+           cache.region == resolvedMusicRegionCode(),
+           cache.signedIn == (OAuthTokenStorage.load() != nil)
         {
             topSongs = cache.topSongs
             trending = cache.trending
@@ -219,6 +224,9 @@ final class HomeViewModel {
             didLoadInitialFeed = true
         }
 
+        // A stored token reaches the clients asynchronously at launch; without this the first feed can go out signed out.
+        _ = await youtube.ensureAccessToken()
+
         var mergedItems: [HomeFeedItem] = []
         var latestError: Error?
 
@@ -229,6 +237,7 @@ final class HomeViewModel {
 
         switch await musicSectionsResult {
         case let .success(musicSections):
+            PerfLog.info("Home: music sections (signedIn=\(OAuthTokenStorage.load() != nil)): \(musicSections.prefix(6).map { "\($0.title) [\($0.items.count)]" }.joined(separator: " | "))")
             mergedItems.append(contentsOf: mapMusicSections(musicSections))
         case let .failure(error):
             PerfLog.error("Home: music sections load failed: \(error.localizedDescription)")
