@@ -117,7 +117,7 @@ fun SongActionButtons(
 /** AddToPlaylistSheet.swift: New Playlist, then the user's own playlists; medium detent. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddToPlaylistSheet(playlists: List<LibraryPlaylist>, onDismiss: () -> Unit, onAdd: (String) -> Unit, onCreate: (String) -> Unit) {
+internal fun AddToPlaylistSheet(playlists: List<LibraryPlaylist>, onDismiss: () -> Unit, onAdd: (String) -> Unit, onCreate: (String) -> Unit) {
     var creating by remember { mutableStateOf(false) }
     val c = Cisum.colors
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(), containerColor = c.surfaceBackground) {

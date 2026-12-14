@@ -31,7 +31,30 @@ class SearchViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     private val playback: PlaybackCoordinator,
     private val settings: aaravgupta.cisum.data.settings.AppSettings,
+    private val library: aaravgupta.cisum.data.repository.LibraryRepository,
 ) : ViewModel() {
+    /** The Library, for "In Your Library" and the song rows' Save / Add to Playlist. */
+    val libraryState = library.state
+
+    /** SearchResultsList.libraryMatches: the user's songs whose title, artist or album has the query. */
+    fun libraryMatches(query: String): List<aaravgupta.cisum.data.repository.LibrarySong> {
+        val q = query.trim().ifEmpty { return emptyList() }
+        return libraryState.value.songs.filter {
+            it.title.contains(q, ignoreCase = true) || it.artist.contains(q, ignoreCase = true) || it.album?.contains(q, ignoreCase = true) == true
+        }
+    }
+
+    /** Library songs play as a queue, like the Library's own song lists. */
+    fun playLibrary(songs: List<aaravgupta.cisum.data.repository.LibrarySong>, from: Int) {
+        val tracks = songs.mapNotNull { it.track }.ifEmpty { return }
+        playback.play(songs.getOrNull(from)?.track ?: tracks.first(), tracks)
+    }
+
+    suspend fun isSaved(track: Track) = library.isSaved(track)
+    suspend fun toggleSaved(track: Track) = library.toggleSaved(track)
+    fun addToPlaylist(track: Track, playlistID: String) { viewModelScope.launch { library.add(track, playlistID) } }
+    fun createAndAdd(track: Track, name: String) { viewModelScope.launch { library.create(name)?.let { library.add(track, it) } } }
+
     private var lastCompleted: String? = null
     private var running: String? = null
 

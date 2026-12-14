@@ -266,3 +266,21 @@ fun StatusMessage(text: String) {
     )
 }
 
+
+/**
+ * ContentUnavailableView: a large secondary symbol, a bold title and an optional description,
+ * centred in the space it is given.
+ */
+@Composable
+fun ContentUnavailable(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, description: String? = null, modifier: Modifier = Modifier) {
+    val c = Cisum.colors
+    Column(modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(icon, null, tint = c.secondaryText, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(title, style = IOSFont.title2, fontWeight = FontWeight.Bold, color = c.primaryText, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        description?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, style = IOSFont.callout, color = c.secondaryText, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}
