@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -241,9 +242,13 @@ private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.u
                 .offset { IntOffset(lens.value.roundToInt(), 0) }
                 .size(item, itemH)
                 .graphicsLayer { scaleX = lift; scaleY = lift; alpha = if (selected < 0 && !active) 0f else 1f }
-                .clip(CircleShape)
-                // Resting: a faint fill. Pressed: the clear glass lens, here a brighter wash with an edge.
-                .background(if (active) c.bg.copy(alpha = 0.7f) else (if (c.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.075f)))
+                // BitChord's selection (by eye, from its screenshots): a darker capsule inset 4 dp that
+                // darkens the glass (so a red bar gets a dark-red pill), with a faint ring inside its edge.
+                // Pressed: the clear lens, a brighter wash.
+                .padding(4.dp)
+                .clip(GlassCapsule)
+                .background(if (active) c.bg.copy(alpha = 0.7f) else Color.Black.copy(alpha = if (c.isDark) 0.45f else 0.10f))
+                .border(1.dp, Color.White.copy(alpha = if (c.isDark) 0.10f else 0.35f), GlassCapsule)
         )
         Row {
             tabs.forEachIndexed { i, tab ->
