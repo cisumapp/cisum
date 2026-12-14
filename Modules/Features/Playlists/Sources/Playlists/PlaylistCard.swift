@@ -525,9 +525,11 @@ struct PlaylistTrackListView: View {
             Text("Days between saved versions show the latest earlier one.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Button("Done") { showCalendar = false }
         }
         .padding()
         .frame(minWidth: 300)
+        .presentationDetents([.medium])
         .onChange(of: calendarDate) { _, date in
             showPast(on: date)
             showCalendar = false
