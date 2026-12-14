@@ -2,6 +2,7 @@ package aaravgupta.cisum.ui.screens.album
 
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.data.remote.swift.SwiftCatalog
+import aaravgupta.cisum.data.remote.swift.CatalogPages
 import aaravgupta.cisum.playback.PlaybackCoordinator
 import aaravgupta.cisum.ui.components.ArtworkImage
 import aaravgupta.cisum.ui.components.PaletteScrollView
@@ -57,6 +58,22 @@ import javax.inject.Inject
  * library store, so it asks YouTube Music for "<album> <artist>" and keeps the songs whose album
  * is this one. ponytail: search order, not track number. `catalog.albumTracks` fixes both.
  */
+/** Routes to the catalog pages (AppRoute .album / .artist / .playlist). */
+object CatalogRoutes {
+    private fun e(v: String?) = android.net.Uri.encode(v.orEmpty())
+    const val ALBUM = "album?title={title}&artist={artist}&art={art}&id={id}&json={json}&playlist={playlist}"
+    const val ARTIST = "artist?name={name}&id={id}"
+    fun album(title: String?, artist: String?, art: String?, browseId: String? = null, json: String? = null) =
+        "album?title=${e(title)}&artist=${e(artist)}&art=${e(art)}&id=${e(browseId)}&json=${e(json)}&playlist="
+    fun playlist(title: String?, owner: String?, art: String?, browseId: String) =
+        "album?title=${e(title)}&artist=${e(owner)}&art=${e(art)}&id=&json=&playlist=${e(browseId)}"
+    fun artist(name: String, browseId: String?) = "artist?name=${e(name)}&id=${e(browseId)}"
+}
+
+/**
+ * An album (RemoteAlbum) or a service playlist (RemotePlaylist): its tracks from iOS's Catalog.
+ * An album known by name only (Go to Album on a song) falls back to a song search filtered to it.
+ */
 @HiltViewModel
 class AlbumViewModel @Inject constructor(
     saved: SavedStateHandle,
@@ -65,25 +82,52 @@ class AlbumViewModel @Inject constructor(
     val title: String = saved["title"] ?: ""
     val artist: String = saved["artist"] ?: ""
     val artworkUrl: String? = saved.get<String>("art")?.ifEmpty { null }
+    private val browseId: String = saved["id"] ?: ""
+    private val json: String = saved["json"] ?: ""
+    private val playlistId: String = saved["playlist"] ?: ""
 
     private val _tracks = MutableStateFlow<List<Track>?>(null)
     val tracks = _tracks.asStateFlow()
+    /** Ids no service on Android can play directly (iTunes rows); resolved by search on tap. */
+    private var unplayable = emptySet<String>()
 
     init {
         viewModelScope.launch {
-            val firstArtist = artist.substringBefore(',').substringBefore('&').trim()
-            val found = runCatching { SwiftCatalog.searchSongs("$title $firstArtist") }.getOrDefault(emptyList())
-            // YouTube names one album several ways: "Half Girlfriend", "Half Girlfriend (Original
-            // Motion Picture Soundtrack)". Compare without bracketed suffixes or case.
-            val key = title.albumKey()
-            _tracks.value = found.filter { it.album?.albumKey() == key }.distinctBy { it.id }
+            _tracks.value = runCatching {
+                when {
+                    playlistId.isNotEmpty() -> CatalogPages.playlistTracks(playlistId)
+                    json.isNotEmpty() || browseId.isNotEmpty() -> {
+                        val rows = CatalogPages.albumTracks(json.ifEmpty { CatalogPages.albumJson(title, browseId) })
+                        unplayable = rows.filterNot { it.second }.map { it.first.id }.toSet()
+                        // YouTube Music album rows carry no artist or artwork: the album's own fill them.
+                        rows.map { (t, _) -> t.copy(artist = t.artist.ifEmpty { artist }, artworkUrl = t.artworkUrl ?: artworkUrl, album = t.album ?: title) }
+                    }
+                    else -> {
+                        val firstArtist = artist.substringBefore(',').substringBefore('&').trim()
+                        val found = SwiftCatalog.searchSongs("$title $firstArtist")
+                        // YouTube names one album several ways: "Half Girlfriend", "Half Girlfriend (Original
+                        // Motion Picture Soundtrack)". Compare without bracketed suffixes or case.
+                        val key = title.albumKey()
+                        found.filter { it.album?.albumKey() == key }.distinctBy { it.id }
+                    }
+                }
+            }.getOrDefault(emptyList())
         }
     }
 
     fun play(index: Int, shuffled: Boolean = false) {
         val list = _tracks.value.orEmpty().ifEmpty { return }
-        val queue = if (shuffled) list.shuffled() else list
-        playback.play(if (shuffled) queue.first() else list[index], queue)
+        viewModelScope.launch {
+            // ponytail: an iTunes row plays the first YouTube Music match for its title and artist;
+            // PlaybackResolver replaces this in phase 5.
+            val playable = list.map { t ->
+                if (t.id !in unplayable) t
+                else runCatching { SwiftCatalog.searchSongs("${t.title} ${t.artist}").firstOrNull() }.getOrNull()?.copy(album = t.album) ?: t
+            }.filter { it.id !in unplayable }.ifEmpty { return@launch }
+            val start = playable.getOrNull(index.coerceAtMost(playable.lastIndex)) ?: playable.first()
+            val queue = if (shuffled) playable.shuffled() else playable
+            playback.play(if (shuffled) queue.first() else start, queue)
+        }
     }
 }
 
@@ -91,7 +135,7 @@ internal fun String.albumKey() = replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "").
 
 /** AlbumView.swift: palette page, cover hero, Play (160×48) and Shuffle (48) buttons, numbered rows. */
 @Composable
-fun AlbumScreen(vm: AlbumViewModel = hiltViewModel()) {
+fun AlbumScreen(onOpen: (String) -> Unit = {}, vm: AlbumViewModel = hiltViewModel()) {
     val tracks by vm.tracks.collectAsStateWithLifecycle()
     val palette = rememberPalette(vm.artworkUrl)
     val bg = palette?.background ?: Color.Black

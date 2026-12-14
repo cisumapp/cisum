@@ -32,7 +32,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onProfile: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(onProfile: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: HomeViewModel = hiltViewModel()) {
+    // HomeView.playItem: songs and videos play; playlists, albums and artists open their page.
+    val open: (HomeViewModel.Entry) -> Unit = { e ->
+        when (e.kind) {
+            "album" -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.album(e.title, e.subtitle, e.artworkUrl, e.id))
+            "artist" -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.artist(e.title, e.id))
+            "playlist" -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.playlist(e.title, e.subtitle, e.artworkUrl, e.id))
+            else -> viewModel.play(e)
+        }
+    }
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val jumpBackIn by viewModel.jumpBackIn.collectAsStateWithLifecycle()
     // "Artist • Album", or "• Single" when there is no album, as HomeFeedItem.displayItem() does.
@@ -51,11 +60,11 @@ fun HomeScreen(onProfile: () -> Unit, viewModel: HomeViewModel = hiltViewModel()
             Spacer(Modifier.height(24.dp))
         }
         if (ui.topSongs.isNotEmpty()) item {
-            EntrySection("Top Songs", ui.topSongs, viewModel::play)
+            EntrySection("Top Songs", ui.topSongs, open)
             Spacer(Modifier.height(24.dp))
         }
         if (ui.trending.isNotEmpty()) item {
-            EntrySection("Trending", ui.trending, viewModel::play)
+            EntrySection("Trending", ui.trending, open)
             Spacer(Modifier.height(24.dp))
         }
         if (ui.items.isNotEmpty()) {
@@ -65,7 +74,7 @@ fun HomeScreen(onProfile: () -> Unit, viewModel: HomeViewModel = hiltViewModel()
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { e ->
                         LaunchedEffect(e.key) { viewModel.onItemAppear(e) }
-                        TrackCard(e.title, e.subtitle, e.artworkUrl, e.duration) { viewModel.play(e) }
+                        TrackCard(e.title, e.subtitle, e.artworkUrl, e.duration) { open(e) }
                     }
                 }
             }

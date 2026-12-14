@@ -22,15 +22,12 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 `youtube.suggestions`, `youtube.charts`, `youtube.resolve`, `youtube.warmUp`, `youtube.solveN`,
 `itunes.search`, `itunes.lookup`, `lyrics.best`, `spotify.search`, `spotify.canvas`,
 `queue.*` (PlaybackQueue), `home.load`/`refresh`/`loadMore`/`state` (HomeViewModel),
-`listen.begin`/`tick`/`finish`, `history.jumpBackIn`/`recentPlays`/`import`, `search.record`/`remove`/`top`, `library.state`/`items`/`isSaved`/`toggleSaved`/`add`/`remove`/`create`/`rename`/`delete`/`local`.
+`listen.begin`/`tick`/`finish`, `history.jumpBackIn`/`recentPlays`/`import`, `search.record`/`remove`/`top`, `library.state`/`items`/`isSaved`/`toggleSaved`/`add`/`remove`/`create`/`rename`/`delete`/`local`, `catalog.artist`/`albumTracks`/`playlistTracks`.
 
 ### Bridge tasks (Swift side, iOS repo; one `case` in `Bridge.swift` each)
 
 | Call to add | Wraps | Unblocks |
 |---|---|---|
-| `catalog.artist(name, browseId?)` | `Shared/Catalog/Catalog.swift` `artist(named:youtubeBrowseID:)` | Artist page: top songs, albums, singles, playlists, similar artists |
-| `catalog.playlistTracks(browseId)` | `Catalog.playlistTracks(youtubeBrowseID:)` | Remote playlist page tracks |
-| `catalog.albumTracks(album)` | `Catalog.albumTracks(_:)` | Album page for an album that isn't saved in the library |
 | `spotify.session.*` (login, token, library) | `Authentication/Streaming/SpotifySessionCoordinator.swift` | Spotify connect, Spotify import |
 | `youtube.oauth.*`, `youtube.library` | `Authentication/AuthService.swift`, `Library/Importing/YouTubeImportService.swift` | Signed-in YouTube library import |
 | `plugins.registry`, `plugins.install` | `Plugins/Registry/RegistryClient.swift`, `PluginStore.swift` (ProviderSDK) | Plugins screen with real data |
@@ -58,7 +55,7 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 | Profile button, profile menu, matched "PROFILE" morph (smooth 0.3/0.32/0.2) | `Components/ProfileButton.swift` | `CisumComponents.kt` `ProfileButton` | partial | Button exists. The morph into the profile sheet is not ported. |
 | Tab bar, show/hide (bouncy 0.3; spring 0.4/0.82) | `Tabbar/iOSTabView.swift` | `cisumApp.kt` `TabBar` | partial | Built before this pass; motion values not yet checked against iOS. |
 | iOS 26 tab bar squash (spring 0.3/0.55, smooth 0.35 +0.185) | `Tabbar/iOS26TabBar.swift` | `cisumApp.kt` `TabItem` | partial | Built before this pass; motion values not yet checked against iOS. |
-| Card open transition | `Cards/CardOpenTransition.swift`, `TransitionConfig.swift` (smooth 0.3) | — | missing | Destinations (album/artist/playlist) are not built yet. |
+| Card open transition | `Cards/CardOpenTransition.swift`, `TransitionConfig.swift` (smooth 0.3) | — | missing | Destinations exist now; the zoom from the card is phase 6. |
 | Player zoom transition (mini → full) | `Overlays/PlayerZoomTransition.swift` | `cisumApp.kt` `PlayerOverlay` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Vinyl disk, grooves, label | `Components/Player/Vinyl.swift`, `VinylBackdrop.swift` | `NowPlayingView.kt` `VinylDisk` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Vinyl spin (33⅓ rpm, eases to stop on pause) | `Components/Player/VinylSpin.swift` | `NowPlayingView.kt` `rememberVinylRotation` | partial | Built before this pass; motion values not yet checked against iOS. |
@@ -81,12 +78,12 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 | Search history | `Search/SearchHistoryStore.swift` | `SearchViewModel.kt` | done | Swift keeps it (`search.*`: SQLite behind `SearchHistoryStoring`, same normalisation and ranking as the SwiftData store: most played from, most searched, newest). The 15 top entries show when the field is empty, as on iOS. Old AppSettings list moved over once. |
 | Track card / list item / skeletons | `Features/Tracks/*` | `CisumComponents.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Track card "out" animation (easeOut 0.6, delay 0.1) | `Tracks/TrackCard.swift:95` | `CisumComponents.kt` `TrackCard` | partial | Built before this pass; motion values not yet checked against iOS. |
-| Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | `ui/screens/album/AlbumScreen.kt` | partial | Layout, palette, cover hero, Play/Shuffle, numbered rows match. Opened by long-pressing a search song. Tracks are a YouTube Music search filtered to the album, compared without bracketed suffixes ("(Original Motion Picture Soundtrack)"): no track order, can miss songs. `catalog.albumTracks` fixes it. Screenshot 10. |
+| Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | `ui/screens/album/AlbumScreen.kt` | partial | Layout, palette, cover hero, Play/Shuffle, numbered rows match. Tracks come from Swift's `Catalog` (`catalog.albumTracks`: YouTube Music album, or Apple's catalogue for iTunes-only releases), filled with the album's artist and artwork as `RemoteAlbum` does. Opened from Home cards, artist shelves and Go to Album; an album known only by name still falls back to a filtered song search. iTunes rows play the first YouTube Music match until `PlaybackResolver` is bridged. Screenshots 10, 19. |
 | Album card (extrusion shape) | `Albums/AlbumCard.swift`, `ExtrusionShape.swift` | — | missing | |
-| Artist page | `Features/Artists/ArtistView.swift`, `ArtistCatalogSections.swift` | — | blocked | Needs `catalog.artist` for discography, singles, similar artists. Not started. |
-| Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | — | blocked | Comes with the artist page, which needs `catalog.artist`. |
-| Playlist page (remote) | `Features/Playlists/PlaylistCard.swift` | — | blocked | Needs `catalog.playlistTracks`. Not started. |
-| Playlist tracks reveal (easeOut 0.3) | `PlaylistCard.swift:193` | — | blocked | Comes with the remote playlist page, which needs `catalog.playlistTracks`. |
+| Artist page | `Features/Artists/ArtistView.swift`, `ArtistCatalogSections.swift` | `ui/screens/artist/ArtistScreen.kt` | partial | From Swift's `Catalog` (`catalog.artist`, ~1.3 s): wide photo hero (max(260, 56%)), name and Shuffle / Play lifted 80 over it, Top Songs, Albums / Singles & EPs (iTunes years merged), Playlists, Fans Also Like, About with More/Less, skeleton while loading. Opened from search artists, Home cards and similar artists. Left: Follow and Saved Songs row (need the `Artist` model, 3c), toolbar hand-over, legibleForeground. Screenshot 18. |
+| Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | `ArtistScreen.kt` | done | Skeleton → sections crossfade, easeOut 0.35. |
+| Playlist page (remote) | `Features/Playlists/PlaylistCard.swift` | `ui/screens/album/AlbumScreen.kt` | partial | Tracks from `catalog.playlistTracks`; drawn with the album page's layout for now, not `PlaylistCard`'s. Opened from search playlists, Home cards and artist shelves. |
+| Playlist tracks reveal (easeOut 0.3) | `PlaylistCard.swift:193` | — | missing | Comes with a `PlaylistCard`-faithful page (phase 6). |
 | Library playlists (local, create, add to) | `Playlists/PlaylistLibraryStore.swift`, `Library/PlaylistDetailView.swift`, `Player/UI/AddToPlaylistSheet.swift` | `data/repository/LibraryRepository.kt`, `ui/screens/library/*`, `player/SongActionButtons.kt` | partial | Swift keeps playlists (`library.*`: SQLite behind `PlaylistStoring`, the protocol iOS's `PlaylistLibraryStore` also conforms to; Save is the shared `toggleSaved`). Create, add (sheet as on iOS), remove (with a confirm), delete (long-press a tile). Left: rename UI, reorder, the full PlaylistDetail page (cover, mix, share). Screenshot 16. |
 | Mix editor | `Playlists/MixEditorView.swift` | — | blocked | Needs AutoMix (`analysis.track`) to be meaningful. |
 | Playlist share link | `Playlists/PlaylistShareLink.swift`, `ShareSheet.swift` | — | missing | |

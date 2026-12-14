@@ -170,7 +170,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 .background(c.bg)
         ) {
             NavHost(nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize()) {
-                composable(cisumDestination.Home.route) { HomeScreen(onProfile = openProfile) }
+                composable(cisumDestination.Home.route) { HomeScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
                 composable(cisumDestination.Discover.route) { DiscoverScreen(onProfile = openProfile) }
                 composable(cisumDestination.Library.route) { LibraryScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
                 composable(aaravgupta.cisum.ui.screens.library.LibraryRoutes.SONGS) { aaravgupta.cisum.ui.screens.library.LibrarySongsPage(onBack = { nav.popBackStack() }) }
@@ -179,15 +179,16 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 composable("library/album/{id}") { e -> aaravgupta.cisum.ui.screens.library.LibraryAlbumPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
                 composable("library/playlist/{id}") { e -> aaravgupta.cisum.ui.screens.library.PlaylistPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
                 composable(cisumDestination.Search.route) {
-                    SearchScreen(searchViewModel, onAlbum = { t ->
-                        val e = { v: String? -> android.net.Uri.encode(v.orEmpty()) }
-                        nav.navigate("album?title=${e(t.album)}&artist=${e(t.artist)}&art=${e(t.artworkUrl)}")
-                    })
+                    SearchScreen(searchViewModel, onOpen = { nav.navigate(it) })
                 }
                 composable(
-                    "album?title={title}&artist={artist}&art={art}",
-                    arguments = listOf("title", "artist", "art").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
-                ) { aaravgupta.cisum.ui.screens.album.AlbumScreen() }
+                    aaravgupta.cisum.ui.screens.album.CatalogRoutes.ALBUM,
+                    arguments = listOf("title", "artist", "art", "id", "json", "playlist").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
+                ) { aaravgupta.cisum.ui.screens.album.AlbumScreen(onOpen = { nav.navigate(it) }) }
+                composable(
+                    aaravgupta.cisum.ui.screens.album.CatalogRoutes.ARTIST,
+                    arguments = listOf("name", "id").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
+                ) { aaravgupta.cisum.ui.screens.artist.ArtistScreen(onOpen = { nav.navigate(it) }) }
                 composable(cisumDestination.Profile.route) { ProfileScreen(onSettings = { nav.navigate("settings") }) }
                 composable("settings") {
                     aaravgupta.cisum.ui.screens.settings.SettingsScreen(

@@ -61,7 +61,7 @@ private enum class SearchFilter(val label: String) { All("All Results"), Artists
 
 /** SearchView.swift + SearchResultsList.swift. The search field lives in the shell's bottom bar. */
 @Composable
-fun SearchScreen(viewModel: SearchViewModel, onAlbum: (Track) -> Unit = {}) {
+fun SearchScreen(viewModel: SearchViewModel, onOpen: (String) -> Unit = {}) {
     val c = Cisum.colors
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
@@ -103,7 +103,7 @@ fun SearchScreen(viewModel: SearchViewModel, onAlbum: (Track) -> Unit = {}) {
                 }
             }
             is SearchViewModel.State.Error -> StatusMessage("Error\n${s.message}")
-            is SearchViewModel.State.Success -> Results(s, query, viewModel::play, onAlbum)
+            is SearchViewModel.State.Success -> Results(s, query, viewModel::play, onOpen)
         }
 
         // Suggestions, newest at the bottom right above the search field, as on iOS.
@@ -123,7 +123,10 @@ fun SearchScreen(viewModel: SearchViewModel, onAlbum: (Track) -> Unit = {}) {
 }
 
 @Composable
-private fun Results(s: SearchViewModel.State.Success, query: String, play: (Track) -> Unit, onAlbum: (Track) -> Unit) {
+private fun Results(s: SearchViewModel.State.Success, query: String, play: (Track) -> Unit, onOpen: (String) -> Unit) {
+    val onAlbum: (Track) -> Unit = { t -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.album(t.album, t.artist, t.artworkUrl)) }
+    val openArtist: (MusicArtist) -> Unit = { a -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.artist(a.name, a.id)) }
+    val openPlaylist: (MusicPlaylist) -> Unit = { p -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.playlist(p.title, p.author, p.thumbnailUrl, p.id)) }
     var filter by remember(query) { mutableStateOf(SearchFilter.All) }
     val available = SearchFilter.entries.filter {
         when (it) {
@@ -142,14 +145,14 @@ private fun Results(s: SearchViewModel.State.Success, query: String, play: (Trac
                 SearchFilter.All -> {
                     val cardSongs = (topArtist?.let { a -> s.songs.filter { it.artist.contains(a.name, ignoreCase = true) } } ?: s.songs).take(4)
                     if (topArtist != null) {
-                        item { TopArtistCard(topArtist, cardSongs.mapNotNull { it.artworkUrl }) }
+                        item { TopArtistCard(topArtist, cardSongs.mapNotNull { it.artworkUrl }, openArtist) }
                         items(cardSongs, key = { "top-${it.id}" }) { SongRow(it, play, onAlbum) }
                         item { Spacer(Modifier.height(32.dp)) }
                     }
                     if (s.artists.isNotEmpty()) {
                         item { SectionHeader("Artists") { filter = SearchFilter.Artists } }
                         item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.artists, key = { it.id }) { ArtistBubble(it) } }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.artists, key = { it.id }) { ArtistBubble(it, openArtist) } }
                             Spacer(Modifier.height(32.dp))
                         }
                     }
@@ -161,12 +164,12 @@ private fun Results(s: SearchViewModel.State.Success, query: String, play: (Trac
                     }
                     if (s.playlists.isNotEmpty()) {
                         item { SectionHeader("Playlists") { filter = SearchFilter.Playlists } }
-                        item { LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.playlists, key = { it.id }) { PlaylistCard(it) } } }
+                        item { LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.playlists, key = { it.id }) { PlaylistCard(it, openPlaylist) } } }
                     }
                 }
-                SearchFilter.Artists -> items(s.artists, key = { it.id }) { ArtistRow(it) }
+                SearchFilter.Artists -> items(s.artists, key = { it.id }) { ArtistRow(it, openArtist) }
                 SearchFilter.Songs -> items(s.songs, key = { it.id }) { SongRow(it, play, onAlbum) }
-                SearchFilter.Playlists -> items(s.playlists, key = { it.id }) { PlaylistRow(it) }
+                SearchFilter.Playlists -> items(s.playlists, key = { it.id }) { PlaylistRow(it, openPlaylist) }
             }
         }
     }
@@ -223,8 +226,8 @@ private fun SongRow(t: Track, play: (Track) -> Unit, onAlbum: (Track) -> Unit) {
 
 /** TopArtistSearchResultCard: the named artist's photo, big, with their top songs' covers. */
 @Composable
-private fun TopArtistCard(artist: MusicArtist, previews: List<String>) {
-    Box(Modifier.fillMaxWidth().aspectRatio(7f / 6f).shadow(8.dp, RoundedCornerShape(24.dp)).background(Cisum.colors.surface, RoundedCornerShape(24.dp))) {
+private fun TopArtistCard(artist: MusicArtist, previews: List<String>, onOpen: (MusicArtist) -> Unit) {
+    Box(Modifier.clickable { onOpen(artist) }.fillMaxWidth().aspectRatio(7f / 6f).shadow(8.dp, RoundedCornerShape(24.dp)).background(Cisum.colors.surface, RoundedCornerShape(24.dp))) {
         ArtworkImage(artist.thumbnailUrl?.replace(Regex("=w\\d+-h\\d+"), "=w800-h800"), Modifier.fillMaxSize(), RoundedCornerShape(24.dp))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.65f)), RoundedCornerShape(24.dp)))
         Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
@@ -242,16 +245,16 @@ private fun TopArtistCard(artist: MusicArtist, previews: List<String>) {
 }
 
 @Composable
-private fun ArtistBubble(a: MusicArtist) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+private fun ArtistBubble(a: MusicArtist, onOpen: (MusicArtist) -> Unit) {
+    Column(Modifier.clickable { onOpen(a) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         ArtworkImage(a.thumbnailUrl, Modifier.size(100.dp), CircleShape)
         Text(a.name, style = IOSFont.footnote, fontWeight = FontWeight.Medium, color = Cisum.colors.primaryText.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(100.dp))
     }
 }
 
 @Composable
-private fun ArtistRow(a: MusicArtist) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ArtistRow(a: MusicArtist, onOpen: (MusicArtist) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onOpen(a) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtworkImage(a.thumbnailUrl, Modifier.size(60.dp), CircleShape)
         Spacer(Modifier.width(12.dp))
         Column {
@@ -262,8 +265,8 @@ private fun ArtistRow(a: MusicArtist) {
 }
 
 @Composable
-private fun PlaylistCard(p: MusicPlaylist) {
-    Column(Modifier.width(160.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun PlaylistCard(p: MusicPlaylist, onOpen: (MusicPlaylist) -> Unit) {
+    Column(Modifier.width(160.dp).clickable { onOpen(p) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ArtworkImage(p.thumbnailUrl, Modifier.size(160.dp), RoundedCornerShape(12.dp))
         Text(p.title, style = IOSFont.footnote, fontWeight = FontWeight.SemiBold, color = Cisum.colors.primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         p.author?.let { Text(it, style = IOSFont.caption, color = Cisum.colors.secondaryText, maxLines = 1) }
@@ -271,6 +274,6 @@ private fun PlaylistCard(p: MusicPlaylist) {
 }
 
 @Composable
-private fun PlaylistRow(p: MusicPlaylist) {
-    TrackListItem(p.title, p.author ?: "Playlist", p.thumbnailUrl)
+private fun PlaylistRow(p: MusicPlaylist, onOpen: (MusicPlaylist) -> Unit) {
+    TrackListItem(p.title, p.author ?: "Playlist", p.thumbnailUrl, Modifier.clickable { onOpen(p) })
 }
