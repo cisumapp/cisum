@@ -13,6 +13,13 @@ fun PlayerScreen(
     val position = viewModel.positionMs.collectAsStateWithLifecycle()
 
     val appearance = viewModel.appearance.collectAsStateWithLifecycle().value
+    val actions = SongActions(
+        isSaved = viewModel.isSaved.collectAsStateWithLifecycle().value,
+        localPlaylists = viewModel.localPlaylists.collectAsStateWithLifecycle().value,
+        onToggleSaved = viewModel::toggleSaved,
+        onAddToPlaylist = viewModel::addToPlaylist,
+        onCreateAndAdd = viewModel::createPlaylistAndAdd,
+    )
     if (appearance.theme == aaravgupta.cisum.data.settings.PlayerThemeId.AnimatedArtwork) {
         ArtworkNowPlayingView(
             uiState = uiState, appearance = appearance, positionMs = { position.value },
@@ -20,6 +27,7 @@ fun PlayerScreen(
             onTogglePlayback = viewModel::togglePlayback, onSkipPrevious = viewModel::skipToPrevious,
             onSkipNext = viewModel::skipToNext, onSeek = viewModel::seekTo, onCyclePlaybackMode = viewModel::cyclePlaybackMode,
             playbackMode = viewModel.queue.collectAsStateWithLifecycle().value.mode,
+            actions = actions,
             stage = { stage(it, viewModel, uiState.isPlaying, position) },
         )
         return
@@ -35,6 +43,7 @@ fun PlayerScreen(
         onVolumeChange = viewModel::setVolume,
         mode = viewModel.mode.collectAsStateWithLifecycle().value,
         onToggleMode = viewModel::toggleMode,
+        actions = actions,
         stage = { stage(it, viewModel, uiState.isPlaying, position) }
     )
 }

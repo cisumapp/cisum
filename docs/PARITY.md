@@ -22,7 +22,7 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 `youtube.suggestions`, `youtube.charts`, `youtube.resolve`, `youtube.warmUp`, `youtube.solveN`,
 `itunes.search`, `itunes.lookup`, `lyrics.best`, `spotify.search`, `spotify.canvas`,
 `queue.*` (PlaybackQueue), `home.load`/`refresh`/`loadMore`/`state` (HomeViewModel),
-`listen.begin`/`tick`/`finish`, `history.jumpBackIn`/`recentPlays`/`import`, `search.record`/`remove`/`top`.
+`listen.begin`/`tick`/`finish`, `history.jumpBackIn`/`recentPlays`/`import`, `search.record`/`remove`/`top`, `library.state`/`items`/`isSaved`/`toggleSaved`/`add`/`remove`/`create`/`rename`/`delete`/`local`.
 
 ### Bridge tasks (Swift side, iOS repo; one `case` in `Bridge.swift` each)
 
@@ -87,10 +87,10 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 | Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | — | blocked | Comes with the artist page, which needs `catalog.artist`. |
 | Playlist page (remote) | `Features/Playlists/PlaylistCard.swift` | — | blocked | Needs `catalog.playlistTracks`. Not started. |
 | Playlist tracks reveal (easeOut 0.3) | `PlaylistCard.swift:193` | — | blocked | Comes with the remote playlist page, which needs `catalog.playlistTracks`. |
-| Library playlists (local, create, add to) | `Playlists/PlaylistLibraryStore.swift`, `Library/PlaylistDetailView.swift`, `Player/UI/AddToPlaylistSheet.swift` | — | missing | Not built. Comes from Swift with `Playlist` / `PlaylistItem` in SQLite (phase 3c). |
+| Library playlists (local, create, add to) | `Playlists/PlaylistLibraryStore.swift`, `Library/PlaylistDetailView.swift`, `Player/UI/AddToPlaylistSheet.swift` | `data/repository/LibraryRepository.kt`, `ui/screens/library/*`, `player/SongActionButtons.kt` | partial | Swift keeps playlists (`library.*`: SQLite behind `PlaylistStoring`, the protocol iOS's `PlaylistLibraryStore` also conforms to; Save is the shared `toggleSaved`). Create, add (sheet as on iOS), remove (with a confirm), delete (long-press a tile). Left: rename UI, reorder, the full PlaylistDetail page (cover, mix, share). Screenshot 16. |
 | Mix editor | `Playlists/MixEditorView.swift` | — | blocked | Needs AutoMix (`analysis.track`) to be meaningful. |
 | Playlist share link | `Playlists/PlaylistShareLink.swift`, `ShareSheet.swift` | — | missing | |
-| Library home (categories, saved songs) | `Features/Library/LibraryView.swift`, `LibraryCollections.swift` | `ui/screens/library/*` | partial | Built before this pass; not compared with `LibraryView`. |
+| Library home (categories, saved songs) | `Features/Library/LibraryView.swift`, `LibraryCollections.swift` | `ui/screens/library/*` | partial | Playlists / Songs / Albums / Saved rows, Recently Added grid, empty state and New Playlist, all from Swift's `LibraryIndex` (`library.state`). Songs page has search and the three sorts; Albums grid and album page; Play / Shuffle pill. Left: Artists row (iOS lists followed artists, needs `Artist` in 3c), Import. Screenshot 15. |
 | Library import: Apple Music, local files | `Library/Importing/AppleMusicImportService.swift`, `LocalFileImportService.swift` | — | blocked | Apple Music is iOS only. Local files: Android has MediaStore; not started. |
 | Library import: Spotify, YouTube | `Importing/SpotifyImportService.swift`, `YouTubeImportService.swift` | — | blocked | Needs `spotify.session.*` / `youtube.library`. |
 | Import progress toast | `Importing/UI/ImportProgressToastView.swift` | — | blocked | Comes with import. |
@@ -111,7 +111,7 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 | Theme picker (Vinyl / Animated Artwork) | `UI/PlayerTheme.swift`, `PlayerThemeSettings.swift` | `data/settings/AppSettings.kt`, `PlayerAppearanceScreen.kt` | done | Saved in Player Appearance; `PlayerScreen` switches between Vinyl and Animated Artwork. |
 | Player Appearance (live preview, ASCII detail, grain, breathing speed, Save/Cancel/discard) | `UI/PlayerAppearanceView.swift` | `ui/screens/settings/PlayerAppearanceScreen.kt` | done | Draft + Save/Cancel/discard dialog, 393×560 preview at 0.4, reversed detail slider, grain %, breathing ×, Reset. Screenshots 03, 04. ASCII section hidden below API 33, where its shader can't run. |
 | Active stream label | `Components/ActiveStreamLabel.swift` | `NowPlayingView.kt` `InfoBadge` | partial | Built before this pass; motion values not yet checked against iOS. |
-| Song action buttons (like, add to playlist, share) | `Components/SongActionButtons.swift` | — | missing | |
+| Song action buttons (like, add to playlist, share) | `Components/SongActionButtons.swift` | `ui/screens/player/SongActionButtons.kt` | partial | Star (saved state from Swift, haptic), Add to Playlist, more menu (Share, Add to Playlist) in both themes; the artwork pill picks the airy or tight layout like `ViewThatFits`. Left: menu's mode and Equalizer items. Screenshot 17. |
 | Volume slider | `Components/Slider/VolumeSlider.swift` | `NowPlayingView.kt` `VolumeSlider` | partial | Built before this pass; motion values not yet checked against iOS. |
 | AirPlay button | `Components/Buttons/AirPlayButton.swift` | `ArtworkNowPlayingView.kt` `OutputSwitcherButton` | partial | System output switcher (`MediaRouter2`, Android 14+) in the Animated Artwork theme. Vinyl theme has no button yet. |
 | Lock screen / now playing center | `Player/NowPlayingCenter.swift` | `service/MediaPlaybackService.kt` | done | |

@@ -45,6 +45,7 @@ class PlayerViewModel @Inject constructor(
     musicRepository: MusicRepository,
     private val playbackController: PlaybackController,
     settings: aaravgupta.cisum.data.settings.AppSettings,
+    private val library: aaravgupta.cisum.data.repository.LibraryRepository,
 ) : ViewModel() {
     val appearance = settings.settings.map { it.appearance }
         .stateIn(viewModelScope, SharingStarted.Eagerly, settings.settings.value.appearance)
@@ -124,6 +125,36 @@ class PlayerViewModel @Inject constructor(
                 _lyrics.value = Lyrics.load(track)
             }
         }
+    }
+
+    /** SongActionButtons: whether the playing song is in Saved, rechecked when the song or library changes. */
+    private val _isSaved = MutableStateFlow(false)
+    val isSaved: StateFlow<Boolean> = _isSaved.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            combine(uiState.map { it.nowPlaying }.distinctUntilChanged { a, b -> a?.id == b?.id }, library.state) { t, _ -> t }
+                .collectLatest { t -> _isSaved.value = t != null && library.isSaved(t) }
+        }
+    }
+
+    /** The user's own playlists, for Add to Playlist. */
+    val localPlaylists = library.state.map { st -> st.playlists.filter { it.source == "local" } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addToPlaylist(playlistID: String) {
+        val track = uiState.value.nowPlaying ?: return
+        viewModelScope.launch { library.add(track, playlistID) }
+    }
+
+    fun createPlaylistAndAdd(name: String) {
+        val track = uiState.value.nowPlaying ?: return
+        viewModelScope.launch { library.create(name)?.let { library.add(track, it) } }
+    }
+
+    fun toggleSaved() {
+        val track = uiState.value.nowPlaying ?: return
+        viewModelScope.launch { _isSaved.value = library.toggleSaved(track) }
     }
 
     fun playQueueEntry(index: Int) = playbackController.playQueueEntry(index)

@@ -91,10 +91,15 @@ Each phase ends with `./gradlew :app:assembleDebug`, emulator screenshots, and P
      exposes none to apps). Protocols `SearchHistoryStoring` / `ListeningHistoryStoring` and their
      shared rules in `Models`; iOS's SwiftData actors conform, Android's SQLite actors conform.
      `ListenTally` (seconds heard, from PlayerViewModel) moved to PlaybackCore for both.
-   - **3b:** `Song` / `SongSource` / `Artist` / `Album`: the saved library and `LibraryIndex`;
-     un-defer `SongMatcher` and `PlaybackResolver`.
-   - **3c:** `Playlist` / `PlaylistItem`, then import jobs. Caches (`MediaCacheEntry`,
-     `SearchCacheHintEntry`, `SpotifyCacheEntry`) and `QueueStateEntry` when their callers move.
+   - **3b (done):** playlists. On iOS the Library's songs, albums and artists are not the
+     `Song` / `Artist` / `Album` models but `LibraryIndex`, worked out from every playlist's rows
+     (Saved is the playlist `cisum.saved`). So 3b is `PlaylistStoring` + `PlaylistItemSnapshot` /
+     `PlaylistSnapshot` in Models, `PlaylistTrack` (what `LibraryIndex` reads, conformed to by both
+     the SwiftData row and the snapshot), `SQLitePlaylistStore`, and `library.*`.
+   - **3c:** the canonical catalog: `Song` / `SongSource` / `Artist` (followed artists) / `Album`
+     (`CentralMediaStore`, `SongSourceStore`), import jobs, `SongMatcher`, `PlaybackResolver`.
+     Caches (`MediaCacheEntry`, `SearchCacheHintEntry`, `SpotifyCacheEntry`) and `QueueStateEntry`
+     when their callers move.
 4. **Search, Catalog, Albums, Artists, Playlists, Library** view models bridged; Kotlin
    duplicates deleted (table above).
 5. **Resolution + transitions:** `PlaybackResolver` picks streams; `TransitionPlanner`/`MixRecipe`

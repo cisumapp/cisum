@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ChatBubble
@@ -91,6 +92,7 @@ fun NowPlayingView(
     modifier: Modifier = Modifier,
     mode: NowPlayingMode = NowPlayingMode.Artwork,
     onToggleMode: (NowPlayingMode) -> Unit = {},
+    actions: SongActions = SongActions(),
     stage: @Composable (NowPlayingMode) -> Unit = {},
 ) {
     val nowPlaying = uiState.nowPlaying
@@ -130,7 +132,8 @@ fun NowPlayingView(
 
             SongInfoSection(
                 nowPlaying = nowPlaying,
-                uiState = uiState
+                uiState = uiState,
+                actions = actions
             )
 
             PlayerControlsSection(
@@ -183,7 +186,8 @@ private fun NowPlayingStage(mode: NowPlayingMode, stage: @Composable (NowPlaying
 @Composable
 private fun SongInfoSection(
     nowPlaying: Track,
-    uiState: PlayerUiState
+    uiState: PlayerUiState,
+    actions: SongActions
 ) {
     Row(
         modifier = Modifier
@@ -241,27 +245,8 @@ private fun SongInfoSection(
             )
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = {}) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = stringResource(id = R.string.player_favorite),
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            IconButton(onClick = {}) {
-                Icon(
-                    imageVector = Icons.Default.MoreHoriz,
-                    contentDescription = stringResource(id = R.string.player_more_actions),
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SongActionButtons(nowPlaying, actions, spacing = 24.dp)
         }
     }
 }

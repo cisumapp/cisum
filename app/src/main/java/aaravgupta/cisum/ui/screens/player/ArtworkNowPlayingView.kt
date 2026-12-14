@@ -86,6 +86,7 @@ fun ArtworkNowPlayingView(
     onSeek: (Long) -> Unit,
     onCyclePlaybackMode: () -> Unit,
     playbackMode: PlaybackMode,
+    actions: SongActions = SongActions(),
     stage: @Composable (NowPlayingMode) -> Unit,
 ) {
     val track = uiState.nowPlaying
@@ -137,12 +138,12 @@ fun ArtworkNowPlayingView(
                 RoundPill(Icons.Default.FormatQuote, mode == NowPlayingMode.Lyrics, if (mode == NowPlayingMode.Lyrics) "Hide Lyrics" else "Lyrics") { show(NowPlayingMode.Lyrics) }
                 Box(Modifier.weight(1f).height(50.dp).background(Color.White.copy(alpha = 0.14f), CircleShape).clip50()) {
                     if (mode == NowPlayingMode.Artwork) {
-                        val context = LocalContext.current
-                        Row(Modifier.fillMaxSize().padding(horizontal = 26.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Share, "Share", tint = Color.White, modifier = Modifier.size(22.dp).clickable(enabled = track != null) {
-                                val url = "https://music.youtube.com/watch?v=${track!!.id}"
-                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null))
-                            })
+                        // actionPill(spacing: 30, padding: 26), or the tighter one when that does not fit.
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val airy = maxWidth >= 243.dp
+                            Row(Modifier.fillMaxSize().padding(horizontal = if (airy) 26.dp else 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                SongActionButtons(track, actions, spacing = if (airy) 30.dp else 8.dp, showsPlaylistButton = true)
+                            }
                         }
                     } else {
                         Box(Modifier.fillMaxSize().clickable { show(NowPlayingMode.Artwork) }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {

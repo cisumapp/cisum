@@ -172,7 +172,12 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             NavHost(nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize()) {
                 composable(cisumDestination.Home.route) { HomeScreen(onProfile = openProfile) }
                 composable(cisumDestination.Discover.route) { DiscoverScreen(onProfile = openProfile) }
-                composable(cisumDestination.Library.route) { LibraryScreen(onProfile = openProfile) }
+                composable(cisumDestination.Library.route) { LibraryScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
+                composable(aaravgupta.cisum.ui.screens.library.LibraryRoutes.SONGS) { aaravgupta.cisum.ui.screens.library.LibrarySongsPage(onBack = { nav.popBackStack() }) }
+                composable(aaravgupta.cisum.ui.screens.library.LibraryRoutes.ALBUMS) { aaravgupta.cisum.ui.screens.library.LibraryAlbumsPage(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+                composable(aaravgupta.cisum.ui.screens.library.LibraryRoutes.PLAYLISTS) { aaravgupta.cisum.ui.screens.library.LibraryPlaylistsPage(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+                composable("library/album/{id}") { e -> aaravgupta.cisum.ui.screens.library.LibraryAlbumPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
+                composable("library/playlist/{id}") { e -> aaravgupta.cisum.ui.screens.library.PlaylistPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
                 composable(cisumDestination.Search.route) {
                     SearchScreen(searchViewModel, onAlbum = { t ->
                         val e = { v: String? -> android.net.Uri.encode(v.orEmpty()) }
