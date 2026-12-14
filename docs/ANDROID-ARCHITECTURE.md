@@ -102,6 +102,10 @@ Each phase ends with `./gradlew :app:assembleDebug`, emulator screenshots, and P
      when their callers move.
 4. **Search, Catalog, Albums, Artists, Playlists, Library** view models bridged; Kotlin
    duplicates deleted (table above).
+   - **Done:** Catalog (artist, album, remote playlist pages) and Search. Search's view model
+     stays on iOS (its caches, prefetch and canonical-store writes are Apple-side); its logic
+     moved into the portable `SearchCore` package (`SearchItems`, `SearchRanking`,
+     `SearchSelection`, `FederatedSearch`), which both platforms call.
 5. **Resolution + transitions:** `PlaybackResolver` picks streams; `TransitionPlanner`/`MixRecipe`
    produce a plan that a Media3 implementation executes (crossfade, filter automation). Beat
    analysis: pure-Swift FFT path first, Core ML model via ONNX later.

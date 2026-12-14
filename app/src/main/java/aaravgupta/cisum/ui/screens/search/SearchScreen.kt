@@ -125,8 +125,8 @@ fun SearchScreen(viewModel: SearchViewModel, onOpen: (String) -> Unit = {}) {
 @Composable
 private fun Results(s: SearchViewModel.State.Success, query: String, play: (Track) -> Unit, onOpen: (String) -> Unit) {
     val onAlbum: (Track) -> Unit = { t -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.album(t.album, t.artist, t.artworkUrl)) }
-    val openArtist: (MusicArtist) -> Unit = { a -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.artist(a.name, a.id)) }
-    val openPlaylist: (MusicPlaylist) -> Unit = { p -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.playlist(p.title, p.author, p.thumbnailUrl, p.id)) }
+    val openArtist: (MusicArtist) -> Unit = { a -> onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.artist(a.name, a.id.ifEmpty { null })) }
+    val openPlaylist: (MusicPlaylist) -> Unit = { p -> if (p.id.isNotEmpty()) onOpen(aaravgupta.cisum.ui.screens.album.CatalogRoutes.playlist(p.title, p.author, p.thumbnailUrl, p.id)) }
     var filter by remember(query) { mutableStateOf(SearchFilter.All) }
     val available = SearchFilter.entries.filter {
         when (it) {
@@ -136,14 +136,14 @@ private fun Results(s: SearchViewModel.State.Success, query: String, play: (Trac
             SearchFilter.Playlists -> s.playlists.isNotEmpty()
         }
     }
-    val topArtist = s.artists.firstOrNull()?.takeIf { a -> a.name.lowercase().split(" ").all { it in query.lowercase() } || query.lowercase().contains(a.name.lowercase()) }
+    val topArtist = s.topArtist
 
     Column(Modifier.fillMaxSize()) {
         SegmentedPicker(available, filter) { filter = it }
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 160.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             when (filter) {
                 SearchFilter.All -> {
-                    val cardSongs = (topArtist?.let { a -> s.songs.filter { it.artist.contains(a.name, ignoreCase = true) } } ?: s.songs).take(4)
+                    val cardSongs = if (topArtist != null) s.topArtistSongs else s.songs.take(4)
                     if (topArtist != null) {
                         item { TopArtistCard(topArtist, cardSongs.mapNotNull { it.artworkUrl }, openArtist) }
                         items(cardSongs, key = { "top-${it.id}" }) { SongRow(it, play, onAlbum) }
@@ -152,7 +152,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, play: (Trac
                     if (s.artists.isNotEmpty()) {
                         item { SectionHeader("Artists") { filter = SearchFilter.Artists } }
                         item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.artists, key = { it.id }) { ArtistBubble(it, openArtist) } }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.artists) { ArtistBubble(it, openArtist) } }
                             Spacer(Modifier.height(32.dp))
                         }
                     }
@@ -164,12 +164,12 @@ private fun Results(s: SearchViewModel.State.Success, query: String, play: (Trac
                     }
                     if (s.playlists.isNotEmpty()) {
                         item { SectionHeader("Playlists") { filter = SearchFilter.Playlists } }
-                        item { LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.playlists, key = { it.id }) { PlaylistCard(it, openPlaylist) } } }
+                        item { LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.playlists) { PlaylistCard(it, openPlaylist) } } }
                     }
                 }
-                SearchFilter.Artists -> items(s.artists, key = { it.id }) { ArtistRow(it, openArtist) }
+                SearchFilter.Artists -> items(s.artists) { ArtistRow(it, openArtist) }
                 SearchFilter.Songs -> items(s.songs, key = { it.id }) { SongRow(it, play, onAlbum) }
-                SearchFilter.Playlists -> items(s.playlists, key = { it.id }) { PlaylistRow(it, openPlaylist) }
+                SearchFilter.Playlists -> items(s.playlists) { PlaylistRow(it, openPlaylist) }
             }
         }
     }
