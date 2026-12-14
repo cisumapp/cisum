@@ -48,8 +48,32 @@ class SearchViewModel @Inject constructor(
     val query: StateFlow<String> = _query.asStateFlow()
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
-    val recentSearches: StateFlow<List<String>> = settings.settings
-        .map { it.recentSearches }.stateIn(viewModelScope, SharingStarted.Eagerly, settings.settings.value.recentSearches)
+    /** Recent searches from Swift's search history (`search.*`), ranked as iOS ranks them. */
+    private val _recent = MutableStateFlow<List<String>>(emptyList())
+    val recentSearches: StateFlow<List<String>> = _recent.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            // The list AppSettings used to keep, moved into Swift's store once, oldest first.
+            val legacy = settings.settings.value.recentSearches
+            if (legacy.isNotEmpty()) {
+                legacy.asReversed().forEach { history("search.record", "query" to it) }
+                settings.update { it.copy(recentSearches = emptyList()) }
+            }
+            refreshRecent()
+        }
+    }
+
+    private suspend fun history(method: String, vararg args: Pair<String, Any?>) =
+        runCatching { aaravgupta.cisum.swift.SwiftBridge.call(method, *args) }.getOrNull()
+
+    /** SearchViewModel.swift: the 15 top entries when the field is empty. */
+    private suspend fun refreshRecent() {
+        history("search.top", "prefix" to "", "limit" to 15)?.let { json ->
+            val a = org.json.JSONArray(json)
+            _recent.value = (0 until a.length()).map { a.getString(it) }
+        }
+    }
     private val _suggestions = MutableStateFlow<List<String>>(emptyList())
     val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
 
@@ -70,12 +94,12 @@ class SearchViewModel @Inject constructor(
         if (text.isBlank()) return
         _query.value = text
         _suggestions.value = emptyList()
-        settings.update { s -> s.copy(recentSearches = (listOf(text) + s.recentSearches.filterNot { it.trim().equals(text.trim(), ignoreCase = true) }).take(20)) }
+        viewModelScope.launch { history("search.record", "query" to text); refreshRecent() }
         job?.cancel()
         job = viewModelScope.launch { run(text) }
     }
 
-    fun removeRecent(text: String) { settings.update { it.copy(recentSearches = it.recentSearches - text) } }
+    fun removeRecent(text: String) { viewModelScope.launch { history("search.remove", "query" to text); refreshRecent() } }
 
     fun clear() { job?.cancel(); _query.value = ""; _suggestions.value = emptyList(); _state.value = State.Idle }
 

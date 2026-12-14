@@ -86,14 +86,26 @@ Each phase ends with `./gradlew :app:assembleDebug`, emulator screenshots, and P
 2. **Main-actor executor + Home:** Looper executor; `HomeViewModel` bridged; Kotlin Home becomes
    rendering only. Fixes the charts bug at the source.
 3. **Models split + storage (decision 1):** value types, `LibraryStore`, Android SQLite. Then
-   search history, listening history, saved library, playlists come from Swift.
+   search history, listening history, saved library, playlists come from Swift. In slices:
+   - **3a (done):** `SQLiteStore` package (bundled SQLite via `swift-toolchain-sqlite`; the NDK
+     exposes none to apps). Protocols `SearchHistoryStoring` / `ListeningHistoryStoring` and their
+     shared rules in `Models`; iOS's SwiftData actors conform, Android's SQLite actors conform.
+     `ListenTally` (seconds heard, from PlayerViewModel) moved to PlaybackCore for both.
+   - **3b:** `Song` / `SongSource` / `Artist` / `Album`: the saved library and `LibraryIndex`;
+     un-defer `SongMatcher` and `PlaybackResolver`.
+   - **3c:** `Playlist` / `PlaylistItem`, then import jobs. Caches (`MediaCacheEntry`,
+     `SearchCacheHintEntry`, `SpotifyCacheEntry`) and `QueueStateEntry` when their callers move.
 4. **Search, Catalog, Albums, Artists, Playlists, Library** view models bridged; Kotlin
    duplicates deleted (table above).
 5. **Resolution + transitions:** `PlaybackResolver` picks streams; `TransitionPlanner`/`MixRecipe`
    produce a plan that a Media3 implementation executes (crossfade, filter automation). Beat
    analysis: pure-Swift FFT path first, Core ML model via ONNX later.
-6. **UI parity pass per screen:** iOS sim and Android emulator side by side, same data, frame
-   captures of each animation; every spring/curve value copied from the Swift source.
+6. **UI parity pass per screen (Aarav, 2026-12-14: after the backend is ported):** a line-by-line
+   port from SwiftUI to Jetpack Compose. Every view, and every animation in it, is identical on
+   Android: same layout values, same springs and curves (response/damping converted, not
+   approximated), same timing and choreography. iOS sim and Android emulator side by side with
+   the same data, frame captures of each animation compared. Material 3 components stay as the
+   base (no liquid glass), dressed to look and move like iOS's.
 
 ## Bridge shape
 

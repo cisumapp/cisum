@@ -50,7 +50,7 @@ object SwiftBridge {
         val started = SystemClock.elapsedRealtime()
         return suspendCancellableCoroutine { cont ->
             val handle = nativeCallAsync(method, json.toString()) { result, error ->
-                Log.i(Perf.TAG, "swift $method ${SystemClock.elapsedRealtime() - started}ms${if (error != null) " error=$error" else ""}")
+                if (method != "listen.tick") Log.i(Perf.TAG, "swift $method ${SystemClock.elapsedRealtime() - started}ms${if (error != null) " error=$error" else ""}")
                 when {
                     result != null -> cont.resume(result)
                     cont.isActive -> cont.resumeWithException(SwiftBridgeException(error ?: "no result"))

@@ -35,6 +35,13 @@ class PlaybackCoordinator @Inject constructor(
     @Volatile private var queue: List<Track> = emptyList()
 
     init {
+        // The playhead, so history counts the seconds actually heard (iOS's ListenTally). Only
+        // while playing: a paused tick adds nothing, and resuming from the same spot still counts.
+        scope.launch {
+            controller.playbackState.collect { s ->
+                if (s.currentTrackId != null && s.isPlaying) history.tick(s.currentPositionMs / 1000.0, true)
+            }
+        }
         // A track ending, next / previous, and the notification's buttons all change the track
         // without going through play(). Follow the player, or the screen keeps showing the track
         // that was tapped.
@@ -43,7 +50,7 @@ class PlaybackCoordinator @Inject constructor(
                 val track = queue.firstOrNull { it.id == id } ?: return@collect
                 if (repository.nowPlaying.value?.id != id) {
                     repository.setNowPlaying(track)
-                    history.record(track)
+                    history.begin(track)
                 }
             }
         }
@@ -60,7 +67,7 @@ class PlaybackCoordinator @Inject constructor(
         streams.prefetch(track.id)
         this.queue = queue.ifEmpty { listOf(track) }
         repository.setNowPlaying(track)
-        history.record(track)
+        history.begin(track)
         scope.launch(Dispatchers.Main) { // MediaController is main-thread only
             controller.playTracks(queue.ifEmpty { listOf(track) }, track.id)
         }

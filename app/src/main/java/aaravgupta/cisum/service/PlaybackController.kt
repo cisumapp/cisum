@@ -207,18 +207,7 @@ class PlaybackController(
     }
 
     /** A `PlayableRef` back to the track it came from, or one built from the ref when it is unknown. */
-    private fun org.json.JSONObject.toTrack(): Track {
-        val id = getString("sourceTrackID")
-        return tracksById[id] ?: Track(
-            id = id,
-            title = optString("title"),
-            artist = optString("artist"),
-            artworkUrl = optString("artworkURL").ifEmpty { null },
-            durationMs = (optDouble("durationSeconds", 0.0) * 1000).toLong(),
-            streamUrl = "",
-            album = optString("album").ifEmpty { null },
-        )
-    }
+    private fun org.json.JSONObject.toTrack(): Track = tracksById[getString("sourceTrackID")] ?: refToTrack()
 
     /**
      * Makes Media3's playlist match [state] without touching the playing item: everything after it
@@ -387,16 +376,28 @@ private fun Track.toMediaItem(): MediaItem {
         .build()
 }
 /** As Swift `PlayableRef`s, the JSON `queue.replace` / `queue.append` take. */
-private fun List<Track>.toRefs(): String = org.json.JSONArray(map { t ->
-    org.json.JSONObject()
-        .put("sourceID", if (youTubeId.matches(t.id)) "youtube" else "url")
-        .put("sourceTrackID", t.id)
-        .put("title", t.title)
-        .put("artist", t.artist)
-        .putOpt("artworkURL", t.artworkUrl?.takeIf { it.isNotBlank() })
-        .putOpt("durationSeconds", (t.durationMs / 1000.0).takeIf { t.durationMs > 0 })
-        .putOpt("album", t.album)
-}).toString()
+private fun List<Track>.toRefs(): String = org.json.JSONArray(map { it.toRef() }).toString()
+
+/** The track as a Swift `PlayableRef`. */
+fun Track.toRef(): org.json.JSONObject = org.json.JSONObject()
+    .put("sourceID", if (youTubeId.matches(id)) "youtube" else "url")
+    .put("sourceTrackID", id)
+    .put("title", title)
+    .put("artist", artist)
+    .putOpt("artworkURL", artworkUrl?.takeIf { it.isNotBlank() })
+    .putOpt("durationSeconds", (durationMs / 1000.0).takeIf { durationMs > 0 })
+    .putOpt("album", album)
+
+/** A Swift `PlayableRef` as a track. */
+fun org.json.JSONObject.refToTrack() = Track(
+    id = getString("sourceTrackID"),
+    title = optString("title"),
+    artist = optString("artist"),
+    artworkUrl = optString("artworkURL").ifEmpty { null },
+    durationMs = (optDouble("durationSeconds", 0.0) * 1000).toLong(),
+    streamUrl = "",
+    album = optString("album").ifEmpty { null },
+)
 
 /** Names for the four playback modes, as iOS's `PlaybackModeStyle`. */
 object PlaybackModeStyle {

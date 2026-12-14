@@ -21,7 +21,8 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 `youtube.search`, `youtube.searchSongs`, `youtube.searchArtists`, `youtube.searchPlaylists`,
 `youtube.suggestions`, `youtube.charts`, `youtube.resolve`, `youtube.warmUp`, `youtube.solveN`,
 `itunes.search`, `itunes.lookup`, `lyrics.best`, `spotify.search`, `spotify.canvas`,
-`queue.*` (PlaybackQueue), `home.load`/`refresh`/`loadMore`/`state` (HomeViewModel).
+`queue.*` (PlaybackQueue), `home.load`/`refresh`/`loadMore`/`state` (HomeViewModel),
+`listen.begin`/`tick`/`finish`, `history.jumpBackIn`/`recentPlays`/`import`, `search.record`/`remove`/`top`.
 
 ### Bridge tasks (Swift side, iOS repo; one `case` in `Bridge.swift` each)
 
@@ -73,11 +74,11 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 
 | Feature | iOS file | Android | Status | Notes |
 |---|---|---|---|---|
-| Home feed (charts, recents, sections) | `Features/Home/HomeView.swift`, `HomeCore/HomeViewModel.swift` | `ui/screens/home/*` | partial | Top Songs, Trending, "Recommended for You" (YouTube Music sections + main feed, paged 4 times) and the 6-hour cache all come from Swift's `HomeViewModel` over `home.*` (Swift branch `android-core`); charts follow the device country. Fixes the artists-as-songs charts bug. Left: tapping an album, artist or playlist card does nothing (those screens are phase 4); Jump Back In is still Kotlin's history (phase 3); grid and cards not yet matched frame by frame (phase 6). Screenshots 13, 14. |
+| Home feed (charts, recents, sections) | `Features/Home/HomeView.swift`, `HomeCore/HomeViewModel.swift` | `ui/screens/home/*` | partial | Top Songs, Trending, "Recommended for You" (YouTube Music sections + main feed, paged 4 times) and the 6-hour cache all come from Swift's `HomeViewModel` over `home.*` (Swift branch `android-core`); charts follow the device country. Fixes the artists-as-songs charts bug. Left: tapping an album, artist or playlist card does nothing (those screens are phase 4); main-feed videos have no thumbnail (the SDK returns none, iOS too); grid and cards not yet matched frame by frame (phase 6). Screenshots 13, 14. |
 | Discover | `Features/Discover/DiscoverView.swift` | `ui/screens/discover/*` | partial | Built before this pass; layout not compared screen by screen. |
 | Search: results, top result, sections | `Features/Search/SearchView.swift`, `SearchResultsList.swift` | `ui/screens/search/*` | partial | Built before this pass; layout not compared screen by screen. |
 | Search suggestions | `Search/SuggestionRanker.swift` | `SearchViewModel.kt` | partial | Built before this pass; ranking not compared to `SuggestionRanker`. |
-| Search history | `Search/SearchHistoryStore.swift` | `data/settings/AppSettings.kt`, `SearchViewModel.kt` | partial | Persisted, newest first, 20, case-insensitive dedup. iOS also ranks by play count; not ported. |
+| Search history | `Search/SearchHistoryStore.swift` | `SearchViewModel.kt` | done | Swift keeps it (`search.*`: SQLite behind `SearchHistoryStoring`, same normalisation and ranking as the SwiftData store: most played from, most searched, newest). The 15 top entries show when the field is empty, as on iOS. Old AppSettings list moved over once. |
 | Track card / list item / skeletons | `Features/Tracks/*` | `CisumComponents.kt` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Track card "out" animation (easeOut 0.6, delay 0.1) | `Tracks/TrackCard.swift:95` | `CisumComponents.kt` `TrackCard` | partial | Built before this pass; motion values not yet checked against iOS. |
 | Album page | `Features/Albums/AlbumView.swift`, `AlbumCover.swift` | `ui/screens/album/AlbumScreen.kt` | partial | Layout, palette, cover hero, Play/Shuffle, numbered rows match. Opened by long-pressing a search song. Tracks are a YouTube Music search filtered to the album, compared without bracketed suffixes ("(Original Motion Picture Soundtrack)"): no track order, can miss songs. `catalog.albumTracks` fixes it. Screenshot 10. |
@@ -86,7 +87,7 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 | Artist page reveal (easeOut 0.35) | `ArtistView.swift:115,199` | — | blocked | Comes with the artist page, which needs `catalog.artist`. |
 | Playlist page (remote) | `Features/Playlists/PlaylistCard.swift` | — | blocked | Needs `catalog.playlistTracks`. Not started. |
 | Playlist tracks reveal (easeOut 0.3) | `PlaylistCard.swift:193` | — | blocked | Comes with the remote playlist page, which needs `catalog.playlistTracks`. |
-| Library playlists (local, create, add to) | `Playlists/PlaylistLibraryStore.swift`, `Library/PlaylistDetailView.swift`, `Player/UI/AddToPlaylistSheet.swift` | — | missing | Room is a dependency (used by listening history); playlists not built. |
+| Library playlists (local, create, add to) | `Playlists/PlaylistLibraryStore.swift`, `Library/PlaylistDetailView.swift`, `Player/UI/AddToPlaylistSheet.swift` | — | missing | Not built. Comes from Swift with `Playlist` / `PlaylistItem` in SQLite (phase 3c). |
 | Mix editor | `Playlists/MixEditorView.swift` | — | blocked | Needs AutoMix (`analysis.track`) to be meaningful. |
 | Playlist share link | `Playlists/PlaylistShareLink.swift`, `ShareSheet.swift` | — | missing | |
 | Library home (categories, saved songs) | `Features/Library/LibraryView.swift`, `LibraryCollections.swift` | `ui/screens/library/*` | partial | Built before this pass; not compared with `LibraryView`. |
@@ -126,7 +127,7 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 | Hold volume buttons to skip | `Player/SystemVolumeController.swift` | — | blocked | Android can't intercept hardware volume keys from a background media app without an accessibility service. |
 | Diagnostics: active stream | `PlaybackCore/Diagnostics/ActiveStreamDiagnostics.swift` | `SettingsScreen.kt` | done | |
 | Profile screen | `Features/Profile/ProfileView.swift` | `ui/screens/profile/*` | partial | Existing Material card UI plus a Settings link. Not restyled to `ProfileView`. |
-| Listening history | `Profile/ListeningHistoryStore.swift` | `data/repository/ListeningHistory.kt` | partial | Exists (Room). Not compared with `ListeningHistoryStore`. |
+| Listening history | `Profile/ListeningHistoryStore.swift`, `Player/PlayerViewModel.swift` | `data/repository/ListeningHistory.kt` | done | Swift keeps it (`listen.*`, `history.*`: SQLite behind `ListeningHistoryStoring`). A play counts the seconds actually heard from playhead ticks (`ListenTally`, shared with iOS) and is recorded when the next begins, if a second or more. Jump Back In reads `history.jumpBackIn`. Old JSON file moved over once. |
 | Rechords recap (staggered bars, linear 3 s count-up) | `Features/Rechords/RechordsView.swift` | — | done | Nothing in iOS 2.1 imports the Rechords module or presents `RechordsView` (only its `#Preview`). Nothing to port until iOS ships it. |
 | Radio (world stations) | `Features/Radio/Radio.swift` | — | done | iOS 2.1 ships Radio as an empty module (a header comment, no views). Nothing to port. |
 | Song radio (endless queue) | `Core/StationMixer` | — | missing | |
