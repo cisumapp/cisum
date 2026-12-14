@@ -20,7 +20,8 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 
 `youtube.search`, `youtube.searchSongs`, `youtube.searchArtists`, `youtube.searchPlaylists`,
 `youtube.suggestions`, `youtube.charts`, `youtube.resolve`, `youtube.warmUp`, `youtube.solveN`,
-`itunes.search`, `itunes.lookup`, `lyrics.best`, `spotify.search`, `spotify.canvas`.
+`itunes.search`, `itunes.lookup`, `lyrics.best`, `spotify.search`, `spotify.canvas`,
+`queue.*` (PlaybackQueue), `home.load`/`refresh`/`loadMore`/`state` (HomeViewModel).
 
 ### Bridge tasks (Swift side, iOS repo; one `case` in `Bridge.swift` each)
 
@@ -72,7 +73,7 @@ Design rule for Android: no liquid glass. Floating controls are Material 3 compo
 
 | Feature | iOS file | Android | Status | Notes |
 |---|---|---|---|---|
-| Home feed (charts, recents, sections) | `Features/Home/HomeView.swift`, `HomeViewModel.swift` | `ui/screens/home/*` | partial | Charts and recents. iOS's personalised sections (`HomeViewModel` 632 lines) need the library store. Bug seen on the emulator: Top Songs and Trending show artist items ("Unknown", "2.36M subscribers"), so the `youtube.charts` mapping is wrong. |
+| Home feed (charts, recents, sections) | `Features/Home/HomeView.swift`, `HomeCore/HomeViewModel.swift` | `ui/screens/home/*` | partial | Top Songs, Trending, "Recommended for You" (YouTube Music sections + main feed, paged 4 times) and the 6-hour cache all come from Swift's `HomeViewModel` over `home.*` (Swift branch `android-core`); charts follow the device country. Fixes the artists-as-songs charts bug. Left: tapping an album, artist or playlist card does nothing (those screens are phase 4); Jump Back In is still Kotlin's history (phase 3); grid and cards not yet matched frame by frame (phase 6). Screenshots 13, 14. |
 | Discover | `Features/Discover/DiscoverView.swift` | `ui/screens/discover/*` | partial | Built before this pass; layout not compared screen by screen. |
 | Search: results, top result, sections | `Features/Search/SearchView.swift`, `SearchResultsList.swift` | `ui/screens/search/*` | partial | Built before this pass; layout not compared screen by screen. |
 | Search suggestions | `Search/SuggestionRanker.swift` | `SearchViewModel.kt` | partial | Built before this pass; ranking not compared to `SuggestionRanker`. |

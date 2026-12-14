@@ -29,7 +29,7 @@ Status as of 2026-12-14: this document is the plan. Nothing below is built yet u
 | `playback/PlaybackCoordinator.kt` queue logic, `PlaybackController.kt` queue/shuffle | `PlaybackCore/Queue/PlaybackQueue`, `SmartOrder` |
 | `service/stream/StreamUrlResolver.kt` choosing streams | `PlaybackCore/Resolution/*` (resolver, ranking, fallback ladder, format compatibility) |
 | `ui/screens/album/AlbumScreen.kt` album matching (`albumKey`) | `Catalog.albumTracks` + `Utilities/MusicMetadataNormalizer` |
-| `ui/screens/home` chart mapping (shows artists as songs: bug) | `Home/HomeViewModel` |
+| ~~`ui/screens/home` chart mapping~~ (done: phase 2) | `Home/HomeCore/HomeViewModel` |
 | `ui/screens/search/SearchViewModel.kt` ranking, dedup | `Search/SuggestionRanker`, `SearchResultsCache` |
 
 ## What in `Modules/` can run on Android
