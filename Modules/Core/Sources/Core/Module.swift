@@ -535,6 +535,7 @@ private struct YouTubeLoginHost: View {
         YouTubeOAuthDeviceFlowView { _ in
             Task { @MainActor in
                 _ = await YouTube.shared.ensureAccessToken()
+                NotificationCenter.default.post(name: .youtubeSessionChanged, object: nil)
                 close()
             }
         } onCancel: {

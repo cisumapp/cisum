@@ -72,3 +72,8 @@ public extension EnvironmentValues {
         set { self[DismissLoginWindowKey.self] = newValue }
     }
 }
+
+public extension Notification.Name {
+    /// Posted after the YouTube sign-in finishes, so pages showing its state can re-read it.
+    static let youtubeSessionChanged = Notification.Name("cisum.youtubeSessionChanged")
+}

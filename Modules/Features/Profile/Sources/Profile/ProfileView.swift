@@ -71,6 +71,7 @@ public struct ProfileView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .onReceive(NotificationCenter.default.publisher(for: .youtubeSessionChanged)) { _ in refreshSessionState() }
         .onAppear {
             refreshSessionState()
         }
