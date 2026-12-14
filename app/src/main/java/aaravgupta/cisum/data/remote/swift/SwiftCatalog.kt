@@ -86,17 +86,15 @@ object CatalogPages {
     suspend fun playlistTracks(browseId: String): List<Track> =
         SwiftBridge.call("catalog.playlistTracks", "browseId" to browseId).toArray().objects().map { it.catalogTrack() }
 
-    /**
-     * An album's tracks. Rows from Apple's catalogue carry an iTunes id, which nothing on Android
-     * plays yet; [playable] is false for them until PlaybackResolver is bridged (phase 5).
-     */
-    suspend fun albumTracks(albumJson: String): List<Pair<Track, Boolean>> =
+    /** An album's tracks. Rows from Apple's catalogue are matched to YouTube Music when played. */
+    suspend fun albumTracks(albumJson: String): List<Track> =
         SwiftBridge.call("catalog.albumTracks", "album" to albumJson).toArray().objects().map {
             Track(
                 id = it.getString("id"), title = it.optString("title"), artist = it.optString("artist"),
                 artworkUrl = it.str("artworkURL"), durationMs = (it.optDouble("durationSeconds", 0.0) * 1000).toLong(),
                 streamUrl = "", album = it.str("album"), isExplicit = it.optBoolean("isExplicit"),
-            ) to (it.optString("sourceID") in setOf("youtube", "youtube_music"))
+                sourceID = it.optString("sourceID").takeIf { s -> s != "youtube" && s != "youtube_music" },
+            )
         }
 
     /** The JSON `catalog.albumTracks` takes for a YouTube Music album known only by its browse id. */

@@ -98,6 +98,10 @@ Each phase ends with `./gradlew :app:assembleDebug`, emulator screenshots, and P
      the SwiftData row and the snapshot), `SQLitePlaylistStore`, and `library.*`.
    - **3c:** the canonical catalog: `Song` / `SongSource` / `Artist` (followed artists) / `Album`
      (`CentralMediaStore`, `SongSourceStore`), import jobs, `SongMatcher`, `PlaybackResolver`.
+     **Done:** `SongMatcher` builds on Android and `match.youtube` keeps its answers in
+     `SQLiteSongBindingStore` (the part of `SongSource` Android needs). Left for import: the
+     canonical `Song`/`Artist`/`Album` graph and followed artists, which nothing on Android
+     reads until libraries are imported.
      Caches (`MediaCacheEntry`, `SearchCacheHintEntry`, `SpotifyCacheEntry`) and `QueueStateEntry`
      when their callers move.
 4. **Search, Catalog, Albums, Artists, Playlists, Library** view models bridged; Kotlin

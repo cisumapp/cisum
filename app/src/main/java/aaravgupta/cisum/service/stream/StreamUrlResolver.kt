@@ -34,11 +34,12 @@ class StreamUrlResolver @Inject constructor(
     private val entries = HashMap<String, Entry>()
 
     /** Starts resolving ahead of time; the player's open then finds it done or in flight. */
-    fun prefetch(videoId: String) { request(videoId) }
+    fun prefetch(videoId: String, ref: String? = null) { request(videoId, ref) }
 
-    suspend fun resolve(videoId: String): ResolvedStream = request(videoId).await()
+    /** [ref] (a `PlayableRef`'s JSON) is set for a Spotify or Apple Music track, matched first. */
+    suspend fun resolve(videoId: String, ref: String? = null): ResolvedStream = request(videoId, ref).await()
 
-    private fun request(videoId: String): Deferred<ResolvedStream> {
+    private fun request(videoId: String, ref: String? = null): Deferred<ResolvedStream> {
         val now = SystemClock.elapsedRealtime()
         val fresh = CompletableDeferred<ResolvedStream>()
         synchronized(entries) {
@@ -47,7 +48,12 @@ class StreamUrlResolver @Inject constructor(
         }
         scope.async {
             runCatching {
-                val json = SwiftBridge.youtubeResolve(videoId, preferAudio = true)
+                // PlaybackResolver's step 3 on iOS: the matcher picks the YouTube Music track, once.
+                val playId = ref?.let {
+                    SwiftBridge.call("match.youtube", "ref" to it).trim().removeSurrounding("\"").takeIf { id -> id != "null" }
+                        ?: error("no YouTube Music match for $videoId")
+                } ?: videoId
+                val json = SwiftBridge.youtubeResolve(playId, preferAudio = true)
                 fun field(k: String) = json.optString(k).takeIf { it.isNotEmpty() && it != "null" }
                 ResolvedStream(
                     url = field("url") ?: error("no playable stream for $videoId"),
@@ -78,7 +84,10 @@ class StreamUrlResolver @Inject constructor(
         const val SCHEME = "cisum"
         private const val TTL_MS = 60 * 60 * 1000L
 
-        fun uriFor(videoId: String): Uri = Uri.parse("$SCHEME://watch?v=$videoId")
+        fun uriFor(videoId: String, ref: String? = null): Uri =
+            Uri.parse("$SCHEME://watch").buildUpon().appendQueryParameter("v", videoId)
+                .apply { ref?.let { appendQueryParameter("ref", it) } }.build()
         fun videoIdIn(uri: Uri): String? = if (uri.scheme == SCHEME) uri.getQueryParameter("v") else null
+        fun refIn(uri: Uri): String? = if (uri.scheme == SCHEME) uri.getQueryParameter("ref") else null
     }
 }

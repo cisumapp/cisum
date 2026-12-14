@@ -71,7 +71,7 @@ class MediaPlaybackService : MediaSessionService() {
         val resolving = ResolvingDataSource.Factory(cached) { spec ->
             val videoId = StreamUrlResolver.videoIdIn(spec.uri) ?: return@Factory spec
             // ExoPlayer's loader thread, never the main thread: blocking here is what it expects.
-            val stream = runBlocking { resolver.resolve(videoId) }
+            val stream = runBlocking { resolver.resolve(videoId, StreamUrlResolver.refIn(spec.uri)) }
             spec.buildUpon().setUri(stream.url).setKey(cacheKey(videoId, stream.url)).build()
         }
 
@@ -113,10 +113,10 @@ class MediaPlaybackService : MediaSessionService() {
                 val count = if (!s.adaptivePrefetch) 1 else if (metered) s.cellularPrefetchCount else s.wifiPrefetchCount
                 val upcoming = generateSequence(player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }) { i ->
                     player.currentTimeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled).takeIf { it != C.INDEX_UNSET }
-                }.take(count).mapNotNull { player.getMediaItemAt(it).localConfiguration?.uri?.let(StreamUrlResolver::videoIdIn) }.toList()
-                upcoming.forEach(resolver::prefetch)
-                val nextId = upcoming.firstOrNull() ?: return
-                if (s.prefetchMode != aaravgupta.cisum.data.settings.PrefetchMode.MetadataOnly) precache = scope.launch { precacheStart(nextId) }
+                }.take(count).mapNotNull { player.getMediaItemAt(it).localConfiguration?.uri?.let { u -> StreamUrlResolver.videoIdIn(u)?.to(StreamUrlResolver.refIn(u)) } }.toList()
+                upcoming.forEach { (id, ref) -> resolver.prefetch(id, ref) }
+                val (nextId, nextRef) = upcoming.firstOrNull() ?: return
+                if (s.prefetchMode != aaravgupta.cisum.data.settings.PrefetchMode.MetadataOnly) precache = scope.launch { precacheStart(nextId, nextRef) }
             }
         })
 
@@ -158,9 +158,9 @@ class MediaPlaybackService : MediaSessionService() {
     }
 
     /** The first [PRECACHE_BYTES] of [videoId] into the cache, after the current track has a head start. */
-    private suspend fun precacheStart(videoId: String) {
+    private suspend fun precacheStart(videoId: String, ref: String? = null) {
         delay(3_000) // let the playing track take the bandwidth first
-        val stream = runCatching { resolver.resolve(videoId) }.getOrNull() ?: return
+        val stream = runCatching { resolver.resolve(videoId, ref) }.getOrNull() ?: return
         val spec = DataSpec.Builder().setUri(stream.url).setKey(cacheKey(videoId, stream.url)).setLength(PRECACHE_BYTES).build()
         val writer = CacheWriter(cached.createDataSource(), spec, null, null)
         currentCoroutineContext()[Job]?.invokeOnCompletion { writer.cancel() }

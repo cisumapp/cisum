@@ -13,4 +13,9 @@ data class Track(
     val sourceName: String? = null,
     val mimeType: String? = null,
     val codec: String? = null,
+    /**
+     * The `PlayableRef` service when it is not YouTube: "spotify", "apple_music". Such a track is
+     * matched to a YouTube Music track when the player opens it (`match.youtube`).
+     */
+    val sourceID: String? = null,
 )

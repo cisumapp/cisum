@@ -88,8 +88,6 @@ class AlbumViewModel @Inject constructor(
 
     private val _tracks = MutableStateFlow<List<Track>?>(null)
     val tracks = _tracks.asStateFlow()
-    /** Ids no service on Android can play directly (iTunes rows); resolved by search on tap. */
-    private var unplayable = emptySet<String>()
 
     init {
         viewModelScope.launch {
@@ -98,9 +96,8 @@ class AlbumViewModel @Inject constructor(
                     playlistId.isNotEmpty() -> CatalogPages.playlistTracks(playlistId)
                     json.isNotEmpty() || browseId.isNotEmpty() -> {
                         val rows = CatalogPages.albumTracks(json.ifEmpty { CatalogPages.albumJson(title, browseId) })
-                        unplayable = rows.filterNot { it.second }.map { it.first.id }.toSet()
                         // YouTube Music album rows carry no artist or artwork: the album's own fill them.
-                        rows.map { (t, _) -> t.copy(artist = t.artist.ifEmpty { artist }, artworkUrl = t.artworkUrl ?: artworkUrl, album = t.album ?: title) }
+                        rows.map { t -> t.copy(artist = t.artist.ifEmpty { artist }, artworkUrl = t.artworkUrl ?: artworkUrl, album = t.album ?: title) }
                     }
                     else -> {
                         val firstArtist = artist.substringBefore(',').substringBefore('&').trim()
@@ -117,17 +114,9 @@ class AlbumViewModel @Inject constructor(
 
     fun play(index: Int, shuffled: Boolean = false) {
         val list = _tracks.value.orEmpty().ifEmpty { return }
-        viewModelScope.launch {
-            // ponytail: an iTunes row plays the first YouTube Music match for its title and artist;
-            // PlaybackResolver replaces this in phase 5.
-            val playable = list.map { t ->
-                if (t.id !in unplayable) t
-                else runCatching { SwiftCatalog.searchSongs("${t.title} ${t.artist}").firstOrNull() }.getOrNull()?.copy(album = t.album) ?: t
-            }.filter { it.id !in unplayable }.ifEmpty { return@launch }
-            val start = playable.getOrNull(index.coerceAtMost(playable.lastIndex)) ?: playable.first()
-            val queue = if (shuffled) playable.shuffled() else playable
-            playback.play(if (shuffled) queue.first() else start, queue)
-        }
+        val start = list.getOrNull(index.coerceAtMost(list.lastIndex)) ?: list.first()
+        val queue = if (shuffled) list.shuffled() else list
+        playback.play(if (shuffled) queue.first() else start, queue)
     }
 }
 

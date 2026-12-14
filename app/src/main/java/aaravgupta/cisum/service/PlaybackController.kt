@@ -363,7 +363,13 @@ private fun Track.toMediaItem(): MediaItem {
         .setMediaId(id)
         // YouTube tracks are resolved by the player when it opens them (StreamUrlResolver);
         // anything else (an iTunes preview) already has its URL.
-        .setUri(if (youTubeId.matches(id)) aaravgupta.cisum.service.stream.StreamUrlResolver.uriFor(id) else android.net.Uri.parse(streamUrl))
+        .setUri(
+            when {
+                sourceID != null -> aaravgupta.cisum.service.stream.StreamUrlResolver.uriFor(id, toRef().toString())
+                youTubeId.matches(id) -> aaravgupta.cisum.service.stream.StreamUrlResolver.uriFor(id)
+                else -> android.net.Uri.parse(streamUrl)
+            }
+        )
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)
@@ -380,7 +386,7 @@ private fun List<Track>.toRefs(): String = org.json.JSONArray(map { it.toRef() }
 
 /** The track as a Swift `PlayableRef`. */
 fun Track.toRef(): org.json.JSONObject = org.json.JSONObject()
-    .put("sourceID", if (youTubeId.matches(id)) "youtube" else "url")
+    .put("sourceID", sourceID ?: if (youTubeId.matches(id)) "youtube" else "url")
     .put("sourceTrackID", id)
     .put("title", title)
     .put("artist", artist)
@@ -397,6 +403,7 @@ fun org.json.JSONObject.refToTrack() = Track(
     durationMs = (optDouble("durationSeconds", 0.0) * 1000).toLong(),
     streamUrl = "",
     album = optString("album").ifEmpty { null },
+    sourceID = optString("sourceID").takeIf { it !in setOf("", "youtube", "youtube_music", "url") },
 )
 
 /** Names for the four playback modes, as iOS's `PlaybackModeStyle`. */

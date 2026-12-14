@@ -5,6 +5,7 @@ import aaravgupta.cisum.data.repository.ListeningHistory
 import aaravgupta.cisum.di.ApplicationScope
 import aaravgupta.cisum.domain.repository.MusicRepository
 import aaravgupta.cisum.service.PlaybackController
+import aaravgupta.cisum.service.toRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -64,7 +65,7 @@ class PlaybackCoordinator @Inject constructor(
     fun play(track: Track, queue: List<Track> = listOf(track), openPlayer: Boolean = true) {
         aaravgupta.cisum.perf.Perf.playRequestedAt = android.os.SystemClock.elapsedRealtime()
         if (openPlayer) expand.tryEmit(Unit)
-        streams.prefetch(track.id)
+        streams.prefetch(track.id, track.sourceID?.let { track.toRef().toString() })
         this.queue = queue.ifEmpty { listOf(track) }
         repository.setNowPlaying(track)
         history.begin(track)

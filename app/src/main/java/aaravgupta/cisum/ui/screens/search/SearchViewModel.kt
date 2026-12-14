@@ -4,7 +4,6 @@ import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.data.remote.swift.MusicArtist
 import aaravgupta.cisum.data.remote.swift.MusicPlaylist
 import aaravgupta.cisum.data.repository.CatalogRepository
-import aaravgupta.cisum.data.remote.swift.SwiftCatalog
 import aaravgupta.cisum.playback.PlaybackCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -33,25 +32,16 @@ class SearchViewModel @Inject constructor(
     private val playback: PlaybackCoordinator,
     private val settings: aaravgupta.cisum.data.settings.AppSettings,
 ) : ViewModel() {
-    /** Songs from Spotify or Apple Music: no source Android plays knows their id. */
-    private var foreign = emptySet<String>()
     private var lastCompleted: String? = null
     private var running: String? = null
 
     /**
-     * Plays a result with the other song results queued after it.
-     * ponytail: a Spotify or Apple Music song plays the first YouTube Music match for its title and
-     * artist, and such songs are left out of the queue; PlaybackResolver replaces this (phase 5).
+     * Plays a result with the other song results queued after it. Spotify and Apple Music songs
+     * are matched to YouTube Music when the player reaches them, as iOS's resolver does.
      */
     fun play(track: Track) {
         val songs = (_state.value as? State.Success)?.songs.orEmpty()
-        viewModelScope.launch {
-            val start = if (track.id !in foreign) track else runCatching {
-                SwiftCatalog.searchSongs("${track.title} ${track.artist}").firstOrNull()
-            }.getOrNull()?.copy(title = track.title, artist = track.artist, artworkUrl = track.artworkUrl, album = track.album) ?: return@launch
-            val after = songs.dropWhile { it.id != track.id }.drop(1).filter { it.id !in foreign }
-            playback.play(start, listOf(start) + after)
-        }
+        playback.play(track, if (songs.any { it.id == track.id }) songs else listOf(track))
     }
 
     sealed interface State {
@@ -146,9 +136,6 @@ class SearchViewModel @Inject constructor(
                     page.optString("errorMessage").takeIf { it.isNotEmpty() && it != "null" }?.let { return@fold State.Error(it) }
                     fun rows(k: String) = page.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
                     val songs = rows("songs")
-                    foreign = songs.mapNotNull { it.optJSONObject("ref") }
-                        .filter { it.optString("sourceID") !in setOf("youtube", "youtube_music") }
-                        .map { it.getString("sourceTrackID") }.toSet()
                     State.Success(
                         songs = songs.mapNotNull { it.toTrack() },
                         artists = rows("artists").map { it.toArtist() },
@@ -181,5 +168,6 @@ private fun org.json.JSONObject.toTrack(): Track? {
         streamUrl = "",
         album = ref.str("album") ?: subtitle.substringAfter(" • ", "").ifEmpty { null },
         isExplicit = optBoolean("isExplicit"),
+        sourceID = ref.optString("sourceID").takeIf { it != "youtube" && it != "youtube_music" },
     )
 }
