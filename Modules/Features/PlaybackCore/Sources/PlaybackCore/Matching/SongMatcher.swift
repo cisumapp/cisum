@@ -1,4 +1,3 @@
-#if canImport(SwiftData) // Android: needs the @Model value types, phase 3
 //
 //  SongMatcher.swift
 //  Player
@@ -33,6 +32,7 @@ public struct MatchTarget: Sendable {
         self.isrc = isrc
     }
 
+    #if canImport(SwiftData) // Song is a SwiftData model; Android has none
     public init(song: Song) {
         self.init(
             title: song.title,
@@ -42,6 +42,7 @@ public struct MatchTarget: Sendable {
             isrc: song.isrc
         )
     }
+    #endif
 }
 
 /// A candidate and why it scored what it did.
@@ -80,23 +81,35 @@ public struct SongMatcher: Sendable {
     ///
     /// - Returns: The best acceptable candidate, or `nil` if nothing cleared `minimumScore`.
     public func match(_ target: MatchTarget, on source: any MusicSource) async throws -> MatchResult? {
-        let span = CisumSignpost.search.begin("match-song", "\(source.id) \(target.title)")
+        try await match(target, sourceID: source.id) { query, limit in
+            try await source.searchTracks(query: query, limit: limit)
+        }
+    }
+
+    /// The same match, for a caller with a search function but no `MusicSource` (Android, which
+    /// plays streams itself and only needs to know which track it is).
+    public func match(
+        _ target: MatchTarget,
+        sourceID: String,
+        search: (String, Int) async throws -> [SourceTrack]
+    ) async throws -> MatchResult? {
+        let span = CisumSignpost.search.begin("match-song", "\(sourceID) \(target.title)")
         defer { CisumSignpost.search.end("match-song", state: span) }
 
         for (index, query) in queries(for: target).enumerated() {
             if index > 0 {
                 // Recorded so the retry rate is visible in Instruments. A source that always needs
                 // three attempts is either badly matched to the catalogue or has a broken search.
-                CisumSignpost.search.event("match-retry", "\(source.id) attempt \(index + 1)")
+                CisumSignpost.search.event("match-retry", "\(sourceID) attempt \(index + 1)")
             }
 
-            let candidates = try await source.searchTracks(query: query, limit: searchLimit)
+            let candidates = try await search(query, searchLimit)
             if let best = best(from: candidates, for: target) {
                 return best
             }
         }
 
-        PerfLog.warning("No acceptable match for '\(target.title)' by '\(target.artist)' on \(source.id)")
+        PerfLog.warning("No acceptable match for '\(target.title)' by '\(target.artist)' on \(sourceID)")
         return nil
     }
 
@@ -268,4 +281,3 @@ public struct SongMatcher: Sendable {
         return attempts
     }
 }
-#endif

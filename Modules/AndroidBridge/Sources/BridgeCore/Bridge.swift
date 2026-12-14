@@ -126,6 +126,8 @@ public enum Bridge {
         case let m where m.hasPrefix("home."):
             return try await homeCall(String(m.dropFirst("home.".count)), args)
 
+        case let m where m.hasPrefix("match."):
+            return try await matchCall(m, args)
         case let m where m.hasPrefix("queue."):
             return try await queueCall(String(m.dropFirst("queue.".count)), args)
 
