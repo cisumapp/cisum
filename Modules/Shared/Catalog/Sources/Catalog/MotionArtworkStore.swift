@@ -7,6 +7,7 @@
 //  One video per album, so every track on it shares the file.
 //
 
+#if canImport(SwiftUI) // Android: needs MotionArtwork (Models), which is Apple-only for now
 import Foundation
 import iTunesKit
 import Models
@@ -233,3 +234,4 @@ public actor MotionArtworkStore {
         }
     }
 }
+#endif

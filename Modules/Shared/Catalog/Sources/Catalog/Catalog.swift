@@ -9,7 +9,9 @@
 //
 
 import Foundation
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
 import iTunesKit
 import Models
 import Utilities
@@ -58,10 +60,12 @@ public struct CatalogPlaylist: Identifiable, Sendable, Hashable, Codable {
     }
 }
 
+#if canImport(SwiftUI)
 public extension EnvironmentValues {
     /// The app's one `Catalog`, set at the root.
     @Entry var catalog: Catalog?
 }
+#endif
 
 public struct CatalogArtistSummary: Identifiable, Sendable, Hashable, Codable {
     public var id: String { youtubeBrowseID }

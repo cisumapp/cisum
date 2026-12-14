@@ -24,6 +24,7 @@ let package = Package(
         .package(path: "../Shared/Models"),
         .package(path: "../Features/Home"),
         .package(path: "../Shared/SQLiteStore"),
+        .package(path: "../Shared/Catalog"),
         .package(url: "https://github.com/swiftlang/swift-java-jni-core", from: "0.5.1"),
     ],
     targets: [
@@ -38,6 +39,7 @@ let package = Package(
                 .product(name: "Models", package: "Models"),
                 .product(name: "HomeCore", package: "Home"),
                 .product(name: "SQLiteStore", package: "SQLiteStore"),
+                .product(name: "Catalog", package: "Catalog"),
             ],
             // Static FoundationNetworking pulls in libcurl, but SwiftPM's autolink list leaves out
             // curl's own deps, so --static-swift-stdlib links fail with undefined BIO_*/SSL_*.

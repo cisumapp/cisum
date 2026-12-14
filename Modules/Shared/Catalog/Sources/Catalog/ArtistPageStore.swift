@@ -7,6 +7,7 @@
 //  overnight rather than while they wait.
 //
 
+#if canImport(SwiftData) // Android: artist pages are not cached yet
 import Foundation
 import Models
 import SwiftData
@@ -78,3 +79,4 @@ public final class ArtistPageStore {
 public extension EnvironmentValues {
     @Entry var artistPageStore: ArtistPageStore?
 }
+#endif
