@@ -148,6 +148,10 @@ struct PlaylistTrackListView: View {
     @State private var pastDay: String?
     @State private var pastTracks: [PlaylistItem]?
     @State private var showCalendar = false
+    /// Spotify's stories for a Blend playlist; empty for every other playlist.
+    @State private var blendStories: [BlendStory] = []
+    @State private var showStories = false
+    @Environment(\.blendStories) private var loadBlendStories
     @State private var calendarDate = Date()
 
     private var isSpotifyMade: Bool {
@@ -210,6 +214,13 @@ struct PlaylistTrackListView: View {
             }
             history = await PlaylistHistoryStore.shared.entries(for: id)
         }
+        .task {
+            guard remote == nil, playlist.sourceProvider == .spotify,
+                  let sourceID = playlist.sourcePlaylistID, let load = loadBlendStories
+            else { return }
+            blendStories = await load(sourceID)
+        }
+        .sheet(isPresented: $showStories) { BlendStoriesView(stories: blendStories) }
         .task {
             guard let remote, remoteTracks == nil else { return }
             let id = playlist.playlistID
@@ -455,6 +466,7 @@ struct PlaylistTrackListView: View {
 
                 Spacer()
 
+                storiesButton
                 historyButton
                 moreMenu
             }
@@ -471,6 +483,20 @@ struct PlaylistTrackListView: View {
                 mixToggle
                 if playlist.isMixed == true { smartReorder }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var storiesButton: some View {
+        if !blendStories.isEmpty {
+            Button { showStories = true } label: {
+                Image(systemName: "sparkles.rectangle.stack")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .legibleForeground(.primary)
+            .accessibilityLabel("Blend stories")
         }
     }
 
@@ -904,6 +930,12 @@ extension PlaylistTrackListView {
             }
             .background(.black.opacity(0.32), in: .capsule)
             .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+
+            storiesButton
+                .buttonStyle(.cisumPlain)
+                .frame(width: blendStories.isEmpty ? 0 : 36, height: 32)
+                .background(.black.opacity(0.32), in: .capsule)
+                .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
 
             historyButton
                 .buttonStyle(.cisumPlain)

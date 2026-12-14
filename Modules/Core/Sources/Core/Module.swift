@@ -262,6 +262,24 @@ public final class cisumModule {
         #endif
     }
 
+    /// Spotify's Blend stories for a playlist id; the SDK is read live because it is replaced on re-auth.
+    var blendStoriesLoader: (@Sendable (String) async -> [BlendStory])? {
+        #if canImport(SpotifySDK)
+        let coordinator = container.userServices.spotifySessionCoordinator
+        return { id in
+            guard let sdk = await coordinator.sdk,
+                  let cards = try? await sdk.spclient.blendStories(playlistID: id)
+            else { return [] }
+            return cards.enumerated().map {
+                BlendStory(id: $0.offset, title: $0.element.title, subtitle: $0.element.subtitle, body: $0.element.body,
+                           imageURL: $0.element.imageURL, backgroundColor: $0.element.backgroundColor)
+            }
+        }
+        #else
+        return nil
+        #endif
+    }
+
     public var youtubeLoginView: some View {
         YouTubeLoginHost(router: appRouter)
     }
@@ -510,6 +528,7 @@ private struct CisumEnvironment: ViewModifier {
             .environment(module.container.playbackServices.lyricsPresentation)
             .environment(\.playbackCommands, module.container.playbackServices.playbackCommands)
             .environment(\.preferredSourceIDs, module.container.providerServices.preferredSourceIDs)
+            .environment(\.blendStories, module.blendStoriesLoader)
             .environment(\.searchViewModel, module.container.searchServices.searchViewModel)
             .environment(module.container.userServices.authService)
             .environment(module.container.userServices.spotifySessionCoordinator)

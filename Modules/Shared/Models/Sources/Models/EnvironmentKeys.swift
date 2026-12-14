@@ -26,4 +26,7 @@ public extension EnvironmentValues {
     @Entry var searchViewModel: (any SearchViewModelInterface)?
 
     @Entry var savedLibrary: (any SavedLibraryInterface)?
+
+    /// Loads the stories for a Spotify playlist id; empty unless it is a Blend. `nil` without Spotify.
+    @Entry var blendStories: (@Sendable (String) async -> [BlendStory])?
 }
