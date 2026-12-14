@@ -88,8 +88,9 @@ class HomeViewModel @Inject constructor(
     fun play(track: Track, section: List<Track>) = playback.play(track, section)
 
     private fun send(op: String, vararg args: Pair<String, Any?>) = viewModelScope.launch {
-        runCatching { SwiftBridge.call("home.$op", *args) }
-            .onSuccess { state.value = parse(JSONObject(it)) }
+        // Parsed off the main thread: a signed-in feed is large enough to block input for 5 s (ANR).
+        runCatching { SwiftBridge.call("home.$op", *args).let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { parse(JSONObject(it)) } } }
+            .onSuccess { state.value = it }
             .onFailure {
                 Log.w(Perf.TAG, "home.$op failed: ${it.message}")
                 state.value = state.value.copy(isLoading = false, isLoadingMore = false,
