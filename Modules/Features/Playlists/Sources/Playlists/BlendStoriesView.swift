@@ -55,10 +55,9 @@ struct BlendStoriesView: View {
                 .font(.title3.weight(.semibold))
             }
             .padding(24)
-            .foregroundStyle(.white)
+            .foregroundStyle(story.textColor.flatMap(Self.color(hex:)) ?? .white)
         }
         .frame(minWidth: 380, minHeight: 560)
-        .animation(.easeOut(duration: 0.2), value: index)
     }
 
     private var progress: some View {

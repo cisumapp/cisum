@@ -272,7 +272,7 @@ public final class cisumModule {
             else { return [] }
             return cards.enumerated().map {
                 BlendStory(id: $0.offset, title: $0.element.title, subtitle: $0.element.subtitle, body: $0.element.body,
-                           imageURL: $0.element.imageURL, backgroundColor: $0.element.backgroundColor)
+                           imageURL: $0.element.imageURL, backgroundColor: $0.element.backgroundColor, textColor: $0.element.textColor)
             }
         }
         #else
