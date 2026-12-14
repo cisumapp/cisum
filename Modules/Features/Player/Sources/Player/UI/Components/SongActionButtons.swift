@@ -109,7 +109,9 @@ struct SongActionButtons: View {
                 // The player's white styling would otherwise carry into the sheet.
                 .foregroundStyle(Color.primary)
                 .font(.body)
-                .presentationDetents([.medium, .large])
+                // Sized to the controls: the half-height detent cut the sliders off.
+                .presentationDetents([.height(500)])
+                .presentationDragIndicator(.visible)
         }
         .task(id: videoId) {
             guard let savedLibrary, videoId != nil else {

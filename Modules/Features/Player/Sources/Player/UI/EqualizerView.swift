@@ -44,6 +44,9 @@ public struct EqualizerView: View {
             }
         }
         .navigationTitle("Equalizer")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     private var presetBinding: Binding<EqualizerPreset?> {

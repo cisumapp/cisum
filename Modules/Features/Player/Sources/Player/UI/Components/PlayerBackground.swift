@@ -89,39 +89,39 @@ struct PlayerBackground: View {
                                     .transition(.opacity)
                                 }
                             } else {
-                            Aesthetics.Vinyl(
-                                isPlaying: playerViewModel.isPlaying,
-                                accentColor: playerViewModel.currentAccentColor,
-                                content: {
-                                    ArtworkImage(url: playerViewModel.currentImageURL, size: 400)
-                                },
-                                previous: {
-                                    if let pvm = playerViewModel as? PlayerViewModel, let previous = pvm.previousQueuePreviewItem {
-                                        KFImage(previous.artworkURL)
-                                            .blur(radius: 100)
-                                            .downsampling(size: CGSize(width: 256, height: 256))
-                                            .resizable()
-                                            .scaledToFill()
-                                    } else {
-                                        Color.clear
-                                    }
-                                },
-                                upnext: {
-                                    if let pvm = playerViewModel as? PlayerViewModel, let next = pvm.nextQueuePreviewItem {
-                                        KFImage(next.artworkURL)
-                                            .blur(radius: 100)
-                                            .downsampling(size: CGSize(width: 256, height: 256))
-                                            .resizable()
-                                            .scaledToFill()
-                                    } else {
-                                        Color.clear
-                                    }
-                                },
-                                previousTitle: (playerViewModel as? PlayerViewModel)?.previousQueuePreviewItem?.title,
-                                previousSubtitle: (playerViewModel as? PlayerViewModel)?.previousQueuePreviewItem?.subtitle,
-                                upnextTitle: (playerViewModel as? PlayerViewModel)?.nextQueuePreviewItem?.title,
-                                upnextSubtitle: (playerViewModel as? PlayerViewModel)?.nextQueuePreviewItem?.subtitle
-                            )
+                                Aesthetics.Vinyl(
+                                    isPlaying: playerViewModel.isPlaying,
+                                    accentColor: playerViewModel.currentAccentColor,
+                                    content: {
+                                        ArtworkImage(url: playerViewModel.currentImageURL, size: 400)
+                                    },
+                                    previous: {
+                                        if let pvm = playerViewModel as? PlayerViewModel, let previous = pvm.previousQueuePreviewItem {
+                                            KFImage(previous.artworkURL)
+                                                .blur(radius: 100)
+                                                .downsampling(size: CGSize(width: 256, height: 256))
+                                                .resizable()
+                                                .scaledToFill()
+                                        } else {
+                                            Color.clear
+                                        }
+                                    },
+                                    upnext: {
+                                        if let pvm = playerViewModel as? PlayerViewModel, let next = pvm.nextQueuePreviewItem {
+                                            KFImage(next.artworkURL)
+                                                .blur(radius: 100)
+                                                .downsampling(size: CGSize(width: 256, height: 256))
+                                                .resizable()
+                                                .scaledToFill()
+                                        } else {
+                                            Color.clear
+                                        }
+                                    },
+                                    previousTitle: (playerViewModel as? PlayerViewModel)?.previousQueuePreviewItem?.title,
+                                    previousSubtitle: (playerViewModel as? PlayerViewModel)?.previousQueuePreviewItem?.subtitle,
+                                    upnextTitle: (playerViewModel as? PlayerViewModel)?.nextQueuePreviewItem?.title,
+                                    upnextSubtitle: (playerViewModel as? PlayerViewModel)?.nextQueuePreviewItem?.subtitle
+                                )
                             }
 
                             // Over a busy video the controls can sink into it: a colour-matched haze
