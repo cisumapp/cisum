@@ -133,7 +133,6 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
     var lastPillTab by rememberSaveable { mutableStateOf(cisumDestination.Home.route) }
 
     var isPlayerExpanded by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = isPlayerExpanded) { isPlayerExpanded = false }
     LaunchedEffect(Unit) { shell.expandRequests.collect { isPlayerExpanded = true } }
     // Frame stats are bucketed by what is on screen.
     LaunchedEffect(route, isPlayerExpanded) { aaravgupta.cisum.perf.Perf.screen = if (isPlayerExpanded) "player" else route }
@@ -238,6 +237,8 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             }
         }
 
+        // After NavHost: the last back callback registered wins, and NavHost's would pop the page under the player.
+        BackHandler(enabled = isPlayerExpanded) { isPlayerExpanded = false }
         PlayerOverlay(isPlayerExpanded) { isPlayerExpanded = false }
     }
 }
