@@ -113,6 +113,9 @@ public enum Bridge {
             let url = try await spotify.canvasURL(trackID: trackID)
             return try json(["trackId": trackID, "url": url?.absoluteString ?? NSNull()])
 
+        case let m where m.hasPrefix("home."):
+            return try await homeCall(String(m.dropFirst("home.".count)), args)
+
         case let m where m.hasPrefix("queue."):
             return try await queueCall(String(m.dropFirst("queue.".count)), args)
 

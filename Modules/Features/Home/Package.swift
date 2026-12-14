@@ -14,6 +14,11 @@ let package = Package(
             name: "Home",
             targets: ["Home"]
         ),
+        // The view model alone, without SwiftUI: the Android app runs it through AndroidBridge.
+        .library(
+            name: "HomeCore",
+            targets: ["HomeCore"]
+        ),
     ],
     dependencies: [
         .package(path: "../../Shared/Aesthetics"),
@@ -26,8 +31,16 @@ let package = Package(
     ],
     targets: [
         .target(
+            name: "HomeCore",
+            dependencies: [
+                .product(name: "Utilities", package: "Utilities"),
+                .product(name: "YouTubeSDK", package: "YouTubeSDK"),
+            ]
+        ),
+        .target(
             name: "Home",
             dependencies: [
+                "HomeCore",
                 .product(name: "Aesthetics", package: "Aesthetics"),
                 .product(name: "Utilities", package: "Utilities"),
                 .product(name: "Models", package: "Models"),

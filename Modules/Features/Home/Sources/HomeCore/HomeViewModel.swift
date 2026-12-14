@@ -8,9 +8,7 @@ import Utilities
 //
 
 import Foundation
-import Models
 import Observation
-import Player
 import YouTubeSDK
 
 private final class HomeFeedCache: Codable, Sendable {
@@ -45,6 +43,12 @@ private final class HomeFeedCache: Codable, Sendable {
         if let documents = manager.urls(for: .documentDirectory, in: .userDomainMask).first {
             try? manager.removeItem(at: documents.appending(path: "home_feed_cache.json"))
         }
+        return directory.appending(path: "home_feed_cache.json")
+        #elseif os(Android)
+        // Foundation's home directory on Android is "/", so documentDirectory is unwritable. The
+        // XDG data directory follows $HOME, which the app points at its files directory.
+        let directory = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory.appending(path: "home_feed_cache.json")
         #else
         let docs = manager.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -89,7 +93,7 @@ private final class HomeFeedCache: Codable, Sendable {
 
 @Observable
 @MainActor
-final class HomeViewModel {
+public final class HomeViewModel {
     private enum Pagination {
         static let threshold = 8
         static let maxPages = 4
@@ -103,42 +107,42 @@ final class HomeViewModel {
     private var lastPaginationTriggerAt: Date?
     private var lastPaginationTriggerToken: String?
 
-    var topSongs: [HomeFeedItem] = [] {
+    public private(set) var topSongs: [HomeFeedItem] = [] {
         didSet {
             topSongsWithDisplay = topSongs.map { .init(item: $0, display: $0.displayItem()) }
         }
     }
 
-    var trending: [HomeFeedItem] = [] {
+    public private(set) var trending: [HomeFeedItem] = [] {
         didSet {
             trendingWithDisplay = trending.map { .init(item: $0, display: $0.displayItem()) }
         }
     }
 
-    var items: [HomeFeedItem] = [] {
+    public private(set) var items: [HomeFeedItem] = [] {
         didSet {
             updateDisplayItems()
         }
     }
 
-    private(set) var topSongsWithDisplay: [HomeFeedItemWithDisplay] = []
-    private(set) var trendingWithDisplay: [HomeFeedItemWithDisplay] = []
-    private(set) var displayItems: [HomeFeedItemWithDisplay] = []
+    public private(set) var topSongsWithDisplay: [HomeFeedItemWithDisplay] = []
+    public private(set) var trendingWithDisplay: [HomeFeedItemWithDisplay] = []
+    public private(set) var displayItems: [HomeFeedItemWithDisplay] = []
 
-    var isLoading = false
-    var isLoadingMore = false
-    var didLoadInitialFeed = false
+    public private(set) var isLoading = false
+    public private(set) var isLoadingMore = false
+    public private(set) var didLoadInitialFeed = false
     /// When the chart lists and first page were fetched. Loading more pages re-saves the cache but
     /// must not make that old data look new, or it would never expire.
     private var feedFetchedAt = Date()
-    var errorMessage: String?
-    var footerMessage: String?
+    public private(set) var errorMessage: String?
+    public private(set) var footerMessage: String?
 
-    var canLoadMore: Bool {
+    public var canLoadMore: Bool {
         continuationToken != nil && loadedContinuationPages < Pagination.maxPages
     }
 
-    init(youtube: YouTube) {
+    public init(youtube: YouTube) {
         self.youtube = youtube
     }
 
@@ -146,39 +150,42 @@ final class HomeViewModel {
         displayItems = items.map { .init(item: $0, display: $0.displayItem()) }
     }
 
-    func loadIfNeeded() async {
+    public func loadIfNeeded() async {
         guard !didLoadInitialFeed else { return }
         await loadInitialFeed(force: false)
     }
 
-    func refresh() async {
+    public func refresh() async {
         await loadInitialFeed(force: true)
     }
 
-    func loadMoreIfNeeded(currentItem: HomeFeedItem) {
-        guard let currentIndex = items.firstIndex(where: { $0.id == currentItem.id }) else { return }
+    /// Returns the page load it started, so a caller without SwiftUI's observation (the Android
+    /// bridge) can wait for it.
+    @discardableResult
+    public func loadMoreIfNeeded(currentItem: HomeFeedItem) -> Task<Void, Never>? {
+        guard let currentIndex = items.firstIndex(where: { $0.id == currentItem.id }) else { return nil }
         let totalCount = items.count
-        guard totalCount > 0 else { return }
+        guard totalCount > 0 else { return nil }
         let triggerIndex = max(totalCount - Pagination.threshold, 0)
-        guard currentIndex >= triggerIndex else { return }
+        guard currentIndex >= triggerIndex else { return nil }
         guard canLoadMore else {
             if loadedContinuationPages >= Pagination.maxPages {
                 footerMessage = "Showing the latest music recommendations for now."
             }
-            return
+            return nil
         }
-        guard !isLoadingMore else { return }
+        guard !isLoadingMore else { return nil }
 
         if let token = continuationToken,
            let lastTime = lastPaginationTriggerAt, lastPaginationTriggerToken == token, Date().timeIntervalSince(lastTime) < Pagination.cooldown
         {
-            return
+            return nil
         }
 
         lastPaginationTriggerAt = Date()
         lastPaginationTriggerToken = continuationToken
 
-        Task {
+        return Task {
             await loadMore()
         }
     }
@@ -418,18 +425,18 @@ final class HomeViewModel {
     }
 }
 
-enum HomeFeedItem: Identifiable, Codable {
+public enum HomeFeedItem: Identifiable, Codable, Sendable {
     case musicSong(YouTubeMusicSong)
     case musicAlbum(YouTubeMusicAlbum)
     case musicArtist(YouTubeMusicArtist)
     case musicPlaylist(YouTubeMusicPlaylist)
     case main(YouTubeItem)
 
-    var id: String {
+    public var id: String {
         stableKey
     }
 
-    var stableKey: String {
+    public var stableKey: String {
         switch self {
         case let .musicSong(song):
             "media:\(song.videoId)"
@@ -463,7 +470,7 @@ enum HomeFeedItem: Identifiable, Codable {
         case musicSong, musicAlbum, musicArtist, musicPlaylist, main
     }
 
-    func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case let .musicSong(song):
@@ -484,7 +491,7 @@ enum HomeFeedItem: Identifiable, Codable {
         }
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let type = try container.decode(ItemType.self, forKey: .type)
         switch type {
@@ -502,34 +509,39 @@ enum HomeFeedItem: Identifiable, Codable {
     }
 }
 
-struct HomeFeedDisplayItem: Identifiable, Equatable {
-    let id: String
-    let title: String
-    let subtitle: String
-    let symbolName: String
-    let artworkURL: URL?
-    let duration: String?
-    var isExplicit = false
+public struct HomeFeedDisplayItem: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let subtitle: String
+    public let symbolName: String
+    public let artworkURL: URL?
+    public let duration: String?
+    public var isExplicit = false
 
-    static func == (lhs: HomeFeedDisplayItem, rhs: HomeFeedDisplayItem) -> Bool {
+    public static func == (lhs: HomeFeedDisplayItem, rhs: HomeFeedDisplayItem) -> Bool {
         lhs.id == rhs.id && lhs.title == rhs.title && lhs.subtitle == rhs.subtitle
     }
 }
 
-struct HomeFeedItemWithDisplay: Identifiable, Equatable {
-    let item: HomeFeedItem
-    let display: HomeFeedDisplayItem
-    var id: String {
+public struct HomeFeedItemWithDisplay: Identifiable, Equatable, Sendable {
+    public let item: HomeFeedItem
+    public let display: HomeFeedDisplayItem
+    public init(item: HomeFeedItem, display: HomeFeedDisplayItem) {
+        self.item = item
+        self.display = display
+    }
+
+    public var id: String {
         item.id
     }
 
-    static func == (lhs: HomeFeedItemWithDisplay, rhs: HomeFeedItemWithDisplay) -> Bool {
+    public static func == (lhs: HomeFeedItemWithDisplay, rhs: HomeFeedItemWithDisplay) -> Bool {
         lhs.display == rhs.display
     }
 }
 
 extension HomeFeedItem {
-    func displayItem() -> HomeFeedDisplayItem {
+    public func displayItem() -> HomeFeedDisplayItem {
         let title: String
         let subtitle: String
         let symbolName: String
@@ -646,7 +658,7 @@ extension HomeFeedItem {
 }
 
 extension YouTubeChartItem {
-    var asHomeFeedItem: HomeFeedItem {
+    public var asHomeFeedItem: HomeFeedItem {
         let song = YouTubeMusicSong(
             id: id,
             title: title,

@@ -37,7 +37,11 @@ adb shell 'cd /data/local/tmp/cisum && LD_LIBRARY_PATH=. ./cisum-probe youtube.s
 
 Methods: `youtube.search query`, `youtube.resolve videoId [preferAudio]`, `itunes.search term`,
 `itunes.lookup id`, `lyrics.best track artist [album] [duration]`, `spotify.search query`,
-`spotify.canvas trackId | title [artist]`.
+`spotify.canvas trackId | title [artist]`, `queue.*`, `home.load | refresh | loadMore key | state`.
+
+The app sets `HOME` to its files directory (Foundation's own home is `/` on Android, so Swift
+keeps files in the XDG dirs under it) and `CISUM_DEVICE_REGION` to the phone's country
+(`Locale.current` has no region there). Set both when running the probe.
 
 ## The bridge
 

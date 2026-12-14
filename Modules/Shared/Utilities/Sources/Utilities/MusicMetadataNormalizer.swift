@@ -229,6 +229,13 @@ public nonisolated func resolvedMusicRegionCode() -> String {
     {
         return code.uppercased()
     }
+    #if os(Android)
+    // Foundation on Android has no device locale (Locale.current has no region), so the app
+    // passes the phone's country in at launch.
+    if let code = ProcessInfo.processInfo.environment["CISUM_DEVICE_REGION"], code.count == 2 {
+        return code.uppercased()
+    }
+    #endif
     return "ZZ"
 }
 
