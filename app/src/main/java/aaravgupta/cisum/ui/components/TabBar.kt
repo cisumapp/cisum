@@ -90,7 +90,7 @@ class TabItem(val title: String, val icon: ImageVector)
  * iOS's glass capsule for the bar, its circles and the mini player (see `Modifier.glass`).
  */
 @Composable
-fun BarSurface(modifier: Modifier = Modifier, shape: Shape = CircleShape, content: @Composable () -> Unit) {
+fun BarSurface(modifier: Modifier = Modifier, shape: Shape = GlassCapsule, content: @Composable () -> Unit) {
     GlassSurface(modifier, shape, content)
 }
 
@@ -197,6 +197,7 @@ fun TabBar(
 private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.ui.unit.Dp, itemH: androidx.compose.ui.unit.Dp, onSelect: (Int) -> Unit) {
     val c = Cisum.colors
     val px = with(LocalDensity.current) { item.toPx() }
+    val vibrantTabs = Cisum.colors.isDark && glassActive()
     val lens = remember { Animatable(selected.coerceAtLeast(0) * px) }
     var active by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -247,13 +248,18 @@ private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.u
         Row {
             tabs.forEachIndexed { i, tab ->
                 val magnify by animateFloatAsState(if (active && lensIndex == i) 1.15f else 1f, IOSMotion.bouncy(), label = "magnify")
+                // On dark glass the unselected tabs are vibrant: added onto the glass, taking its hue.
+                val vibrant = vibrantTabs && i != selected
                 Column(
-                    Modifier.size(item, itemH).graphicsLayer { scaleX = magnify; scaleY = magnify },
+                    Modifier.size(item, itemH).graphicsLayer {
+                        scaleX = magnify; scaleY = magnify
+                        if (vibrant) blendMode = androidx.compose.ui.graphics.BlendMode.Plus
+                    },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 ) {
                     // Tokens, as Aesthetics: the selection is marked by the lens, not an accent.
-                    val tint = if (i == selected) c.textPrimary else c.textSecondary
+                    val tint = if (vibrant) vibrantInk() else if (i == selected) c.textPrimary else c.textSecondary
                     Icon(tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
                     Text(tab.title, style = IOSFont.caption2, color = tint, maxLines = 1)
                 }

@@ -108,6 +108,7 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.kyant.backdrop) // Apache-2.0
+    implementation(libs.kyant.shapes) // Apache-2.0
 
     implementation(libs.kotlinx.coroutines.android)
 
