@@ -97,7 +97,8 @@ public struct HomeView: View {
             }
             #endif
 
-            RechordsBanner { showRechords = true }
+            // Hidden until Rechords is finished.
+            // RechordsBanner { showRechords = true }
 
             // Horizontal Sections
             if !uniqueHistoryItemsWithDisplay.isEmpty {
