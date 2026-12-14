@@ -163,9 +163,9 @@ object ImageColorExtractor {
 fun Color.safeTextColor(background: Color): Color =
     if (ImageColorExtractor.meetsW3CContrast(this, background)) this else ImageColorExtractor.w3cTextColor(background)
 
-/** The palette for [url], or null while it loads. */
+/** The palette for [url] in the app's current scheme (iOS resolves its dynamic colours per trait), or null while it loads. */
 @Composable
-fun rememberPalette(url: String?, isDark: Boolean = true): ImageColorPalette? {
+fun rememberPalette(url: String?, isDark: Boolean = aaravgupta.cisum.ui.theme.Cisum.colors.isDark): ImageColorPalette? {
     val context = LocalContext.current
     var palette by remember(url) { mutableStateOf<ImageColorPalette?>(null) }
     LaunchedEffect(url, isDark) { palette = url?.let { ImageColorExtractor.palette(context, it, isDark) } }
