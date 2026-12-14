@@ -212,163 +212,33 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 },
         ) {
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp).padding(bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                nowPlaying?.let { track ->
-                    MiniPlayer(track, playback, shell, onExpand = { isPlayerExpanded = true })
-                }
-                AnimatedContent(
-                    targetState = route == cisumDestination.Search.route,
-                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.92f)) },
-                    label = "bottomBar",
-                ) { searching ->
-                    if (searching) {
-                        SearchBottomBar(
-                            searchViewModel,
-                            onLibrary = { go(cisumDestination.Library) },
-                            onClose = { searchViewModel.clear(); go(pillTabs.first { it.destination.route == lastPillTab }.destination) },
+            val query by searchViewModel.query.collectAsStateWithLifecycle()
+            val searching = route == cisumDestination.Search.route
+            aaravgupta.cisum.ui.components.TabBar(
+                tabs = pillTabs.map { aaravgupta.cisum.ui.components.TabItem(it.title, it.icon) },
+                selected = pillTabs.indexOfFirst { it.destination.route == route },
+                lastSelected = pillTabs.indexOfFirst { it.destination.route == lastPillTab }.coerceAtLeast(0),
+                searching = searching,
+                query = query,
+                onQueryChange = searchViewModel::onQueryChange,
+                onSubmit = searchViewModel::submit,
+                onSelect = { go(pillTabs[it].destination) },
+                onSearch = { go(cisumDestination.Search) },
+                onCloseSearch = { searchViewModel.clear(); go(pillTabs.first { it.destination.route == lastPillTab }.destination) },
+                accessory = nowPlaying?.let { track ->
+                    {
+                        aaravgupta.cisum.ui.components.MiniPlayer(
+                            track, playback, shell::skipToPrevious, shell::togglePlayPause, shell::skipToNext,
+                            onExpand = { isPlayerExpanded = true },
                         )
-                    } else {
-                        TabBar(route, onSelect = ::go, onSearch = { go(cisumDestination.Search) })
                     }
-                }
-            }
+                },
+            )
         }
 
         // After NavHost: the last back callback registered wins, and NavHost's would pop the page under the player.
         BackHandler(enabled = isPlayerExpanded) { isPlayerExpanded = false }
         PlayerOverlay(isPlayerExpanded) { isPlayerExpanded = false }
-    }
-}
-
-/**
- * The floating bars are Material 3 surfaces dressed as iOS's: capsule shapes, the system
- * material's colour, a soft shadow and a hairline edge. No backdrop blur or refraction on Android.
- */
-@Composable
-private fun BarSurface(
-    modifier: Modifier = Modifier,
-    shape: Shape = CircleShape,
-    onClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    val c = Cisum.colors
-    val color = if (c.isDark) Color(0xFF26262C) else c.elevatedSurface
-    val border = BorderStroke(0.5.dp, c.separatorLine)
-    if (onClick == null) {
-        Surface(modifier, shape = shape, color = color, shadowElevation = 8.dp, border = border, content = content)
-    } else {
-        val press = remember { MutableInteractionSource() }
-        Surface(
-            onClick, modifier.glassPress(press), shape = shape, color = color, shadowElevation = 8.dp,
-            border = border, interactionSource = press, content = content,
-        )
-    }
-}
-
-@Composable
-private fun TabBar(route: String, onSelect: (cisumDestination) -> Unit, onSearch: () -> Unit) {
-    val c = Cisum.colors
-    val barHeight = 62.dp
-    val selected = pillTabs.indexOfFirst { it.destination.route == route }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BarSurface(Modifier.weight(1f).height(barHeight)) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-                pillTabs.forEachIndexed { i, tab ->
-                    // iOS tab bar: the selected tab takes the accent, the rest stay primary; Material's
-                    // indicator pill stands in for iOS 26's selection thumb.
-                    NavigationBarItem(
-                        selected = i == selected,
-                        onClick = { onSelect(tab.destination) },
-                        icon = { Icon(tab.icon, null, modifier = Modifier.size(26.dp)) },
-                        label = { Text(tab.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = c.yellow, selectedTextColor = c.yellow,
-                            unselectedIconColor = c.primaryText, unselectedTextColor = c.primaryText,
-                            indicatorColor = c.primaryText.copy(alpha = 0.07f),
-                        ),
-                    )
-                }
-            }
-        }
-        BarCircle(Icons.Filled.Search, barHeight, onSearch)
-    }
-}
-
-@Composable
-private fun BarCircle(icon: ImageVector, size: Dp, onClick: () -> Unit) {
-    BarSurface(Modifier.size(size), onClick = onClick) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Cisum.colors.primaryText, modifier = Modifier.size(28.dp))
-        }
-    }
-}
-
-/** The Search tab's bottom accessory: library shortcut, the search field, close. */
-@Composable
-private fun SearchBottomBar(vm: SearchViewModel, onLibrary: () -> Unit, onClose: () -> Unit) {
-    val c = Cisum.colors
-    val query by vm.query.collectAsStateWithLifecycle()
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BarCircle(Icons.AutoMirrored.Filled.QueueMusic, 56.dp, onLibrary)
-        BarSurface(Modifier.weight(1f).height(56.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Search, null, tint = c.secondaryText, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Search music", style = IOSFont.body, color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicTextField(
-                        value = query,
-                        onValueChange = vm::onQueryChange,
-                        singleLine = true,
-                        textStyle = TextStyle(fontSize = 19.sp, color = c.primaryText),
-                        cursorBrush = SolidColor(c.yellow),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { vm.submit(); keyboard?.hide() }),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    )
-                }
-                if (query.isNotEmpty()) {
-                    Icon(Icons.Filled.Cancel, null, tint = c.secondaryText, modifier = Modifier.size(22.dp).clickable { vm.clear() })
-                }
-            }
-        }
-        BarCircle(Icons.Filled.Close, 56.dp, onClose)
-    }
-}
-
-/** MiniPlayer: the title over two lines and rewind / play / fast-forward. */
-@Composable
-private fun MiniPlayer(track: Track, playback: PlaybackStateSnapshot, controller: ShellViewModel, onExpand: () -> Unit) {
-    val c = Cisum.colors
-    BarSurface(Modifier.fillMaxWidth().height(60.dp), onClick = onExpand) {
-        Row(Modifier.padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                track.title,
-                fontSize = 19.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = c.primaryText,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            MiniButton(Icons.Filled.FastRewind) { controller.skipToPrevious() }
-            MiniButton(if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow) { controller.togglePlayPause() }
-            MiniButton(Icons.Filled.FastForward) { controller.skipToNext() }
-        }
-    }
-}
-
-@Composable
-private fun MiniButton(icon: ImageVector, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(46.dp)) {
-        Icon(icon, null, tint = Cisum.colors.primaryText, modifier = Modifier.size(34.dp))
     }
 }
 
