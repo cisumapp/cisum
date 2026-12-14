@@ -137,9 +137,21 @@ struct PlaylistTrackListView: View {
     @Query private var savedTracks: [PlaylistItem]
     @State private var remoteTracks: [PlaylistItem]?
 
-    /// The saved tracks, or for a remote playlist the ones fetched when it opened.
+    /// The saved tracks, or for a remote playlist the ones fetched when it opened. While a past
+    /// day from the calendar is open, that day's saved copy.
     private var tracks: [PlaylistItem] {
-        remote == nil ? savedTracks : remoteTracks ?? []
+        pastTracks ?? (remote == nil ? savedTracks : remoteTracks ?? [])
+    }
+
+    /// Saved versions of a Spotify-made playlist (Daylist, Discover Weekly...), for its calendar.
+    @State private var history: [PlaylistHistoryStore.Entry] = []
+    @State private var pastDay: String?
+    @State private var pastTracks: [PlaylistItem]?
+    @State private var showCalendar = false
+    @State private var calendarDate = Date()
+
+    private var isSpotifyMade: Bool {
+        remote == nil && playlist.sourceProvider == .spotify && playlist.sourcePlaylistID?.hasPrefix("37i9dQZ") == true
     }
 
     init(playlist: Models.Playlist, remote: RemotePlaylist? = nil, isDetail: Bool = false) {
@@ -188,6 +200,15 @@ struct PlaylistTrackListView: View {
                         .padding()
                 }
             }
+        }
+        .task(id: savedTracks.count) {
+            guard isSpotifyMade else { return }
+            let id = playlist.playlistID
+            // Today's version goes in the history on first open, so it starts from the day it was saved.
+            if !savedTracks.isEmpty {
+                await PlaylistHistoryStore.shared.record(playlistID: id, tracks: PlaylistHistoryStore.tracks(from: savedTracks))
+            }
+            history = await PlaylistHistoryStore.shared.entries(for: id)
         }
         .task {
             guard let remote, remoteTracks == nil else { return }
@@ -434,8 +455,11 @@ struct PlaylistTrackListView: View {
 
                 Spacer()
 
+                historyButton
                 moreMenu
             }
+
+            pastDayBanner
 
             DetailPlayShuffleRow {
                 Task { await playPlaylist(startingAt: 0) }
@@ -447,6 +471,78 @@ struct PlaylistTrackListView: View {
                 mixToggle
                 if playlist.isMixed == true { smartReorder }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var historyButton: some View {
+        if isSpotifyMade, !history.isEmpty {
+            Button { showCalendar = true } label: {
+                Image(systemName: "calendar")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .legibleForeground(.primary)
+            .accessibilityLabel("Past versions")
+            .popover(isPresented: $showCalendar) { calendarPicker }
+        }
+    }
+
+    private var calendarPicker: some View {
+        let days = history.compactMap { PlaylistHistoryStore.date(fromDay: $0.day) }
+        let first = days.min() ?? Date(), last = max(days.max() ?? Date(), Date())
+        return VStack(spacing: 8) {
+            DatePicker("Day", selection: $calendarDate, in: first...last, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+            Text("Days between saved versions show the latest earlier one.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(minWidth: 300)
+        .onChange(of: calendarDate) { _, date in
+            showPast(on: date)
+            showCalendar = false
+        }
+    }
+
+    /// The newest saved version on or before the day; the current one when it is today or later.
+    private func showPast(on date: Date) {
+        let day = PlaylistHistoryStore.dayString(date)
+        guard day < PlaylistHistoryStore.dayString(.now),
+              let entry = history.last(where: { $0.day <= day }) ?? history.first
+        else { return backToToday() }
+        let id = playlist.playlistID
+        pastDay = entry.day
+        pastTracks = entry.tracks.enumerated().map { index, t in
+            PlaylistItem(
+                playlistID: id, sortIndex: index, sourceTrackID: t.sourceTrackID,
+                sourceTrackFingerprint: t.fingerprint, title: t.title, artistName: t.artistName,
+                albumName: t.albumName, isrc: t.isrc, durationSeconds: t.durationSeconds,
+                artworkURLString: t.artworkURLString, spotifyID: t.spotifyID, isExplicit: t.isExplicit
+            )
+        }
+    }
+
+    private func backToToday() {
+        pastDay = nil
+        pastTracks = nil
+        calendarDate = .now
+    }
+
+    @ViewBuilder
+    private var pastDayBanner: some View {
+        if let pastDay, let date = PlaylistHistoryStore.date(fromDay: pastDay) {
+            HStack {
+                Text("As it was on \(date.formatted(date: .long, time: .omitted))")
+                    .font(.subheadline.weight(.medium))
+                Spacer()
+                Button("Back to today") { backToToday() }
+                    .font(.subheadline)
+            }
+            .legibleForeground(.primary)
         }
     }
 
@@ -748,6 +844,7 @@ extension PlaylistTrackListView {
                 } else {
                     macHero
                     macActions
+                    pastDayBanner
                     macTable
                 }
             }
@@ -807,6 +904,14 @@ extension PlaylistTrackListView {
             }
             .background(.black.opacity(0.32), in: .capsule)
             .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+
+            historyButton
+                .buttonStyle(.cisumPlain)
+                .frame(width: 36, height: 32)
+                .background(.black.opacity(0.32), in: .capsule)
+                .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+                .opacity(isSpotifyMade && !history.isEmpty ? 1 : 0)
+                .frame(width: isSpotifyMade && !history.isEmpty ? 36 : 0)
 
             moreMenu
                 .menuStyle(.button)

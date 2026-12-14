@@ -193,6 +193,19 @@ public actor PlaylistLibraryStore {
         )
     }
 
+    /// Sendable copy of a playlist's rows for the dated history.
+    public func historyTracks(for playlistID: String) -> [PlaylistHistoryStore.Track] {
+        PlaylistHistoryStore.tracks(from: items(for: playlistID))
+    }
+
+    /// Spotify-made playlists in the library (Daylist, Discover Weekly...): `(source id, title)`.
+    public func spotifyMadePlaylists() -> [(id: String, title: String)] {
+        playlists().compactMap { p in
+            guard p.sourceProvider == .spotify, let id = p.sourcePlaylistID, id.hasPrefix("37i9dQZ") else { return nil }
+            return (id, p.title)
+        }
+    }
+
     public func items(for playlistID: String) -> [PlaylistItem] {
         let descriptor = FetchDescriptor<PlaylistItem>(
             predicate: #Predicate { $0.playlistID == playlistID },

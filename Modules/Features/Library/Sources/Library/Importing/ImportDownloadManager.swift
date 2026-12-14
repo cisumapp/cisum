@@ -153,6 +153,22 @@ public actor ImportDownloadManager {
         await enqueue(provider: .spotify, playlistRef: .init(id: "spotify:collection:tracks", title: "Liked Songs"))
     }
 
+    /// Re-imports the playlists Spotify rewrites on its own (Daylist, Discover Weekly, Release Radar,
+    /// Daily Mixes: Spotify-made, ids start `37i9dQZ`) so a saved copy does not stay frozen. Each
+    /// finished import also saves a dated version for the playlist's calendar.
+    public func syncAutoUpdatingPlaylists(minimumInterval: TimeInterval = 6 * 3600) async {
+        let defaults = UserDefaults.standard
+        let lastKey = "streaming.spotify.auto_playlists_last_sync"
+        let now = Date().timeIntervalSince1970
+        guard now - defaults.double(forKey: lastKey) >= minimumInterval else { return }
+        guard let service = services[.spotify], await service.isAuthorized() else { return }
+        let refs = await playlistLibraryStore.spotifyMadePlaylists().map { ImportablePlaylistRef(id: $0.id, title: $0.title) }
+        defaults.set(now, forKey: lastKey)
+        guard !refs.isEmpty else { return }
+        PerfLog.info("ImportDownloadManager: refreshing \(refs.count) Spotify auto-updating playlist(s)")
+        await enqueue(provider: .spotify, playlistRefs: refs)
+    }
+
     // MARK: - Scheduler
 
     private func drain() {
@@ -321,6 +337,10 @@ public actor ImportDownloadManager {
     private func complete(jobID: String, title: String, destinationPlaylistID: String?, state: PlaylistImportJobState, matched: Int, failed: Int) async {
         continuation.yield(ImportCompletionEvent(jobID: jobID, title: title, destinationPlaylistID: destinationPlaylistID, state: state, matched: matched, failed: failed))
         let opened = state == .completed || state == .partialFailure ? destinationPlaylistID : nil
+        if let opened {
+            let tracks = await playlistLibraryStore.historyTracks(for: opened)
+            await PlaylistHistoryStore.shared.record(playlistID: opened, tracks: tracks)
+        }
         waiters.removeValue(forKey: jobID)?.forEach { $0.resume(returning: opened) }
         await progress.remove(id: jobID)
     }

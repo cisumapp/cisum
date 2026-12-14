@@ -453,6 +453,7 @@ enum AppBootstrap {
             guard startBackgroundWork else { return }
             await importDownloadManager.resumePendingJobs()
             await importDownloadManager.syncSpotifyLikedSongs()
+            await importDownloadManager.syncAutoUpdatingPlaylists()
         }
 
         let libraryServices = LibraryServices(
