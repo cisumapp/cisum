@@ -116,6 +116,8 @@ public enum Bridge {
         case let m where m.hasPrefix("listen.") || m.hasPrefix("history.") || m.hasPrefix("search."):
             return try await historyCall(m, args)
 
+        case let m where m.hasPrefix("library."):
+            return try await libraryCall(m, args)
         case let m where m.hasPrefix("home."):
             return try await homeCall(String(m.dropFirst("home.".count)), args)
 

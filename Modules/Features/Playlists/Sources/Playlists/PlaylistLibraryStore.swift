@@ -6,131 +6,9 @@ import SwiftUI
 import Utilities
 
 @ModelActor
-public actor PlaylistLibraryStore {
-    public struct PlaylistSnapshot: Sendable {
-        public let playlistID: String
-        public let title: String
-        public let subtitle: String?
-        public let descriptionText: String?
-        public let artworkURLString: String?
-        public let sourceProvider: PlaylistSource
-        public let sourcePlaylistID: String?
-        public let sourceURLString: String?
-        public let sourceOwnerName: String?
-        public let sourceChecksum: String?
-        public let itemCount: Int
-        public let importedAt: Date
-        public let updatedAt: Date
-        public let lastPlayedAt: Date?
-
-        public init(
-            playlistID: String = UUID().uuidString,
-            title: String,
-            subtitle: String? = nil,
-            descriptionText: String? = nil,
-            artworkURLString: String? = nil,
-            sourceProvider: PlaylistSource,
-            sourcePlaylistID: String? = nil,
-            sourceURLString: String? = nil,
-            sourceOwnerName: String? = nil,
-            sourceChecksum: String? = nil,
-            itemCount: Int = 0,
-            importedAt: Date = .now,
-            updatedAt: Date = .now,
-            lastPlayedAt: Date? = nil
-        ) {
-            self.playlistID = playlistID
-            self.title = title
-            self.subtitle = subtitle
-            self.descriptionText = descriptionText
-            self.artworkURLString = artworkURLString
-            self.sourceProvider = sourceProvider
-            self.sourcePlaylistID = sourcePlaylistID
-            self.sourceURLString = sourceURLString
-            self.sourceOwnerName = sourceOwnerName
-            self.sourceChecksum = sourceChecksum
-            self.itemCount = itemCount
-            self.importedAt = importedAt
-            self.updatedAt = updatedAt
-            self.lastPlayedAt = lastPlayedAt
-        }
-    }
-
-    public struct PlaylistItemSnapshot: Sendable {
-        public let sortIndex: Int
-        public let sourceTrackID: String?
-        public let sourceTrackFingerprint: String
-        public let title: String
-        public let artistName: String?
-        public let albumName: String?
-        public let isrc: String?
-        public let durationSeconds: Double?
-        public let artworkURLString: String?
-        public let youtubeID: String?
-        public let youtubeMusicID: String?
-        public let spotifyID: String?
-        public let tidalID: String?
-        public var qobuzID: String?
-        public let soundcloudID: String?
-        public let deezerID: String?
-        public let appleMusicID: String?
-        public let isExplicit: Bool?
-        public let resolutionConfidence: Double?
-        public let canonicalSongID: String?
-        public let importStatus: PlaylistItemImportStatus
-        public let importErrorCode: String?
-        public let importErrorMessage: String?
-
-        public init(
-            sortIndex: Int,
-            sourceTrackID: String? = nil,
-            sourceTrackFingerprint: String,
-            title: String,
-            artistName: String? = nil,
-            albumName: String? = nil,
-            isrc: String? = nil,
-            durationSeconds: Double? = nil,
-            artworkURLString: String? = nil,
-            youtubeID: String? = nil,
-            youtubeMusicID: String? = nil,
-            spotifyID: String? = nil,
-            tidalID: String? = nil,
-            qobuzID: String? = nil,
-            soundcloudID: String? = nil,
-            deezerID: String? = nil,
-            appleMusicID: String? = nil,
-            isExplicit: Bool? = nil,
-            resolutionConfidence: Double? = nil,
-            canonicalSongID: String? = nil,
-            importStatus: PlaylistItemImportStatus = .pending,
-            importErrorCode: String? = nil,
-            importErrorMessage: String? = nil
-        ) {
-            self.sortIndex = sortIndex
-            self.sourceTrackID = sourceTrackID
-            self.sourceTrackFingerprint = sourceTrackFingerprint
-            self.title = title
-            self.artistName = artistName
-            self.albumName = albumName
-            self.isrc = isrc
-            self.durationSeconds = durationSeconds
-            self.artworkURLString = artworkURLString
-            self.youtubeID = youtubeID
-            self.youtubeMusicID = youtubeMusicID
-            self.spotifyID = spotifyID
-            self.tidalID = tidalID
-            self.qobuzID = qobuzID
-            self.soundcloudID = soundcloudID
-            self.deezerID = deezerID
-            self.appleMusicID = appleMusicID
-            self.isExplicit = isExplicit
-            self.resolutionConfidence = resolutionConfidence
-            self.canonicalSongID = canonicalSongID
-            self.importStatus = importStatus
-            self.importErrorCode = importErrorCode
-            self.importErrorMessage = importErrorMessage
-        }
-    }
+public actor PlaylistLibraryStore: PlaylistStoring {
+    public typealias PlaylistSnapshot = Models.PlaylistSnapshot
+    public typealias PlaylistItemSnapshot = Models.PlaylistItemSnapshot
 
     public func playlists(limit: Int? = nil) -> [Playlist] {
         var descriptor = FetchDescriptor<Playlist>(
@@ -162,6 +40,18 @@ public actor PlaylistLibraryStore {
         )
         descriptor.fetchLimit = 1
         return try? modelContext.fetch(descriptor).first
+    }
+
+    public func playlistSnapshots() -> [PlaylistSnapshot] {
+        playlists().map(makeSnapshot)
+    }
+
+    public func itemSnapshots(for playlistID: String) -> [PlaylistItemSnapshot] {
+        items(for: playlistID).map { makeItemSnapshot(from: $0, sortIndex: $0.sortIndex) }
+    }
+
+    public func allItemSnapshots() -> [PlaylistItemSnapshot] {
+        ((try? modelContext.fetch(FetchDescriptor<PlaylistItem>())) ?? []).map { makeItemSnapshot(from: $0, sortIndex: $0.sortIndex) }
     }
 
     public func playlistSnapshot(playlistID: String) -> PlaylistSnapshot? {
@@ -380,7 +270,7 @@ public actor PlaylistLibraryStore {
     // MARK: - Local playlists & "Saved"
 
     /// Reserved ID for the cisum-local "Saved" collection (kept separate from imported liked playlists).
-    public static let savedPlaylistID = "cisum.saved"
+    public static let savedPlaylistID = PlaylistRules.savedPlaylistID
 
     /// Creates the "Saved" playlist if it doesn't exist yet.
     public func ensureSavedPlaylist() {
@@ -566,11 +456,14 @@ public actor PlaylistLibraryStore {
             soundcloudID: item.soundcloudID,
             deezerID: item.deezerID,
             appleMusicID: item.appleMusicID,
+            isExplicit: item.isExplicit,
             resolutionConfidence: item.resolutionConfidence,
             canonicalSongID: item.canonicalSongID,
             importStatus: item.importStatus,
             importErrorCode: item.importErrorCode,
-            importErrorMessage: item.importErrorMessage
+            importErrorMessage: item.importErrorMessage,
+            playlistID: item.playlistID,
+            createdAt: item.createdAt
         )
     }
 }

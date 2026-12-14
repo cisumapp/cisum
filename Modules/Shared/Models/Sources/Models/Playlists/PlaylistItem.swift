@@ -1,14 +1,6 @@
-#if canImport(SwiftData) // Android: not built yet, see docs/ANDROID-ARCHITECTURE.md (Kotlin repo) phase 3
+#if canImport(SwiftData) // Android: PlaylistItemSnapshot in SQLite (SQLiteStore)
 import Foundation
 import SwiftData
-
-public enum PlaylistItemImportStatus: String, Codable, CaseIterable, Sendable {
-    case pending
-    case matched
-    case uncertain
-    case failed
-    case skipped
-}
 
 @Model
 public final class PlaylistItem {
@@ -145,4 +137,5 @@ public extension PlaylistItem {
         )
     }
 }
+extension PlaylistItem: PlaylistTrack {}
 #endif

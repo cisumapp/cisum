@@ -1,14 +1,44 @@
-#if canImport(SwiftData) // Android: extends the @Model PlaylistItem, phase 3
 //
-//  PlaylistItem+Playable.swift
+//  PlaylistTrack.swift
 //  Models
 //
-//  Bridging imported playlist rows onto PlayableRef.
+//  A playlist row as the library reads it, apart from where it is kept: the SwiftData
+//  `PlaylistItem` on Apple, a `PlaylistItemSnapshot` from Android's SQLite store.
 //
 
 import Foundation
 
-public extension PlaylistItem {
+public enum PlaylistItemImportStatus: String, Codable, CaseIterable, Sendable {
+    case pending
+    case matched
+    case uncertain
+    case failed
+    case skipped
+}
+
+public protocol PlaylistTrack {
+    var playlistID: String { get }
+    var sourceTrackFingerprint: String { get }
+    var title: String { get }
+    var artistName: String? { get }
+    var albumName: String? { get }
+    var isrc: String? { get }
+    var durationSeconds: Double? { get }
+    var artworkURLString: String? { get }
+    var youtubeID: String? { get }
+    var youtubeMusicID: String? { get }
+    var spotifyID: String? { get }
+    var tidalID: String? { get }
+    var qobuzID: String? { get }
+    var soundcloudID: String? { get }
+    var deezerID: String? { get }
+    var appleMusicID: String? { get }
+    var isExplicit: Bool? { get }
+    var canonicalSongID: String? { get }
+    var createdAt: Date { get }
+}
+
+public extension PlaylistTrack {
     /// The services this item is known to exist on, best-known id first.
     ///
     /// `PlaylistItem` still carries a column per provider — `youtubeID`, `spotifyID`, `tidalID`,
@@ -70,4 +100,3 @@ public extension PlaylistItem {
         )
     }
 }
-#endif

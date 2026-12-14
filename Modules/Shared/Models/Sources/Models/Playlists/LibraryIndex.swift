@@ -1,4 +1,3 @@
-#if canImport(SwiftData) // Android: extends the @Model PlaylistItem, phase 3
 //
 //  LibraryIndex.swift
 //  Models
@@ -18,7 +17,7 @@ public struct LibraryIndex {
     public struct Song: Identifiable {
         public let id: String
         /// The playlist row that represents the song: the one playable from the most services.
-        public let item: PlaylistItem
+        public let item: any PlaylistTrack
         /// When the song first entered any playlist.
         public let addedAt: Date
 
@@ -52,9 +51,9 @@ public struct LibraryIndex {
     /// A–Z by name.
     public let artists: [Artist]
 
-    public init(items: [PlaylistItem]) {
+    public init(items: [any PlaylistTrack]) {
         // One song per title and lead artist, whichever playlist and service it came from.
-        var byKey: [String: [PlaylistItem]] = [:]
+        var byKey: [String: [any PlaylistTrack]] = [:]
         for item in items where !item.title.trimmingCharacters(in: .whitespaces).isEmpty {
             byKey[Self.songKey(item), default: []].append(item)
         }
@@ -107,7 +106,7 @@ public struct LibraryIndex {
         key(leadArtist(name))
     }
 
-    static func songKey(_ item: PlaylistItem) -> String {
+    static func songKey(_ item: any PlaylistTrack) -> String {
         key(item.title) + "|" + key(leadArtist(item.artistName ?? ""))
     }
 
@@ -116,4 +115,3 @@ public struct LibraryIndex {
         return normalized.isEmpty ? text.lowercased() : normalized
     }
 }
-#endif
