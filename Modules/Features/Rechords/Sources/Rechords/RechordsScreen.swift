@@ -1,4 +1,3 @@
-import AirbudsKit
 import Models
 import SpotifySDK
 import SwiftData
@@ -10,7 +9,6 @@ public struct RechordsScreen: View {
     // ponytail: loads every play; fine for tens of thousands of rows, add a fetch per period when it is not.
     @Query(sort: \ListeningHistoryEntry.startedAt, order: .reverse) private var entries: [ListeningHistoryEntry]
     @State private var period: RechordsPeriod = .month
-    @State private var tunesimo: TunesimoSource.Result?
     @State private var flashbacks: [Flashback] = []
     @Environment(\.modelContext) private var modelContext
     @AppStorage(HistoryBackfill.youtubeMusicOptInKey) private var importYouTube = false
@@ -18,30 +16,7 @@ public struct RechordsScreen: View {
     @AppStorage(HistoryBackfill.wrappedOptInKey) private var showWrapped = false
     @AppStorage(HistoryBackfill.wrappedCacheKey) private var wrappedCache = Data()
     @AppStorage(HistoryBackfill.wrappedStatusKey) private var wrappedStatus = ""
-    #if DEBUG
-    @State private var tunesimoStatus = "Tunesimo: not checked"
-    #endif
-
-    private func refreshTunesimo() async {
-        do {
-            tunesimo = try await TunesimoSource().fetchWeek()
-            #if DEBUG
-            tunesimoStatus = tunesimo == nil ? "Tunesimo: no token stored"
-                : tunesimo?.recap == nil ? "Tunesimo: connected, no weekly recap returned"
-                : "Tunesimo: connected"
-            #endif
-        } catch {
-            // The error names an HTTP status or a GraphQL message, never a token.
-            PerfLog.warning("[RECHORDS] Tunesimo: \(error)")
-            #if DEBUG
-            tunesimoStatus = "Tunesimo: \(error)"
-            #endif
-        }
-    }
-
     private var recap: RechordsRecap {
-        // Tunesimo only serves weeks; every other period (and no connection) falls back to cisum's own data.
-        if period == .week, let remote = tunesimo?.recap { return remote }
         if period == .year, showWrapped, let wrapped = try? JSONDecoder().decode(SpotifyWrapped.self, from: wrappedCache), !wrapped.isEmpty {
             return RechordsRecap(wrapped: wrapped)
         }
@@ -82,9 +57,6 @@ public struct RechordsScreen: View {
                     }
                     Text("Read from your signed-in accounts when cisum opens. Spotify only keeps your last 50 plays, so open cisum often. Turning a switch off removes what it imported.")
                         .font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
-                    #if DEBUG
-                    Text(tunesimoStatus).font(.caption2).foregroundStyle(RechordsPalette.textSecondary)
-                    #endif
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 40)
@@ -102,7 +74,6 @@ public struct RechordsScreen: View {
         }
         // Not preferredColorScheme: inside a sheet it flips the whole window dark.
         .environment(\.colorScheme, .dark)
-        .task { await refreshTunesimo() }
         .task(id: entries.count) { flashbacks = Flashback.detect(from: entries) }
     }
 }

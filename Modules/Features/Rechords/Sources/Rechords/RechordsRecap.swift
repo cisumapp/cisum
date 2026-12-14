@@ -2,7 +2,6 @@ import Foundation
 import Models
 
 /// One recap: everything Rechords shows for a period, derived from `ListeningHistoryEntry`.
-/// Mirrors the shape of Tunesimo's weekly/monthly aggregate so a remote source can fill the same type.
 public struct RechordsRecap: Sendable, Equatable {
     public struct Ranked: Sendable, Equatable, Identifiable {
         public let id: String

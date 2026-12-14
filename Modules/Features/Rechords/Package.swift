@@ -19,7 +19,6 @@ let package = Package(
     dependencies: [
         .package(path: "../../Shared/Models"),
         .package(path: "../../Shared/Utilities"),
-        .package(path: "../../../Packages/StreamingKit/AirbudsKit"),
         .package(path: "../../../Packages/StreamingKit/SpotifySDK"),
     ],
     targets: [
@@ -30,7 +29,6 @@ let package = Package(
             dependencies: [
                 .product(name: "Models", package: "Models"),
                 .product(name: "Utilities", package: "Utilities"),
-                .product(name: "AirbudsKit", package: "AirbudsKit"),
                 .product(name: "SpotifySDK", package: "SpotifySDK"),
             ],
             resources: [
