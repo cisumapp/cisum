@@ -221,6 +221,9 @@ fun TrackListItem(
     isExplicit: Boolean = false,
     artworkShape: Shape = RoundedCornerShape(8.dp),
     onMore: () -> Unit = {},
+    // legibleForeground: the page's ink, for rows drawn on a palette colour.
+    primary: Color = Cisum.colors.primaryText,
+    secondary: Color = Cisum.colors.secondaryText,
 ) {
     val s = layoutScale()
     val c = Cisum.colors
@@ -231,20 +234,20 @@ fun TrackListItem(
         ArtworkImage(artworkUrl, Modifier.size((60 * s).dp), artworkShape)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(trackName, style = IOSFont.subheadline, fontWeight = FontWeight.SemiBold, color = c.primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(trackName, style = IOSFont.subheadline, fontWeight = FontWeight.SemiBold, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isExplicit) {
-                    Box(Modifier.size((11 * s).dp).background(c.secondaryText, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size((11 * s).dp).background(secondary, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
                         Text("E", fontSize = (8 * s).sp, fontWeight = FontWeight.Bold, color = c.bg)
                     }
                     Spacer(Modifier.width(4.dp))
                 }
-                Text(artistName, style = IOSFont.caption2, fontWeight = FontWeight.SemiBold, color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(artistName, style = IOSFont.caption2, fontWeight = FontWeight.SemiBold, color = secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(Modifier.padding(end = (10 * s).dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((10 * s).dp)) {
-            if (duration.isNotEmpty()) Text(duration, style = IOSFont.caption, fontWeight = FontWeight.SemiBold, color = c.secondaryText)
-            Icon(Icons.Filled.MoreHoriz, null, tint = c.secondaryText, modifier = Modifier.size(26.dp).clickable(onClick = onMore))
+            if (duration.isNotEmpty()) Text(duration, style = IOSFont.caption, fontWeight = FontWeight.SemiBold, color = secondary)
+            Icon(Icons.Filled.MoreHoriz, null, tint = secondary, modifier = Modifier.size(26.dp).clickable(onClick = onMore))
         }
     }
 }

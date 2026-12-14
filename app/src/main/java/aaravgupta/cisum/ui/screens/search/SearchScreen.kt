@@ -11,6 +11,7 @@ import aaravgupta.cisum.ui.components.shimmering
 import aaravgupta.cisum.ui.components.layoutScale
 import aaravgupta.cisum.data.repository.LibrarySong
 import aaravgupta.cisum.ui.components.TrackListItem
+import aaravgupta.cisum.ui.components.TrackMenuRow
 import aaravgupta.cisum.ui.components.formatDuration
 import aaravgupta.cisum.ui.theme.Cisum
 import aaravgupta.cisum.ui.theme.IOSFont
@@ -164,8 +165,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, vm: SearchV
     val c = Cisum.colors
     val routes = aaravgupta.cisum.ui.screens.album.CatalogRoutes
     val openArtist: (MusicArtist) -> Unit = { a -> onOpen(routes.artist(a.name, a.id.ifEmpty { null })) }
-    val openPlaylist: (MusicPlaylist) -> Unit = { p -> if (p.id.isNotEmpty()) onOpen(routes.playlist(p.title, p.author, p.thumbnailUrl, p.id)) }
-    val songRow: @Composable (Track) -> Unit = { t -> SearchSongRow(t, vm) { vm.play(t) } }
+    val songRow: @Composable (Track) -> Unit = { t -> TrackMenuRow(t, vm) { vm.play(t) } }
     val libraryState by vm.libraryState.collectAsStateWithLifecycle()
     val libraryMatches = remember(query, libraryState) { vm.libraryMatches(query) }
     var filter by remember(query) { mutableStateOf(SearchFilter.All) }
@@ -211,7 +211,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, vm: SearchV
                     }
                     if (s.playlists.isNotEmpty()) item("playlists") {
                         Section("Playlists", { filter = SearchFilter.Playlists }) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.playlists) { PlaylistCard(it, openPlaylist) } }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.playlists) { SearchPlaylistCard(it, vm) } }
                         }
                     }
                     if (s.songs.isEmpty() && s.artists.isEmpty() && s.playlists.isEmpty()) item("empty") {
@@ -226,7 +226,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, vm: SearchV
                 // VStack(spacing: 4) of SearchArtistRow.
                 SearchFilter.Artists -> item { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { s.artists.forEach { SearchArtistRow(it, openArtist) } } }
                 SearchFilter.Songs -> item { Column { s.songs.forEach { songRow(it) } } }
-                SearchFilter.Playlists -> item { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) { s.playlists.forEach { PlaylistCard(it, openPlaylist) } } }
+                SearchFilter.Playlists -> item { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) { s.playlists.forEach { SearchPlaylistCard(it, vm) } } }
             }
         }
     }
@@ -237,7 +237,7 @@ private fun LibraryRows(songs: List<LibrarySong>, vm: SearchViewModel) {
     Column {
         songs.forEachIndexed { i, song ->
             val t = song.track ?: Track(song.id, song.title, song.artist, song.artworkUrl, song.durationMs, "", song.album, song.isExplicit)
-            SearchSongRow(t, vm) { vm.playLibrary(songs, i) }
+            TrackMenuRow(t, vm) { vm.playLibrary(songs, i) }
         }
     }
 }
@@ -272,48 +272,6 @@ private fun Section(title: String, onHeader: () -> Unit, content: @Composable ()
             Icon(Icons.Filled.ChevronRight, null, tint = Cisum.colors.secondaryText, modifier = Modifier.size(18.dp))
         }
         content()
-    }
-}
-
-/** SearchSongRow: TrackListItem; its context menu is Save / Remove from Saved and Add to Playlist. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun SearchSongRow(t: Track, vm: SearchViewModel, onPlay: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    var sheet by remember { mutableStateOf(false) }
-    var saved by remember(t.id) { mutableStateOf(false) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    androidx.compose.runtime.LaunchedEffect(t.id) { saved = runCatching { vm.isSaved(t) }.getOrDefault(false) }
-    Box {
-        TrackListItem(
-            t.title,
-            t.album?.let { "${t.artist} • $it" } ?: t.artist,
-            t.artworkUrl,
-            Modifier.combinedClickable(onLongClick = { menu = true }, onClick = onPlay),
-            duration = formatDuration(t.durationMs),
-            isExplicit = t.isExplicit,
-            onMore = { menu = true },
-        )
-        androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
-            androidx.compose.material3.DropdownMenuItem(
-                { Text(if (saved) "Remove from Saved" else "Save") },
-                { menu = false; scope.launch { saved = vm.toggleSaved(t) } },
-                leadingIcon = { Icon(if (saved) Icons.Filled.StarBorder else Icons.Filled.Star, null) },
-            )
-            androidx.compose.material3.DropdownMenuItem(
-                { Text("Add to Playlist") }, { menu = false; sheet = true },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
-            )
-        }
-    }
-    if (sheet) {
-        val library by vm.libraryState.collectAsStateWithLifecycle()
-        aaravgupta.cisum.ui.screens.player.AddToPlaylistSheet(
-            library.userPlaylists.filter { it.source == "local" },
-            onDismiss = { sheet = false },
-            onAdd = { vm.addToPlaylist(t, it); sheet = false },
-            onCreate = { vm.createAndAdd(t, it); sheet = false },
-        )
     }
 }
 
@@ -359,13 +317,10 @@ private fun SearchArtistRow(a: MusicArtist, onOpen: (MusicArtist) -> Unit) {
     }
 }
 
-/** ponytail: a cover and title; PlaylistCard's stacked cover and card-open zoom are the next port. */
+
+/** SearchResultsList: a YouTube Music playlist as `PlaylistCard(remote:)`, its tracks from Swift's Catalog. */
 @Composable
-private fun PlaylistCard(p: MusicPlaylist, onOpen: (MusicPlaylist) -> Unit) {
-    val side = (175 * layoutScale()).dp
-    Column(Modifier.width(side).clickable(interactionSource = null, indication = null) { onOpen(p) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ArtworkImage(p.thumbnailUrl, Modifier.size(side), RoundedCornerShape(12.dp))
-        Text(p.title, style = IOSFont.footnote, fontWeight = FontWeight.SemiBold, color = Cisum.colors.primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        p.author?.let { Text(it, style = IOSFont.caption, color = Cisum.colors.secondaryText, maxLines = 1) }
+private fun SearchPlaylistCard(p: MusicPlaylist, vm: SearchViewModel) =
+    aaravgupta.cisum.ui.screens.playlists.PlaylistCard(p.title, p.thumbnailUrl, vm) {
+        aaravgupta.cisum.data.remote.swift.CatalogPages.playlistTracks(p.id)
     }
-}

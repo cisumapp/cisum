@@ -146,6 +146,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
         label = "overlayProgress",
     )
     val c = Cisum.colors
+    val cardOverlay = remember { aaravgupta.cisum.ui.components.CardOverlayHost() }
 
     fun go(destination: cisumDestination) {
         if (destination != cisumDestination.Search && destination != cisumDestination.Profile) lastPillTab = destination.route
@@ -169,6 +170,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 .clip(RoundedCornerShape((32f * overlayProgress.coerceIn(0f, 1f)).dp))
                 .background(c.bg)
         ) {
+            androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalCardOverlay provides cardOverlay) {
             NavHost(nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize()) {
                 composable(cisumDestination.Home.route) { HomeScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
                 composable(cisumDestination.Discover.route) { DiscoverScreen(onProfile = openProfile) }
@@ -199,6 +201,9 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 }
                 composable("settings/appearance") { aaravgupta.cisum.ui.screens.settings.PlayerAppearanceScreen(onDone = { nav.popBackStack() }) }
                 composable("settings/equalizer") { aaravgupta.cisum.ui.screens.settings.EqualizerScreen(onBack = { nav.popBackStack() }) }
+            }
+            // An open card's cover: over the pages, under the tab bar and mini player.
+            aaravgupta.cisum.ui.components.CardOverlay(cardOverlay)
             }
         }
 

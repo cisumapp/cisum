@@ -32,9 +32,9 @@ class SearchViewModel @Inject constructor(
     private val playback: PlaybackCoordinator,
     private val settings: aaravgupta.cisum.data.settings.AppSettings,
     private val library: aaravgupta.cisum.data.repository.LibraryRepository,
-) : ViewModel() {
+) : ViewModel(), aaravgupta.cisum.ui.components.TrackActions {
     /** The Library, for "In Your Library" and the song rows' Save / Add to Playlist. */
-    val libraryState = library.state
+    override val libraryState = library.state
 
     /** SearchResultsList.libraryMatches: the user's songs whose title, artist or album has the query. */
     fun libraryMatches(query: String): List<aaravgupta.cisum.data.repository.LibrarySong> {
@@ -45,15 +45,20 @@ class SearchViewModel @Inject constructor(
     }
 
     /** Library songs play as a queue, like the Library's own song lists. */
+    override fun play(tracks: List<Track>, start: Int) {
+        val list = tracks.ifEmpty { return }
+        playback.play(list.getOrElse(start) { list.first() }, list)
+    }
+
     fun playLibrary(songs: List<aaravgupta.cisum.data.repository.LibrarySong>, from: Int) {
         val tracks = songs.mapNotNull { it.track }.ifEmpty { return }
         playback.play(songs.getOrNull(from)?.track ?: tracks.first(), tracks)
     }
 
-    suspend fun isSaved(track: Track) = library.isSaved(track)
-    suspend fun toggleSaved(track: Track) = library.toggleSaved(track)
-    fun addToPlaylist(track: Track, playlistID: String) { viewModelScope.launch { library.add(track, playlistID) } }
-    fun createAndAdd(track: Track, name: String) { viewModelScope.launch { library.create(name)?.let { library.add(track, it) } } }
+    override suspend fun isSaved(track: Track) = library.isSaved(track)
+    override suspend fun toggleSaved(track: Track) = library.toggleSaved(track)
+    override fun addToPlaylist(track: Track, playlistID: String) { viewModelScope.launch { library.add(track, playlistID) } }
+    override fun createAndAdd(track: Track, name: String) { viewModelScope.launch { library.create(name)?.let { library.add(track, it) } } }
 
     private var lastCompleted: String? = null
     private var running: String? = null
