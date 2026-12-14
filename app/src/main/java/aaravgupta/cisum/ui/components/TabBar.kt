@@ -324,11 +324,14 @@ private fun SearchField(
  * a sideways swipe past 50 skips.
  */
 @Composable
-fun MiniPlayer(track: Track, playback: PlaybackStateSnapshot, onPrevious: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit, onExpand: () -> Unit) {
+fun MiniPlayer(
+    track: Track, playback: PlaybackStateSnapshot, onPrevious: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit, onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = Cisum.colors
     val threshold = with(LocalDensity.current) { 50.dp.toPx() }
     BarSurface(
-        Modifier
+        modifier
             .fillMaxSize()
             .clickable(remember { MutableInteractionSource() }, null, onClick = onExpand)
             .pointerInput(Unit) {

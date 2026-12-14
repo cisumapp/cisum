@@ -94,6 +94,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -138,12 +140,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
     LaunchedEffect(route, isPlayerExpanded) { aaravgupta.cisum.perf.Perf.screen = if (isPlayerExpanded) "player" else route }
     LaunchedEffect(Unit) { aaravgupta.cisum.perf.Perf.mark("first composition") }
 
-    // The tab content recedes behind the player like a sheet presentation.
-    val overlayProgress by animateFloatAsState(
-        if (isPlayerExpanded) 1f else 0f,
-        spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-        label = "overlayProgress",
-    )
+    val zoom = remember { aaravgupta.cisum.ui.components.PlayerZoomState() }
     val c = Cisum.colors
     val cardOverlay = remember { aaravgupta.cisum.ui.components.CardOverlayHost() }
 
@@ -161,12 +158,6 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    val s = 1f - 0.06f * overlayProgress
-                    scaleX = s; scaleY = s
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                }
-                .clip(RoundedCornerShape((32f * overlayProgress.coerceIn(0f, 1f)).dp))
                 .background(c.bg)
         ) {
             androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalCardOverlay provides cardOverlay) {
@@ -206,12 +197,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             }
         }
 
-        AnimatedVisibility(
-            visible = !isPlayerExpanded,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
-        ) {
+        Box(Modifier.align(Alignment.BottomCenter)) {
             val query by searchViewModel.query.collectAsStateWithLifecycle()
             val searching = route == cisumDestination.Search.route
             aaravgupta.cisum.ui.components.TabBar(
@@ -230,6 +216,10 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                         aaravgupta.cisum.ui.components.MiniPlayer(
                             track, playback, shell::skipToPrevious, shell::togglePlayPause, shell::skipToNext,
                             onExpand = { isPlayerExpanded = true },
+                            // The zoom's source: hidden while the cover is up, as iOS hides it.
+                            modifier = Modifier
+                                .onGloballyPositioned { zoom.source = it.boundsInRoot() }
+                                .graphicsLayer { alpha = if (zoom.progress.value > 0f) 0f else 1f },
                         )
                     }
                 },
@@ -238,38 +228,13 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
 
         // After NavHost: the last back callback registered wins, and NavHost's would pop the page under the player.
         BackHandler(enabled = isPlayerExpanded) { isPlayerExpanded = false }
-        PlayerOverlay(isPlayerExpanded) { isPlayerExpanded = false }
-    }
-}
-
-/** The expanded player, dragged down to dismiss. */
-@Composable
-private fun PlayerOverlay(isExpanded: Boolean, onDismiss: () -> Unit) {
-    var drag by remember { mutableFloatStateOf(0f) }
-    var height by remember { mutableFloatStateOf(1f) }
-    val animatedDrag by animateFloatAsState(drag, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "drag")
-
-    AnimatedVisibility(
-        visible = isExpanded,
-        enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { it },
-        exit = slideOutVertically(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it },
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
-                .offset { IntOffset(0, animatedDrag.roundToInt()) }
-                .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { _, d -> drag = (drag + d).coerceAtLeast(0f) },
-                        onDragEnd = { val dismiss = drag > height * 0.22f; drag = 0f; if (dismiss) onDismiss() },
-                        onDragCancel = { drag = 0f },
-                    )
+        aaravgupta.cisum.ui.components.PlayerZoomCover(
+            zoom, isPlayerExpanded, onDismiss = { isPlayerExpanded = false },
+            mini = {
+                nowPlaying?.let {
+                    aaravgupta.cisum.ui.components.MiniPlayer(it, playback, {}, {}, {}, onExpand = {})
                 }
-        ) {
-            PlayerScreen(onDismiss = onDismiss)
-        }
+            },
+        ) { PlayerScreen(onDismiss = { isPlayerExpanded = false }) }
     }
 }
-
