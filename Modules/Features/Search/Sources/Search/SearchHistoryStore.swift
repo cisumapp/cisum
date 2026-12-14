@@ -4,22 +4,8 @@ import Models
 import Observation
 import SwiftData
 
-public struct SearchHistoryEntrySnapshot: Sendable {
-    public let query: String
-    public let searchCount: Int
-    public let successfulPlayCount: Int
-    public let lastSearchedAt: Date
-
-    public init(query: String, searchCount: Int, successfulPlayCount: Int, lastSearchedAt: Date) {
-        self.query = query
-        self.searchCount = searchCount
-        self.successfulPlayCount = successfulPlayCount
-        self.lastSearchedAt = lastSearchedAt
-    }
-}
-
 @ModelActor
-public actor SearchHistoryStore {
+public actor SearchHistoryStore: SearchHistoryStoring {
     public func recordSearch(query: String) {
         let normalized = normalizedQuery(query)
         guard !normalized.isEmpty else { return }
@@ -86,7 +72,7 @@ public actor SearchHistoryStore {
     }
 
     private func normalizedQuery(_ query: String) -> String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        SearchHistoryRules.normalize(query)
     }
 
     private var rankingSortDescriptors: [SortDescriptor<SearchHistoryEntry>] {

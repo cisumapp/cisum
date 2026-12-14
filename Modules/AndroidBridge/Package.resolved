@@ -1,5 +1,5 @@
 {
-  "originHash" : "ab962513ab22245aaec5a4c26204adbe4ff9ce29e8f69e29109f37b2ce59435e",
+  "originHash" : "efb58dc612cf5f12cf2744bbc22b3ec506f14348853de78bcc23549c3a094e26",
   "pins" : [
     {
       "identity" : "kingfisher",
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "b440a0be98381550cf189c903782e817619ffa05",
         "version" : "0.5.1"
+      }
+    },
+    {
+      "identity" : "swift-toolchain-sqlite",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-toolchain-sqlite",
+      "state" : {
+        "revision" : "d9b11cb79071d5ab992ff47dfd2e8d6e19418d97",
+        "version" : "1.0.13"
       }
     }
   ],

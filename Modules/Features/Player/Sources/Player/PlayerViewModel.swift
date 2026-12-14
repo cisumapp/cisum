@@ -313,8 +313,7 @@ public final class PlayerViewModel: PlaybackCommands {
             durationSeconds: ref.durationSeconds
         )
         if playSession == nil, let playingSeed {
-            playSession = (playingSeed, Date(), 0)
-            lastTickSeconds = nil
+            playSession = ListenTally(ref: playingSeed)
         }
         refillRadioIfNeeded()
         preResolveUpcoming()
@@ -645,24 +644,18 @@ public final class PlayerViewModel: PlaybackCommands {
     public var onPlayFinished: (@MainActor (_ ref: PlayableRef, _ startedAt: Date, _ listenedSeconds: Double) -> Void)?
 
     /// The play in progress: the resolved recording, its start, and the seconds actually heard.
-    @ObservationIgnored private var playSession: (ref: PlayableRef, startedAt: Date, listened: Double)?
-    @ObservationIgnored private var lastTickSeconds: Double?
+    @ObservationIgnored private var playSession: ListenTally?
 
-    /// Advances lyrics and counts heard time. Listened time grows only while playing, by the gap
-    /// between ticks — a seek is a jump, not listening, so gaps over a second are not counted.
+    /// Advances lyrics and counts heard time (`ListenTally`, shared with Android).
     private func tick(_ seconds: Double) {
         updateLyricIndex(at: seconds)
         prepareUpcomingIfNeeded()
-        if let last = lastTickSeconds, transport.isPlaying, seconds > last, seconds - last <= 1 {
-            playSession?.listened += seconds - last
-        }
-        lastTickSeconds = seconds
+        playSession?.tick(seconds, isPlaying: transport.isPlaying)
     }
 
     private func finishPlaySession() {
         guard let session = playSession else { return }
         playSession = nil
-        lastTickSeconds = nil
         onPlayFinished?(session.ref, session.startedAt, session.listened)
     }
 

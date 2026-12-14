@@ -4,7 +4,7 @@ import Models
 import SwiftData
 
 @ModelActor
-public actor ListeningHistoryStore {
+public actor ListeningHistoryStore: ListeningHistoryStoring {
     public func startSession(
         mediaID: String,
         title: String,
