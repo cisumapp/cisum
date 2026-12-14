@@ -320,7 +320,7 @@ private fun SearchBottomBar(vm: SearchViewModel, onLibrary: () -> Unit, onClose:
                 Icon(Icons.Filled.Search, null, tint = c.secondaryText, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Artists, Songs, Playlists", style = IOSFont.body, color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (query.isEmpty()) Text("Search music", style = IOSFont.body, color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicTextField(
                         value = query,
                         onValueChange = vm::onQueryChange,
