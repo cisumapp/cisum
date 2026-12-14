@@ -52,9 +52,6 @@ class CatalogRepository @Inject constructor(
         return request.await().also { lock.withLock { memory[key] = it } }
     }
 
-    suspend fun searchSongs(query: String): List<Track> = SwiftCatalog.searchSongs(query)
-    suspend fun searchArtists(query: String): List<MusicArtist> = SwiftCatalog.searchArtists(query)
-    suspend fun searchPlaylists(query: String): List<MusicPlaylist> = SwiftCatalog.searchPlaylists(query)
     suspend fun suggestions(query: String): List<String> = SwiftCatalog.suggestions(query)
 
     private suspend fun readCache(key: String): List<ChartItem>? = withContext(Dispatchers.IO) {

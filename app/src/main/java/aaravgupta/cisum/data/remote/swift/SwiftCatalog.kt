@@ -22,19 +22,6 @@ object SwiftCatalog {
     suspend fun searchSongs(query: String): List<Track> =
         SwiftBridge.call("youtube.searchSongs", "query" to query).toArray().objects().map { it.toTrack() }
 
-    suspend fun search(query: String): List<Track> =
-        SwiftBridge.youtubeSearch(query).objects().map { it.toTrack() }
-
-    suspend fun searchArtists(query: String): List<MusicArtist> =
-        SwiftBridge.call("youtube.searchArtists", "query" to query).toArray().objects().map {
-            MusicArtist(it.getString("id"), it.optString("name"), it.str("thumbnailURL"), it.str("subscriberCount"))
-        }
-
-    suspend fun searchPlaylists(query: String): List<MusicPlaylist> =
-        SwiftBridge.call("youtube.searchPlaylists", "query" to query).toArray().objects().map {
-            MusicPlaylist(it.getString("id"), it.optString("title"), it.str("author"), it.str("thumbnailURL"))
-        }
-
     suspend fun suggestions(query: String): List<String> =
         SwiftBridge.call("youtube.suggestions", "query" to query).toArray().let { a -> (0 until a.length()).map { a.getString(it) } }
 
