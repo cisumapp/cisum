@@ -178,6 +178,7 @@ private struct SettingsStackLayout: View {
                         }
                     }
                 }
+                Section {} footer: { VersionStamp() }
             }
         }
         .modifier(SettingsSurface())
@@ -188,6 +189,20 @@ private struct SettingsStackLayout: View {
         #if os(iOS)
         .searchable(text: context.searchText, prompt: "Search Settings")
         #endif
+    }
+}
+
+/// "cisum v2.1 (10)": the app's version and build, quiet at the foot of Settings.
+private struct VersionStamp: View {
+    var body: some View {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        Text("cisum v\(version) (\(build))")
+            .font(.footnote)
+            .foregroundStyle(.tertiary)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
     }
 }
 
