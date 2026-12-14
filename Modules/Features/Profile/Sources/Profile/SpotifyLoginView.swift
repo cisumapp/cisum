@@ -1,11 +1,13 @@
 import Authentication
 import SwiftUI
+import Utilities
 #if canImport(SpotifySDK)
 import SpotifySDK
 
 public struct SpotifyLoginView: View {
     @Bindable var coordinator: SpotifySessionCoordinator
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismissLoginWindow) private var dismissLoginWindow
 
     public init(coordinator: SpotifySessionCoordinator) {
         self.coordinator = coordinator
@@ -18,7 +20,7 @@ public struct SpotifyLoginView: View {
                     mode: coordinator.pendingMode,
                     onTokensExtracted: { tokens in
                         coordinator.completeSession(tokens: tokens)
-                        dismiss()
+                        close()
                     }
                 )
                 .ignoresSafeArea(edges: .bottom)
@@ -38,7 +40,7 @@ public struct SpotifyLoginView: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") {
                     coordinator.cancelSessionSetup()
-                    dismiss()
+                    close()
                 }
             }
         }
@@ -47,6 +49,10 @@ public struct SpotifyLoginView: View {
                 coordinator.beginSession(mode: .authenticated)
             }
         }
+    }
+
+    private func close() {
+        if let dismissLoginWindow { dismissLoginWindow() } else { dismiss() }
     }
 }
 #endif

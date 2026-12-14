@@ -59,3 +59,16 @@ public extension View {
         environment(\.router, router)
     }
 }
+
+private struct DismissLoginWindowKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> Void)? = nil
+}
+
+public extension EnvironmentValues {
+    /// Set when a login page is shown in its own macOS window; closes that window. `nil` on iOS,
+    /// where the login page is pushed onto the navigation stack and `dismiss` is enough.
+    var dismissLoginWindow: (@MainActor () -> Void)? {
+        get { self[DismissLoginWindowKey.self] }
+        set { self[DismissLoginWindowKey.self] = newValue }
+    }
+}

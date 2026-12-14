@@ -9,6 +9,8 @@ public final class AppRouter: Router {
     public var onPush: ((AppRoute) -> Void)?
     public var onPop: (() -> Void)?
     public var onPopToRoot: (() -> Void)?
+    /// macOS only: shows the sign-in pages in their own window instead of pushing them.
+    public var onOpenWindow: ((AppRoute) -> Void)?
 
     public init() {}
 
@@ -20,7 +22,9 @@ public final class AppRouter: Router {
             onTabSwitch?(.library)
         case .search:
             onTabSwitch?(.search)
-        case .profile, .settings, .plugins, .playlist, .artist, .album, .login, .spotifyLogin, .youtubeLogin,
+        case .spotifyLogin, .youtubeLogin:
+            if let onOpenWindow { onOpenWindow(route) } else { onPush?(route) }
+        case .profile, .settings, .plugins, .playlist, .artist, .album, .login,
              .librarySongs, .libraryAlbums, .libraryArtists, .libraryPlaylists, .libraryAlbum, .libraryArtist,
              .equalizer:
             onPush?(route)

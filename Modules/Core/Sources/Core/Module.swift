@@ -263,16 +263,7 @@ public final class cisumModule {
     }
 
     public var youtubeLoginView: some View {
-        YouTubeOAuthDeviceFlowView { [weak appRouter] _ in
-            Task { @MainActor in
-                _ = await YouTube.shared.ensureAccessToken()
-                appRouter?.pop()
-            }
-        } onCancel: { [weak appRouter] in
-            Task { @MainActor in
-                appRouter?.pop()
-            }
-        }
+        YouTubeLoginHost(router: appRouter)
     }
 
     public func playlistDetailView(for id: String) -> some View {
@@ -477,6 +468,10 @@ public final class cisumModule {
                 viewModel: container.searchServices.searchViewModel
             )
         )
+
+        #if os(macOS)
+        appRouter.onOpenWindow = { [weak self] route in self?.showLoginWindow(route) }
+        #endif
     }
 }
 
@@ -528,5 +523,26 @@ private struct CisumEnvironment: ViewModifier {
             // without this it saw the no-op default router and could not open an artist page.
             .usingRouter(module.router)
             .cisumTextStyles()
+    }
+}
+
+/// Hosts the YouTube device-code page. Closes its own window on macOS, pops the stack on iOS.
+private struct YouTubeLoginHost: View {
+    let router: AppRouter
+    @Environment(\.dismissLoginWindow) private var dismissLoginWindow
+
+    var body: some View {
+        YouTubeOAuthDeviceFlowView { _ in
+            Task { @MainActor in
+                _ = await YouTube.shared.ensureAccessToken()
+                close()
+            }
+        } onCancel: {
+            Task { @MainActor in close() }
+        }
+    }
+
+    @MainActor private func close() {
+        if let dismissLoginWindow { dismissLoginWindow() } else { router.pop() }
     }
 }
