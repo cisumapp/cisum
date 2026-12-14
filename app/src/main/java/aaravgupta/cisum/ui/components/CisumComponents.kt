@@ -169,13 +169,9 @@ fun TrackCard(
             .padding((8 * s).dp)
     ) {
         // The record, rotated 180° and pinned top-trailing so it slides out from under the sleeve.
-        Box(Modifier.align(Alignment.TopEnd).size(side).rotate(180f)) {
-            // Black masked by the grooves, then the grooves over it: a dark record, as on iOS.
-            Image(painterResource(R.drawable.vinyl_grooves), null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(Color.Black, BlendMode.SrcIn))
-            Image(painterResource(R.drawable.vinyl_grooves), null, Modifier.fillMaxSize())
-            Image(painterResource(R.drawable.vinyl_overlay), null, Modifier.fillMaxSize())
-            Image(painterResource(R.drawable.vinyl_center), null, Modifier.fillMaxSize())
-        }
+        // One 384 px image baked from the player's four layers (black masked by the grooves, the
+        // grooves, overlay, label): four ~1800 px textures a card made Home scrolling drop frames.
+        Image(painterResource(R.drawable.vinyl_card), null, Modifier.align(Alignment.TopEnd).size(side).rotate(180f))
         Column(Modifier.width((160 * s).dp)) {
             ArtworkImage(
                 artworkUrl,
