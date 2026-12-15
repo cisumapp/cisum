@@ -62,11 +62,10 @@ fun DetailActionButton(icon: ImageVector, label: String?, modifier: Modifier = M
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val alpha by animateFloatAsState(if (pressed) 0.88f else 1f, IOSMotion.easeOut(0.15), label = "detailAction")
+    GlassSurface(modifier.graphicsLayer { this.alpha = alpha }, CircleShape) {
     Row(
-        modifier
-            .graphicsLayer { this.alpha = alpha }
+        Modifier
             .clip(CircleShape)
-            .background(c.bg.copy(alpha = 0.85f))
             .clickable(interaction, null, onClick = onClick)
             .padding(horizontal = 8.dp)
             .padding(vertical = 10.dp, horizontal = if (label == null) 10.dp else 12.dp),
@@ -75,6 +74,7 @@ fun DetailActionButton(icon: ImageVector, label: String?, modifier: Modifier = M
     ) {
         Icon(icon, label, tint = c.primaryText, modifier = Modifier.size(18.dp))
         if (label != null) Text(label, style = IOSFont.subheadline, fontWeight = FontWeight.SemiBold, color = c.primaryText)
+    }
     }
 }
 

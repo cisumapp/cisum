@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -157,6 +158,9 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
 
     // The pages are recorded into this layer, and the floating controls drawn over them sample it.
     val glassBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+    val barScroll = remember { aaravgupta.cisum.ui.components.TabBarScrollVisibility() }
+    // iOS shows the bar again on every tab change.
+    LaunchedEffect(route) { barScroll.visible = true }
     Box(modifier.fillMaxSize().background(Color.Black)) {
         Box(
             Modifier
@@ -165,6 +169,8 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 .graphicsLayer()
                 .background(c.bg)
                 .layerBackdrop(glassBackdrop)
+                // Every page's scroll passes here, so the bar hides on all of them.
+                .nestedScroll(barScroll)
         ) {
             androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalCardOverlay provides cardOverlay) {
             NavHost(nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize()) {
@@ -218,6 +224,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 onSelect = { go(pillTabs[it].destination) },
                 onSearch = { go(cisumDestination.Search) },
                 onCloseSearch = { searchViewModel.clear(); go(pillTabs.first { it.destination.route == lastPillTab }.destination) },
+                barVisible = barScroll.visible,
                 accessory = nowPlaying?.let { track ->
                     {
                         aaravgupta.cisum.ui.components.MiniPlayer(

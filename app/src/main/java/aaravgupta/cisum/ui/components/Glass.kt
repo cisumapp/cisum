@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
@@ -51,39 +53,62 @@ val GlassCapsule: Shape = Capsule()
  * page colour, and the lens needs API 33. `--ez glass false` switches it off for A/B.
  */
 @Composable
-fun GlassSurface(modifier: Modifier = Modifier, shape: Shape = GlassCapsule, content: @Composable () -> Unit) {
-    val backdrop = LocalGlassBackdrop.current
+fun GlassSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = GlassCapsule,
+    /** Over the glass in place of the white lift: the player's pills pass their own faint white. */
+    tint: Color? = null,
+    /** iOS's `.clear` variant: the lifted lens, no body tint, a stronger bend. */
+    clear: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val dark = Cisum.colors.isDark
+    val backdrop = LocalGlassBackdrop.current
     if (backdrop == null || !glassActive()) {
-        Box(modifier.shadow(8.dp, shape).background(if (dark) Color(0xFF26262C) else Cisum.colors.elevatedSurface, shape)) { content() }
+        Box(modifier.shadow(8.dp, shape).background(tint ?: if (dark) Color(0xFF26262C) else Cisum.colors.elevatedSurface, shape)) { content() }
         return
     }
-    Box(
-        modifier
-            .drawBehind { outerLine(shape.createOutline(size, layoutDirection, this), dark) }
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { shape },
-                effects = {
-                    colorControls(brightness = 0f, contrast = 1f, saturation = 1.8f)
-                    blur(4.dp.toPx())
-                    lens(refractionHeight = 12.dp.toPx(), refractionAmount = 16.dp.toPx(), depthEffect = true)
-                },
-                highlight = null,
-                shadow = null,
-                onDrawSurface = {
-                    if (dark) drawRect(Color.White.copy(alpha = 0.08f), blendMode = BlendMode.Plus)
-                    else drawRect(Color.White.copy(alpha = 0.45f))
-                    innerRim(shape.createOutline(size, layoutDirection, this), dark)
-                },
+    // The glass is a layer behind the content, not a clip around it, so a lens that lifts past
+    // the bar's edge (the selection, pressed) still draws whole.
+    Box(modifier) {
+        Box(Modifier.matchParentSize().cisumGlass(backdrop, shape, dark, tint, clear))
+        content()
+    }
+}
+
+/**
+ * cisum's glass: BitChord's body (8 dp blur, 1.5 saturation, 24 dp edge lens, a 40% #FAFAFA /
+ * #121212 wash, default rim and shadow) with CisumGlass.swift's clear lens for the pressed
+ * selection (lighter blur, a stronger bend, only a faint white over it).
+ */
+private fun Modifier.cisumGlass(backdrop: LayerBackdrop, shape: Shape, dark: Boolean, tint: Color?, clear: Boolean): Modifier {
+    // The lens only takes corner-based shapes; the continuous capsule becomes a 50% round rect.
+    val glassShape = shape as? androidx.compose.foundation.shape.CornerBasedShape
+        ?: androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)
+    val wash = tint ?: if (clear) Color.White.copy(alpha = 0.08f)
+        else (if (dark) Color(0xFF121212) else Color(0xFFFAFAFA)).copy(alpha = 0.4f)
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { glassShape },
+        effects = {
+            colorControls(saturation = 1.5f)
+            blur((if (clear) 4 else 8).dp.toPx())
+            lens(
+                refractionHeight = (if (clear) 26 else 24).dp.toPx(),
+                refractionAmount = 24.dp.toPx(),
+                depthEffect = true,
             )
-    ) { content() }
+        },
+        highlight = { Highlight.Default },
+        shadow = { Shadow.Default },
+        onDrawSurface = { drawRect(wash) },
+    )
 }
 
 /** Whether floating controls are drawing glass (not the Material fallback). */
 @Composable
 fun glassActive(): Boolean =
-    LocalGlassBackdrop.current != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && aaravgupta.cisum.perf.Perf.glassEnabled
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && aaravgupta.cisum.perf.Perf.glassEnabled
 
 /**
  * Vibrant (plus-lighter) glyphs for secondary content on dark glass: white at [alpha] added onto the
@@ -91,23 +116,3 @@ fun glassActive(): Boolean =
  * `graphicsLayer { blendMode = BlendMode.Plus }`.
  */
 fun vibrantInk(alpha: Float = 0.55f) = Color.White.copy(alpha = alpha)
-
-/** Dark line just outside the shape: 0.35 alpha over the curved ends, easing to 0.1 along the flat run. */
-private fun DrawScope.outerLine(outline: Outline, dark: Boolean) {
-    val end = (size.height / size.width).coerceAtMost(0.5f) // fraction of the width each curved end takes
-    val hi = Color.Black.copy(alpha = if (dark) 0.35f else 0.18f)
-    val lo = Color.Black.copy(alpha = if (dark) 0.10f else 0.05f)
-    val brush = Brush.horizontalGradient(0f to hi, end * 0.5f to hi, end to lo, 1f - end to lo, 1f - end * 0.5f to hi, 1f to hi)
-    // Centred on the edge: the glass covers the inner half, so only the outer half shows.
-    drawOutline(outline, brush, style = Stroke(1.5.dp.toPx()))
-}
-
-/** Rim and glow inside the edge, brightening the colour under them, then a faint white floor. */
-private fun DrawScope.innerRim(outline: Outline, dark: Boolean) {
-    clipPath(Path().apply { addOutline(outline) }) {
-        // Strokes centred on the edge and clipped to the shape: half of each width lands inside.
-        drawOutline(outline, Color(0.375f, 0.375f, 0.375f), style = Stroke(5.dp.toPx()), alpha = 0.3f, blendMode = BlendMode.ColorDodge)
-        drawOutline(outline, Color(0.583f, 0.583f, 0.583f), style = Stroke(1.5.dp.toPx()), alpha = 0.8f, blendMode = BlendMode.ColorDodge)
-        drawOutline(outline, Color.White.copy(alpha = if (dark) 0.06f else 0.3f), style = Stroke(1.5.dp.toPx()), blendMode = BlendMode.Plus)
-    }
-}

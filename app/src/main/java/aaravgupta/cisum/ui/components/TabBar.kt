@@ -9,7 +9,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -79,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import kotlinx.coroutines.launch
@@ -92,7 +96,7 @@ class TabItem(val title: String, val icon: ImageVector)
  */
 @Composable
 fun BarSurface(modifier: Modifier = Modifier, shape: Shape = GlassCapsule, content: @Composable () -> Unit) {
-    GlassSurface(modifier, shape, content)
+    GlassSurface(modifier, shape, content = content)
 }
 
 /**
@@ -118,12 +122,14 @@ fun TabBar(
     onCloseSearch: () -> Unit,
     accessory: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    /** iOSTabView's `tabBarVisibility`: scrolling down hides the bar; the accessory stays. */
+    barVisible: Boolean = true,
 ) {
     val c = Cisum.colors
     val s = layoutScale()
     val keyboard = searching && WindowInsets.isImeVisible
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val spring = IOSMotion.bouncy<androidx.compose.ui.unit.Dp>()
+    val spring = tabSpring<androidx.compose.ui.unit.Dp>()
 
     Column(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.ime)) {
         // ResponsiveLayout.AccessoryOffsets: 48 tall, 21 in from the sides (28 in Search), 8 above
@@ -135,9 +141,21 @@ fun TabBar(
         ) {
             val inset by animateDpAsState(if (searching) 28.dp else 21.dp, spring, label = "accessoryInset")
             val gap by animateDpAsState(if (searching) 18.dp else 8.dp, spring, label = "accessoryGap")
-            Box(Modifier.padding(horizontal = inset).padding(bottom = gap).height(48.dp)) { accessory?.invoke() }
+            // With the bar hidden the accessory drops to the screen's edge (AccessoryOffsets' hidden state).
+            val drop by animateDpAsState(
+                if (barVisible || searching) 0.dp else max(21.dp, navBottom + 8.dp),
+                spring(dampingRatio = 0.78f, stiffness = 273f), label = "accessoryDrop",
+            )
+            Box(Modifier.padding(horizontal = inset).padding(bottom = gap + drop).height(48.dp)) { accessory?.invoke() }
         }
 
+        // `.move(edge: .bottom).combined(with: .opacity)` on `.spring(response: 0.4, dampingFraction: 0.82)`.
+        val barSpring = spring<IntSize>(dampingRatio = 0.82f, stiffness = 247f)
+        AnimatedVisibility(
+            barVisible || searching,
+            enter = expandVertically(barSpring, Alignment.Top) + slideInVertically(spring(dampingRatio = 0.82f, stiffness = 247f)) { it } + fadeIn(spring(dampingRatio = 0.82f, stiffness = 247f)),
+            exit = shrinkVertically(barSpring, Alignment.Top) + slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 247f)) { it } + fadeOut(spring(dampingRatio = 0.82f, stiffness = 247f)),
+        ) {
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
@@ -190,20 +208,31 @@ fun TabBar(
                 }
             }
         }
+        }
     }
 }
 
-/** The pill's tabs over the selection lens; press to lift the lens, drag it across, let go to pick. */
+/** iOS26TabBar's `bouncyAnimation` before iOS 26: `.smooth(duration: 0.35, extraBounce: 0.185)`. */
+internal fun <T> tabSpring() = IOSMotion.smooth<T>(0.35, 0.185)
+
+/**
+ * iOS26TabBar's tabs over the selection lens. The lens follows the finger from the first pixel;
+ * pressed it lifts 1.2× into clear glass and squashes with the finger's speed (stretch 1 + 0.2 ×
+ * min(|v| / 1200, 1), on a 0.3 / 0.55 spring); the tab under it magnifies 1.15×. Let go and it
+ * springs to the tab it is over. At rest it is a faint capsule: white 10% dark, black 7.5% light.
+ */
 @Composable
 private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.ui.unit.Dp, itemH: androidx.compose.ui.unit.Dp, onSelect: (Int) -> Unit) {
     val c = Cisum.colors
-    val px = with(LocalDensity.current) { item.toPx() }
-    val vibrantTabs = Cisum.colors.isDark && glassActive()
+    val density = LocalDensity.current
+    val px = with(density) { item.toPx() }
     val lens = remember { Animatable(selected.coerceAtLeast(0) * px) }
+    val squash = remember { Animatable(0f) }
     var active by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(selected, px) { if (selected >= 0 && !active) lens.animateTo(selected * px, IOSMotion.bouncy()) }
-    val lift by animateFloatAsState(if (active) 1.2f else 1f, IOSMotion.bouncy(), label = "lift")
+    LaunchedEffect(selected, px) { if (selected >= 0 && !active) lens.animateTo(selected * px, tabSpring()) }
+    val lift by animateFloatAsState(if (active) 1.2f else 1f, tabSpring(), label = "lift")
+    val pressed by animateFloatAsState(if (active) 1f else 0f, tabSpring(), label = "pressed")
     val lensIndex = (lens.value / px).roundToInt()
 
     Box(
@@ -214,25 +243,30 @@ private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.u
                     val down = awaitFirstDown()
                     active = true
                     val start = lens.value
+                    val velocity = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    velocity.addPosition(down.uptimeMillis, down.position)
                     var moved = 0f
                     var pointer = down
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) { pointer = change; break }
+                        velocity.addPosition(change.uptimeMillis, change.position)
                         moved = change.position.x - down.position.x
-                        if (abs(moved) > viewConfiguration.touchSlop) {
-                            change.consume()
-                            scope.launch { lens.snapTo((start + moved).coerceIn(0f, (tabs.size - 1) * px)) }
-                        }
+                        if (abs(moved) > viewConfiguration.touchSlop) change.consume()
+                        // The lens is the finger: snapped, never animated, while it is down.
+                        val vx = with(density) { velocity.calculateVelocity().x.toDp().value }
+                        scope.launch { lens.snapTo((start + moved).coerceIn(0f, (tabs.size - 1) * px)) }
+                        scope.launch { squash.animateTo(kotlin.math.min(abs(vx) / 1200f, 1f), spring(dampingRatio = 0.55f, stiffness = 438f)) }
                         pointer = change
                     }
                     active = false
+                    scope.launch { squash.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 438f)) }
                     // A tap picks the tab under the finger; a scrub picks where the lens landed.
                     val landing = if (abs(moved) <= viewConfiguration.touchSlop) (pointer.position.x / px).toInt()
                     else (lens.value / px).roundToInt()
                     val index = landing.coerceIn(0, tabs.size - 1)
-                    scope.launch { lens.animateTo(index * px, IOSMotion.bouncy()) }
+                    scope.launch { lens.animateTo(index * px, tabSpring()) }
                     onSelect(index)
                 }
             }
@@ -241,30 +275,31 @@ private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.u
             Modifier
                 .offset { IntOffset(lens.value.roundToInt(), 0) }
                 .size(item, itemH)
-                .graphicsLayer { scaleX = lift; scaleY = lift; alpha = if (selected < 0 && !active) 0f else 1f }
-                // BitChord's selection (by eye, from its screenshots): a darker capsule inset 4 dp that
-                // darkens the glass (so a red bar gets a dark-red pill), with a faint ring inside its edge.
-                // Pressed: the clear lens, a brighter wash.
-                .padding(4.dp)
-                .clip(GlassCapsule)
-                .background(if (active) c.bg.copy(alpha = 0.7f) else Color.Black.copy(alpha = if (c.isDark) 0.45f else 0.10f))
-                .border(1.dp, Color.White.copy(alpha = if (c.isDark) 0.10f else 0.35f), GlassCapsule)
-        )
+                .graphicsLayer {
+                    val stretch = 1f + 0.2f * squash.value
+                    scaleX = lift * stretch
+                    scaleY = lift / stretch
+                    alpha = if (selected < 0 && !active) 0f else 1f
+                }
+        ) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer { alpha = 1f - pressed }
+                    .background(if (c.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.075f), GlassCapsule)
+            )
+            if (pressed > 0f) {
+                GlassSurface(Modifier.fillMaxSize().graphicsLayer { alpha = pressed }, GlassCapsule, clear = true) {}
+            }
+        }
         Row {
             tabs.forEachIndexed { i, tab ->
-                val magnify by animateFloatAsState(if (active && lensIndex == i) 1.15f else 1f, IOSMotion.bouncy(), label = "magnify")
-                // On dark glass the unselected tabs are vibrant: added onto the glass, taking its hue.
-                val vibrant = vibrantTabs && i != selected
+                val magnify by animateFloatAsState(if (active && lensIndex == i) 1.15f else 1f, tabSpring(), label = "magnify")
                 Column(
-                    Modifier.size(item, itemH).graphicsLayer {
-                        scaleX = magnify; scaleY = magnify
-                        if (vibrant) blendMode = androidx.compose.ui.graphics.BlendMode.Plus
-                    },
+                    Modifier.size(item, itemH).graphicsLayer { scaleX = magnify; scaleY = magnify },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 ) {
                     // Tokens, as Aesthetics: the selection is marked by the lens, not an accent.
-                    val tint = if (vibrant) vibrantInk() else if (i == selected) c.textPrimary else c.textSecondary
+                    val tint = if (i == selected) c.textPrimary else c.textSecondary
                     Icon(tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
                     Text(tab.title, style = IOSFont.caption2, color = tint, maxLines = 1)
                 }
@@ -374,4 +409,33 @@ private fun MiniButton(icon: ImageVector, label: String, enabled: Boolean, onCli
     ) {
         Icon(icon, label, tint = Cisum.colors.textPrimary, modifier = Modifier.size(26.dp))
     }
+}
+
+/**
+ * WindowScrollDirection.swift for Compose: every page's scroll passes through this, and 20 dp of
+ * travel one way hides (towards the end) or shows (towards the start) the bar; reaching the top
+ * always shows it.
+ */
+class TabBarScrollVisibility : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+    var visible by mutableStateOf(true)
+    private var travel = 0f
+
+    override fun onPostScroll(
+        consumed: androidx.compose.ui.geometry.Offset,
+        available: androidx.compose.ui.geometry.Offset,
+        source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+    ): androidx.compose.ui.geometry.Offset {
+        val dy = consumed.y
+        if (dy == 0f) {
+            // Content would not move further towards the start: we are at the top.
+            if (available.y > 0f) visible = true
+            return androidx.compose.ui.geometry.Offset.Zero
+        }
+        if ((dy < 0f) != (travel < 0f)) travel = 0f
+        travel += dy
+        if (travel < -THRESHOLD_PX) visible = false else if (travel > THRESHOLD_PX) visible = true
+        return androidx.compose.ui.geometry.Offset.Zero
+    }
+
+    private companion object { const val THRESHOLD_PX = 60f } // ponytail: ~20 dp at 3× density
 }

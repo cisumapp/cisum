@@ -79,21 +79,13 @@ fun ArtworkImage(url: String?, modifier: Modifier = Modifier, shape: Shape = Rou
 @Composable
 fun ProfileButton(imageUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Cisum.colors
-    Box(
-        modifier
-            .size(54.dp)
-            .shadow(10.dp, CircleShape, ambientColor = Color.Black.copy(0.25f), spotColor = Color.Black.copy(0.25f))
-            .background(c.elevatedSurface, CircleShape)
-            .border(3.dp, Color.White.copy(alpha = if (c.isDark) 0.18f else 0.7f), CircleShape)
-            .padding(4.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (imageUrl != null) {
-            AsyncImage(imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Icon(Icons.Filled.Person, null, tint = c.secondaryText, modifier = Modifier.size(28.dp))
+    GlassSurface(modifier.size(54.dp), CircleShape) {
+        Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            if (imageUrl != null) {
+                AsyncImage(imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                Icon(Icons.Filled.Person, null, tint = c.secondaryText, modifier = Modifier.size(28.dp))
+            }
         }
     }
 }

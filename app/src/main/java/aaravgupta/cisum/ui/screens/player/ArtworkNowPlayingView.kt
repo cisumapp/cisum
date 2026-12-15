@@ -1,11 +1,14 @@
 package aaravgupta.cisum.ui.screens.player
 
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import aaravgupta.cisum.service.PlaybackMode
 import aaravgupta.cisum.service.PlaybackModeStyle
 import androidx.compose.material.icons.filled.Shuffle
 import aaravgupta.cisum.data.settings.Appearance
 import aaravgupta.cisum.ui.components.IOSMotion
 import aaravgupta.cisum.ui.components.glassPress
+import aaravgupta.cisum.ui.components.GlassSurface
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -93,12 +96,17 @@ fun ArtworkNowPlayingView(
     val spring = IOSMotion.spring<Float>(0.42, 1.0)
     val show = { target: NowPlayingMode -> onToggleMode(target) }
 
+    // The pills refract the player's own cover, not the page under the player.
+    val coverBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        CoverHero(
-            url = track?.artworkUrl, showsCover = mode == NowPlayingMode.Artwork, ascii = appearance.asciiArtwork,
-            asciiCellHeight = appearance.asciiCellHeight, grain = appearance.coverGrain, speed = appearance.breatheSpeed,
-            animates = uiState.isPlaying,
-        )
+        Box(Modifier.fillMaxSize().background(Color.Black).layerBackdrop(coverBackdrop)) {
+            CoverHero(
+                url = track?.artworkUrl, showsCover = mode == NowPlayingMode.Artwork, ascii = appearance.asciiArtwork,
+                asciiCellHeight = appearance.asciiCellHeight, grain = appearance.coverGrain, speed = appearance.breatheSpeed,
+                animates = uiState.isPlaying,
+            )
+        }
+        androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalGlassBackdrop provides coverBackdrop) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(bottom = 8.dp)) {
             Box(Modifier.padding(top = 10.dp).size(40.dp, 5.dp).align(Alignment.CenterHorizontally).background(Color.White.copy(alpha = 0.4f), CircleShape))
 
@@ -136,7 +144,7 @@ fun ArtworkNowPlayingView(
 
             Row(Modifier.fillMaxWidth().padding(bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundPill(Icons.Default.FormatQuote, mode == NowPlayingMode.Lyrics, if (mode == NowPlayingMode.Lyrics) "Hide Lyrics" else "Lyrics") { show(NowPlayingMode.Lyrics) }
-                Box(Modifier.weight(1f).height(50.dp).background(Color.White.copy(alpha = 0.14f), CircleShape).clip50()) {
+                GlassSurface(Modifier.weight(1f).height(50.dp), CircleShape, tint = Color.White.copy(alpha = 0.14f)) {
                     if (mode == NowPlayingMode.Artwork) {
                         // actionPill(spacing: 30, padding: 26), or the tighter one when that does not fit.
                         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -185,6 +193,7 @@ fun ArtworkNowPlayingView(
                 }
             }
         }
+        }
     }
 }
 
@@ -192,11 +201,12 @@ fun ArtworkNowPlayingView(
 @Composable
 private fun RoundPill(icon: ImageVector, isOn: Boolean, label: String, onClick: () -> Unit) {
     val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Box(
-        Modifier.glassPress(press).size(50.dp).background(Color.White.copy(alpha = if (isOn) 0.35f else 0.14f), CircleShape).clip50()
-            .clickable(press, androidx.compose.material3.ripple(), onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(22.dp)) }
+    GlassSurface(Modifier.glassPress(press).size(50.dp), CircleShape, tint = Color.White.copy(alpha = if (isOn) 0.35f else 0.14f)) {
+        Box(
+            Modifier.fillMaxSize().clip50().clickable(press, androidx.compose.material3.ripple(), onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(22.dp)) }
+    }
 }
 
 @Composable
