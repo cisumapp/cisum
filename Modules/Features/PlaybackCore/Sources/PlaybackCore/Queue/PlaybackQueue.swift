@@ -115,6 +115,13 @@ public final class PlaybackQueue {
         replace(with: [ref])
     }
 
+    /// Puts `ref` right after the current entry, to play next. With nothing queued it becomes the queue.
+    public func insertNext(_ ref: PlayableRef) {
+        guard let position else { return replace(with: [ref]) }
+        entries.insert(ref, at: position + 1)
+        unshuffled.append(ref)
+    }
+
     public func append(_ refs: [PlayableRef]) {
         entries.append(contentsOf: refs)
         unshuffled.append(contentsOf: refs)

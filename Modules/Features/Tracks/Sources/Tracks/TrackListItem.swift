@@ -1,4 +1,5 @@
 import Aesthetics
+import Models
 import SwiftUI
 
 #if os(macOS)
@@ -131,17 +132,21 @@ public struct TrackListItem: View {
 }
 
 /// The "…" of a track row, as a real menu with a 44 pt target. Lay it over a `TrackListItem` made
-/// with `reservesMenuSpace`, trailing, so the row's own button does not take the tap.
+/// with `reservesMenuSpace`, trailing, so the row's own button does not take the tap; or use
+/// `.trackRowMenu(ref:)`, which does that and gives the row the same items on a long press.
+/// With a `ref` it leads with Play Next and Add to Queue.
 public struct TrackRowMenu<Items: View>: View {
+    let ref: PlayableRef?
     @ViewBuilder let items: Items
 
-    public init(@ViewBuilder items: () -> Items) {
+    public init(ref: PlayableRef? = nil, @ViewBuilder items: () -> Items) {
+        self.ref = ref
         self.items = items()
     }
 
     public var body: some View {
         Menu {
-            items
+            TrackRowMenuItems(ref: ref) { items }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.title2)
@@ -150,6 +155,42 @@ public struct TrackRowMenu<Items: View>: View {
                 .contentShape(.rect)
         }
         .accessibilityLabel("More")
+    }
+}
+
+/// Play Next and Add to Queue for `ref`, then the row's own items.
+struct TrackRowMenuItems<Items: View>: View {
+    let ref: PlayableRef?
+    @ViewBuilder let items: Items
+
+    @Environment(\.playbackCommands) private var playbackCommands
+
+    var body: some View {
+        if let ref, let playbackCommands {
+            Section {
+                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { playbackCommands.playNext(ref) }
+                Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { playbackCommands.addToQueue(ref) }
+            }
+        }
+        items
+    }
+}
+
+public extension View {
+    /// Lays a `TrackRowMenu` over the trailing edge of a row whose `TrackListItem` was made with
+    /// `reservesMenuSpace`, and gives the row the same items as its long-press menu.
+    func trackRowMenu<Items: View>(ref: PlayableRef?, @ViewBuilder items: () -> Items) -> some View {
+        let items = items()
+        return ZStack(alignment: .trailing) {
+            contextMenu { TrackRowMenuItems(ref: ref) { items } }
+            // The row's padding (8) plus the "…" slot's own (10).
+            TrackRowMenu(ref: ref) { items }
+                .padding(.trailing, 18)
+        }
+    }
+
+    func trackRowMenu(ref: PlayableRef?) -> some View {
+        trackRowMenu(ref: ref) { EmptyView() }
     }
 }
 

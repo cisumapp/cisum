@@ -11,6 +11,7 @@ import Models
 import Playlists
 import SwiftData
 import SwiftUI
+import Tracks
 import Utilities
 
 // MARK: - Entry point
@@ -406,19 +407,24 @@ struct LibrarySongList<Header: View>: View {
             .libraryRow()
 
             ForEach(Array(songs.enumerated()), id: \.element.id) { offset, song in
-                MediaSongRow(
-                    title: song.title,
-                    subtitle: [showsArtwork ? song.artist : nil, song.album]
-                        .compactMap { $0?.isEmpty == false ? $0 : nil }
-                        .joined(separator: " • "),
-                    duration: song.item.durationSeconds.map(Self.duration),
-                    artworkURL: song.artworkURL,
-                    isExplicit: song.isExplicit,
-                    onPlay: { play(from: offset, shuffled: false) }
-                )
+                // The app's song row, as on album, artist and playlist pages.
+                Button { play(from: offset, shuffled: false) } label: {
+                    TrackListItem(
+                        trackName: song.title,
+                        artistName: [showsArtwork ? song.artist : nil, song.album]
+                            .compactMap { $0?.isEmpty == false ? $0 : nil }
+                            .joined(separator: " • "),
+                        duration: song.item.durationSeconds.map(Self.duration) ?? "",
+                        artworkURL: song.artworkURL,
+                        isExplicit: song.isExplicit,
+                        reservesMenuSpace: true
+                    )
+                }
+                .buttonStyle(.cisumPlain)
+                .trackRowMenu(ref: song.item.playableRef(preferring: preferredSourceIDs))
                 .libraryRow()
                 #if os(iOS)
-                .listRowInsets(EdgeInsets(top: 2, leading: 12, bottom: 2, trailing: 12))
+                .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
                 #endif
             }
         }

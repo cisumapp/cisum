@@ -109,6 +109,8 @@ struct ArtistCatalogSongs: View {
     let tracks: [CatalogTrack]
     let onPlay: (Int) -> Void
 
+    @Environment(\.preferredSourceIDs) private var preferredSourceIDs
+
     var body: some View {
         VStack(alignment: .leading) {
             ArtistSectionHeader(title: "Top Songs")
@@ -123,10 +125,14 @@ struct ArtistCatalogSongs: View {
                         artistName: track.album.map { "\(track.artist) • \($0)" } ?? track.artist,
                         duration: track.durationSeconds.map { String(format: "%d:%02d", Int($0) / 60, Int($0) % 60) } ?? "",
                         artworkURL: track.artworkURL,
-                        isExplicit: track.isExplicit
+                        isExplicit: track.isExplicit,
+                        reservesMenuSpace: true
                     )
                 }
                 .buttonStyle(.cisumPlain)
+                // The same ref ArtistView queues for this row.
+                .trackRowMenu(ref: PlaylistItem(remote: track.incoming, playlistID: "artist", sortIndex: index)
+                    .playableRef(preferring: preferredSourceIDs))
 
                 Divider()
                     .padding(.horizontal)

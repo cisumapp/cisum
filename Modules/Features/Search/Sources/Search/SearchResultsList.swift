@@ -270,7 +270,7 @@ struct SearchResultsList: View {
 
                 VStack(spacing: 0) {
                     ForEach(songs.prefix(3)) { item in
-                        SearchSongRow(song: SearchSong.result(item).track) { onRowSelection(item) }
+                        SearchSongRow(song: SearchSong.result(item).track, ref: item.playableRef) { onRowSelection(item) }
                     }
                 }
                 .frame(width: 380)
@@ -301,7 +301,7 @@ struct SearchResultsList: View {
     private func songGrid(_ rows: [SearchSong]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 24)], alignment: .leading, spacing: 0) {
             ForEach(rows) { row in
-                SearchSongRow(song: row.track) { play(row, in: rows) }
+                SearchSongRow(song: row.track, ref: row.ref(preferring: preferredSourceIDs)) { play(row, in: rows) }
             }
         }
         // A row carries about 8 pt of padding of its own; this lines its artwork up with the title above.
@@ -339,7 +339,7 @@ struct SearchResultsList: View {
     private func songRows(_ rows: [SearchSong]) -> some View {
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                SearchSongRow(song: row.track) {
+                SearchSongRow(song: row.track, ref: row.ref(preferring: preferredSourceIDs)) {
                     play(row, in: rows)
                 }
             }
@@ -432,6 +432,13 @@ enum SearchSong: Identifiable {
         }
     }
 
+    func ref(preferring preferred: [String]) -> PlayableRef? {
+        switch self {
+        case let .result(item): item.playableRef
+        case let .library(song): song.item.playableRef(preferring: preferred)
+        }
+    }
+
     var track: SavableTrack {
         switch self {
         case let .result(item):
@@ -474,6 +481,7 @@ enum SearchSong: Identifiable {
 /// A song row: the Tracks module's `TrackListItem`, with Save and Add to Playlist in its context menu.
 struct SearchSongRow: View {
     let song: SavableTrack
+    var ref: PlayableRef?
     let onPlay: () -> Void
 
     @Environment(\.savedLibrary) private var savedLibrary
@@ -487,11 +495,12 @@ struct SearchSongRow: View {
                 artistName: song.album.map { "\(song.artist) • \($0)" } ?? song.artist,
                 duration: song.durationSeconds.map { String(format: "%d:%02d", Int($0) / 60, Int($0) % 60) } ?? "",
                 artworkURL: song.artworkURL,
-                isExplicit: song.isExplicit
+                isExplicit: song.isExplicit,
+                reservesMenuSpace: true
             )
         }
         .buttonStyle(.cisumPlain)
-        .contextMenu {
+        .trackRowMenu(ref: ref) {
             Button(isSaved ? "Remove from Saved" : "Save", systemImage: isSaved ? "star.slash" : "star") {
                 Task { isSaved = await savedLibrary?.toggleSaved(song) ?? isSaved }
             }

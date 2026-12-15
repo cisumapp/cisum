@@ -96,10 +96,12 @@ public struct AlbumCard: View {
                                         artistName: song.primaryArtistName ?? album.primaryArtistName ?? "",
                                         duration: formatDuration(song.durationSeconds),
                                         artworkURL: (song.artworkURLString ?? album.artworkURLString).flatMap { URL(string: $0) },
-                                        isExplicit: song.isExplicit
+                                        isExplicit: song.isExplicit,
+                                        reservesMenuSpace: true
                                     )
                                 }
                                 .buttonStyle(.cisumPlain)
+                                .trackRowMenu(ref: song.playableRef(preferring: preferredSourceIDs))
 
                                 Divider()
                                     .padding(.horizontal)
@@ -214,10 +216,12 @@ private struct RemoteAlbumTrackList: View {
                                 // Album tracks from YouTube Music come with an empty artist.
                                 artistName: track.artistName.flatMap { $0.isEmpty ? nil : $0 } ?? album.primaryArtistName ?? "",
                                 duration: track.durationSeconds.map { String(format: "%d:%02d", Int($0) / 60, Int($0) % 60) } ?? "",
-                                artworkURL: (track.artworkURLString ?? album.artworkURLString).flatMap { URL(string: $0) }
+                                artworkURL: (track.artworkURLString ?? album.artworkURLString).flatMap { URL(string: $0) },
+                                reservesMenuSpace: true
                             )
                         }
                         .buttonStyle(.cisumPlain)
+                        .trackRowMenu(ref: track.playableRef(preferring: preferredSourceIDs))
 
                         Divider()
                             .padding(.horizontal)

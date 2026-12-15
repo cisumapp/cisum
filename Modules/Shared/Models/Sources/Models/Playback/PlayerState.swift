@@ -181,6 +181,12 @@ public protocol PlaybackCommands: AnyObject, Sendable {
 
     func setQueue(_ refs: [PlayableRef], startIndex: Int, shuffled: Bool)
 
+    /// Queues `ref` right after the current song; plays it if nothing is playing.
+    func playNext(_ ref: PlayableRef)
+
+    /// Queues `ref` at the end; plays it if nothing is playing.
+    func addToQueue(_ ref: PlayableRef)
+
     /// Makes the queue just set a mixed playlist: its stored transition recipes (opaque to the
     /// caller, PlaybackCore owns the format) and where to save new ones. Call right after
     /// `setQueue`; any later `setQueue` or `load` that replaces the queue ends the mix.

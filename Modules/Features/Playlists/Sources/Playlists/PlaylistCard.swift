@@ -266,28 +266,22 @@ struct PlaylistTrackListView: View {
                     .padding(.bottom, 8)
 
                 ForEach(tracks, id: \.itemKey) { track in
-                    ZStack(alignment: .trailing) {
-                        Button {
-                            Task {
-                                let index = tracks.firstIndex(where: { $0.itemKey == track.itemKey }) ?? 0
-                                await playPlaylist(startingAt: index)
-                            }
-                        } label: {
-                            TrackListItem(
-                                trackName: track.title,
-                                artistName: track.artistName ?? "",
-                                duration: formatDuration(track.durationSeconds),
-                                artworkURL: track.artworkURLString.flatMap { URL(string: $0) },
-                                reservesMenuSpace: true
-                            )
+                    Button {
+                        Task {
+                            let index = tracks.firstIndex(where: { $0.itemKey == track.itemKey }) ?? 0
+                            await playPlaylist(startingAt: index)
                         }
-                        .buttonStyle(.cisumPlain)
-                        .contextMenu { trackMenu(for: track) }
-
-                        // The row's padding (8) plus the "…" slot's own (10).
-                        TrackRowMenu { trackMenu(for: track) }
-                            .padding(.trailing, 18)
+                    } label: {
+                        TrackListItem(
+                            trackName: track.title,
+                            artistName: track.artistName ?? "",
+                            duration: formatDuration(track.durationSeconds),
+                            artworkURL: track.artworkURLString.flatMap { URL(string: $0) },
+                            reservesMenuSpace: true
+                        )
                     }
+                    .buttonStyle(.cisumPlain)
+                    .trackRowMenu(ref: track.playableRef(preferring: preferredSourceIDs)) { trackMenu(for: track) }
 
                     Divider()
                         .padding(.horizontal)

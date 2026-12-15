@@ -177,6 +177,18 @@ public final class PlayerViewModel: PlaybackCommands {
         start(current)
     }
 
+    public func playNext(_ ref: PlayableRef) {
+        guard queue.current != nil else { return load(ref, preserveQueue: false) }
+        queue.insertNext(ref)
+        updateSkipAvailability()
+    }
+
+    public func addToQueue(_ ref: PlayableRef) {
+        guard queue.current != nil else { return load(ref, preserveQueue: false) }
+        queue.append([ref])
+        updateSkipAvailability()
+    }
+
     /// The mixed playlist being played, if any: its stored recipes and where new ones are saved.
     @ObservationIgnored private var mixSession: MixSession?
 

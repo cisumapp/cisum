@@ -340,22 +340,23 @@ private struct DiscoverChartRow: View {
                 TrackListItem(
                     trackName: item.title,
                     artistName: item.subtitle,
-                    artworkURL: item.thumbnailURL
+                    artworkURL: item.thumbnailURL,
+                    reservesMenuSpace: ref != nil
                 )
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.cisumPlain)
+        .trackRowMenu(ref: ref)
+    }
+
+    private var ref: PlayableRef? {
+        guard item.type == .song || item.type == .video else { return nil }
+        return .youtubeMusic(videoID: item.id, title: item.title, artist: item.subtitle, artworkURL: item.thumbnailURL)
     }
 
     private func playItem(_ item: YouTubeChartItem) {
-        if item.type == .song || item.type == .video {
-            let ref = PlayableRef.youtubeMusic(
-                videoID: item.id,
-                title: item.title,
-                artist: item.subtitle,
-                artworkURL: item.thumbnailURL
-            )
+        if let ref {
             playbackCommands?.load(ref, preserveQueue: false)
             playerPresentationController.expand()
         } else if item.type == .artist {

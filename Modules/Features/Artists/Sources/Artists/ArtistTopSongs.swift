@@ -16,6 +16,7 @@ struct ArtistTopSongs: View {
     let onPlayTrack: (Int) -> Void
 
     @Query private var topTracks: [Song]
+    @Environment(\.preferredSourceIDs) private var preferredSourceIDs
 
     init(artist: Artist, onPlayTrack: @escaping (Int) -> Void) {
         self.artist = artist
@@ -47,10 +48,12 @@ struct ArtistTopSongs: View {
                             artistName: track.primaryArtistName ?? artist.displayName,
                             duration: formatDuration(track.durationSeconds),
                             artworkURL: (track.artworkURLString ?? artist.artworkURLString).flatMap { URL(string: $0) },
-                            isExplicit: track.isExplicit
+                            isExplicit: track.isExplicit,
+                            reservesMenuSpace: true
                         )
                     }
                     .buttonStyle(.cisumPlain)
+                    .trackRowMenu(ref: track.playableRef(preferring: preferredSourceIDs))
 
                     Divider()
                         .padding(.horizontal)
