@@ -13,6 +13,11 @@ import Caching
 import Catalog
 import ClerkKit
 import Foundation
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 import Library
 import LyricsKit
 import Models
@@ -35,6 +40,12 @@ private let lifecycleSP = CisumSignpost.lifecycle
 
 @MainActor
 enum AppBootstrap {
+    #if os(macOS)
+    static let didBecomeActive = NSApplication.didBecomeActiveNotification
+    #else
+    static let didBecomeActive = UIApplication.didBecomeActiveNotification
+    #endif
+
     nonisolated static let spotifyRefreshTaskID = "studio.cisum.spotify.refresh"
     nonisolated static let catalogRefreshTaskID = "studio.cisum.catalog.refresh"
 
@@ -454,6 +465,12 @@ enum AppBootstrap {
             await importDownloadManager.resumePendingJobs()
             await importDownloadManager.syncSpotifyLikedSongs()
             await importDownloadManager.syncAutoUpdatingPlaylists()
+            // A music app stays alive in the background for days, so launch alone would rarely refresh
+            // Daylist and the Daily Mixes. Coming back to the foreground re-checks (both are interval-gated).
+            for await _ in NotificationCenter.default.notifications(named: Self.didBecomeActive) {
+                await importDownloadManager.syncSpotifyLikedSongs()
+                await importDownloadManager.syncAutoUpdatingPlaylists()
+            }
         }
 
         let libraryServices = LibraryServices(

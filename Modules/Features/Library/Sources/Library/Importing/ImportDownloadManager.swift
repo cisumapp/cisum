@@ -36,6 +36,7 @@ public actor ImportDownloadManager {
     private var tasks: [String: Task<Void, Never>] = [:]
     private var cancelled: Set<String> = []
     private var waiters: [String: [CheckedContinuation<String?, Never>]] = [:]
+    private var isSyncingAutoPlaylists = false
 
     public nonisolated let completions: AsyncStream<ImportCompletionEvent>
     private nonisolated let continuation: AsyncStream<ImportCompletionEvent>.Continuation
@@ -156,17 +157,24 @@ public actor ImportDownloadManager {
     /// Re-imports the playlists Spotify rewrites on its own (Daylist, Discover Weekly, Release Radar,
     /// Daily Mixes: Spotify-made, ids start `37i9dQZ`) so a saved copy does not stay frozen. Each
     /// finished import also saves a dated version for the playlist's calendar.
-    public func syncAutoUpdatingPlaylists(minimumInterval: TimeInterval = 6 * 3600) async {
+    /// Runs at launch and each time the app comes to the foreground. The interval is only stamped once
+    /// every playlist refreshed, so a failed attempt (no network, Spotify timing out) retries next time.
+    public func syncAutoUpdatingPlaylists(minimumInterval: TimeInterval = 3600) async {
+        guard !isSyncingAutoPlaylists else { return }
         let defaults = UserDefaults.standard
         let lastKey = "streaming.spotify.auto_playlists_last_sync"
         let now = Date().timeIntervalSince1970
         guard now - defaults.double(forKey: lastKey) >= minimumInterval else { return }
+        isSyncingAutoPlaylists = true
+        defer { isSyncingAutoPlaylists = false }
         guard let service = services[.spotify], await service.isAuthorized() else { return }
         let refs = await playlistLibraryStore.spotifyMadePlaylists().map { ImportablePlaylistRef(id: $0.id, title: $0.title) }
-        defaults.set(now, forKey: lastKey)
-        guard !refs.isEmpty else { return }
         PerfLog.info("ImportDownloadManager: refreshing \(refs.count) Spotify auto-updating playlist(s)")
-        await enqueue(provider: .spotify, playlistRefs: refs)
+        var allRefreshed = true
+        for ref in refs {
+            if await importAndWait(provider: .spotify, playlistRef: ref) == nil { allRefreshed = false }
+        }
+        if allRefreshed { defaults.set(now, forKey: lastKey) }
     }
 
     // MARK: - Scheduler
