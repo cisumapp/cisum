@@ -83,9 +83,10 @@ private func createGradientImage(maskHeight: CGFloat, fromTop: Bool) async -> UI
 
     return await Task.detached(priority: .userInitiated) {
         autoreleasepool {
+            // Only as tall as the blurred band: the view is that tall too (see VariableBlurModifier).
             let screenSize = CGSize(
                 width: screen.width,
-                height: screen.height
+                height: fromTop ? safeAreaTop + maskHeight : screen.height
             )
 
             let format = UIGraphicsImageRendererFormat()
@@ -97,7 +98,7 @@ private func createGradientImage(maskHeight: CGFloat, fromTop: Bool) async -> UI
                 let colorSpace = CGColorSpaceCreateDeviceGray()
 
                 let locations: [CGFloat] = if fromTop {
-                    [0.0, safeAreaTop / screenSize.height, (maskHeight + safeAreaTop) / screenSize.height, 1.0]
+                    [0.0, safeAreaTop / screenSize.height, 1.0, 1.0]
                 } else {
                     [0.0, (screenSize.height - maskHeight - safeAreaBottom) / screenSize.height, (screenSize.height - safeAreaBottom) / screenSize.height, 1.0]
                 }
@@ -142,16 +143,18 @@ struct VariableBlurModifier: ViewModifier {
             .onDisappear {
                 removeAccessibilityObserver()
             }
-            .overlay(
-                Group {
-                    if !isReduceTransparencyEnabled {
-                        NavigationBarVariableBlurView(radius: radius, maskHeight: maskHeight, fromTop: fromTop)
-                            .opacity(opacity)
-                            .ignoresSafeArea()
-                            .allowsHitTesting(false)
-                    }
+            // Sized to the blurred band only. Spread over the whole page, the effect view re-renders
+            // everything under it at a lower resolution, even where the blur is zero, and all the
+            // page's text came out soft.
+            .overlay(alignment: fromTop ? .top : .bottom) {
+                if !isReduceTransparencyEnabled {
+                    NavigationBarVariableBlurView(radius: radius, maskHeight: maskHeight, fromTop: fromTop)
+                        .frame(height: fromTop ? maskHeight : nil)
+                        .opacity(opacity)
+                        .ignoresSafeArea(edges: fromTop ? .top : .all)
+                        .allowsHitTesting(false)
                 }
-            )
+            }
     }
 
     // MARK: - Private Methods
