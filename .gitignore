@@ -51,3 +51,9 @@ docs/*
 !docs/screenshots/
 !docs/PROTECTED.md
 /graphify-out
+/brag-output
+
+# Per-user Xcode state and local tooling
+xcuserdata/
+/.claude/
+bugreport-*.zip
