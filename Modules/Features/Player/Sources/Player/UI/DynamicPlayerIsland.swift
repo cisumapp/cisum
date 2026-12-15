@@ -76,9 +76,18 @@ public struct DynamicPlayerIsland: View {
 }
 
 fileprivate extension DynamicPlayerIsland {
+    /// The artwork leaves while the player is open so the iOS 17/18 overlay's hero can take it. On
+    /// iOS 26.x the player is a UIKit zoom out of this very view (Core's `AccessoryZoom`), so
+    /// removing it mid-zoom made it vanish and pop back; there it stays. iOS 27 is unchanged.
+    var hidesArtworkWhenExpanded: Bool {
+        if #available(iOS 27.0, *) { return true }
+        if #available(iOS 26.0, *) { return false }
+        return true
+    }
+
     var artwork: some View {
         ZStack {
-            if !isPlayerExpanded {
+            if !(isPlayerExpanded && hidesArtworkWhenExpanded) {
                 KFImage(playerViewModel.currentImageURL)
                     .downsampling(size: CGSize(width: 80, height: 80))
                     .resizable()
