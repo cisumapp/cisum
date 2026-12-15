@@ -70,7 +70,6 @@ private struct WindowScrollObserver: UIViewRepresentable {
         private weak var window: UIWindow?
         private weak var scrollView: UIScrollView?
         private var anchorY: CGFloat = 0
-        private var lastReported: Bool?
 
         private lazy var pan: UIPanGestureRecognizer = {
             let pan = UIPanGestureRecognizer(target: self, action: #selector(handle(_:)))
@@ -99,6 +98,8 @@ private struct WindowScrollObserver: UIViewRepresentable {
 
         func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             scrollView = Self.verticalScrollView(containing: touch.view)
+            // A page too short to scroll (a small Library) could otherwise never bring a hidden bar back.
+            if scrollView == nil { action?(false) }
             return scrollView != nil
         }
 
@@ -126,9 +127,9 @@ private struct WindowScrollObserver: UIViewRepresentable {
             }
         }
 
+        /// No dedupe here: the caller changes the bar itself too (tab switch), so a remembered last
+        /// value goes stale and swallowed the next scroll. The caller skips no-op changes.
         private func report(_ scrollingDown: Bool) {
-            guard lastReported != scrollingDown else { return }
-            lastReported = scrollingDown
             action?(scrollingDown)
         }
 
