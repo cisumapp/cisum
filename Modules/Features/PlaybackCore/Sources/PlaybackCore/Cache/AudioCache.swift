@@ -188,12 +188,14 @@ actor AudioCacheStore {
         // connection beats waiting out the 60 s default. Two retries. Not shorter: on a lossy link
         // TCP backs off 1, 2, 4, 8 s between resends, so 15 s cut off ranges that were still alive.
         request.timeoutInterval = 30
+        // HTTP/3 (QUIC) from the first byte: it recovers lost packets without stalling the range.
+        request.assumesHTTP3Capable = true
         let began = ContinuousClock.now
         var attempt = 0
         let (data, response): (Data, URLResponse)
         while true {
             do {
-                (data, response) = try await session.data(for: request)
+                (data, response) = try await session.data(for: request, delegate: FetchTimings(label: "#\(index) \(Self.label(key))"))
                 break
             } catch let error as URLError where attempt < 2 && [.timedOut, .networkConnectionLost].contains(error.code) {
                 attempt += 1
@@ -417,3 +419,20 @@ private struct UncheckedRequest: @unchecked Sendable {
     let value: AVAssetResourceLoadingRequest
 }
 #endif
+
+/// Logs where a slow or failed range spent its time — DNS, connect, TLS, waiting for the first
+/// byte — and over which protocol, so a stall on a bad link points at its cause.
+/// ponytail: diagnostics only; drop once bad-network playback is settled.
+private final class FetchTimings: NSObject, URLSessionTaskDelegate {
+    let label: String
+    init(label: String) { self.label = label }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        guard metrics.taskInterval.duration > 3 || task.error != nil, let t = metrics.transactionMetrics.last else { return }
+        func ms(_ a: Date?, _ b: Date?) -> String {
+            guard let a, let b else { return "–" }
+            return "\(Int(b.timeIntervalSince(a) * 1000))"
+        }
+        PerfLog.warning("[CACHE] timings \(label): total \(Int(metrics.taskInterval.duration * 1000)) ms · \(t.networkProtocolName ?? "?") reused=\(t.isReusedConnection) · dns \(ms(t.domainLookupStartDate, t.domainLookupEndDate)) · connect \(ms(t.connectStartDate, t.connectEndDate)) · tls \(ms(t.secureConnectionStartDate, t.secureConnectionEndDate)) · first byte \(ms(t.requestStartDate, t.responseStartDate)) · body \(ms(t.responseStartDate, t.responseEndDate)) · got \(t.countOfResponseBodyBytesReceived) B · error \((task.error as? URLError)?.code.rawValue ?? 0)")
+    }
+}
