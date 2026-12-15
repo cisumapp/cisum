@@ -34,9 +34,13 @@ public final class SystemVolumeController {
         }
     }
 
-    /// Hidden MPVolumeView used to hijack the system volume UI.
+    /// Hidden MPVolumeView, the only public way to set the system volume. While it is in the
+    /// window iOS hides its own volume HUD, so it is attached only while the in-app slider sets
+    /// the volume and detached shortly after; hardware buttons get the system HUD.
     @ObservationIgnored
     private var volumeView: MPVolumeView?
+    @ObservationIgnored
+    private var detachTask: Task<Void, Never>?
     private weak var window: UIWindow?
     private var isActivated = false
 
@@ -72,6 +76,8 @@ public final class SystemVolumeController {
 
     /// Lazily finds the UISlider inside the on-screen MPVolumeView and sets volume.
     public func applyVolumeToSystem() {
+        attachVolumeViewIfNeeded()
+        scheduleDetach()
         guard let slider = volumeView?.subviews.first(where: { $0 is UISlider }) as? UISlider
         else { return }
         slider.setValue(Float(volume), animated: false)
@@ -91,7 +97,15 @@ public final class SystemVolumeController {
 
     public func registerWindow(_ window: UIWindow) {
         self.window = window
-        attachVolumeViewIfNeeded()
+    }
+
+    private func scheduleDetach() {
+        detachTask?.cancel()
+        detachTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, let self, !self.isUserDragging else { return }
+            self.volumeView?.removeFromSuperview()
+        }
     }
 
     private func attachVolumeViewIfNeeded() {
