@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,6 +91,10 @@ fun ArtworkNowPlayingView(
     onCyclePlaybackMode: () -> Unit,
     playbackMode: PlaybackMode,
     actions: SongActions = SongActions(),
+    /** Keeps lyrics and the queue below the record's side discs and their labels (Vinyl theme). */
+    stageTopInset: androidx.compose.ui.unit.Dp = 0.dp,
+    /** Behind everything: the cover hero (Animated Artwork) or the record (Vinyl). */
+    background: @Composable () -> Unit,
     stage: @Composable (NowPlayingMode) -> Unit,
 ) {
     val track = uiState.nowPlaying
@@ -99,13 +104,7 @@ fun ArtworkNowPlayingView(
     // The pills refract the player's own cover, not the page under the player.
     val coverBackdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(Modifier.fillMaxSize().background(Color.Black).layerBackdrop(coverBackdrop)) {
-            CoverHero(
-                url = track?.artworkUrl, showsCover = mode == NowPlayingMode.Artwork, ascii = appearance.asciiArtwork,
-                asciiCellHeight = appearance.asciiCellHeight, grain = appearance.coverGrain, speed = appearance.breatheSpeed,
-                animates = uiState.isPlaying,
-            )
-        }
+        Box(Modifier.fillMaxSize().background(Color.Black).layerBackdrop(coverBackdrop)) { background() }
         androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalGlassBackdrop provides coverBackdrop) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(bottom = 8.dp)) {
             Box(Modifier.padding(top = 10.dp).size(40.dp, 5.dp).align(Alignment.CenterHorizontally).background(Color.White.copy(alpha = 0.4f), CircleShape))
@@ -119,14 +118,14 @@ fun ArtworkNowPlayingView(
                     (slideInHorizontally(offset) { it * dir } + fadeIn(spring)) togetherWith
                         (slideOutHorizontally(offset) { -it * dir } + fadeOut(spring))
                 },
-                modifier = Modifier.weight(1f).fillMaxWidth()
+                modifier = Modifier.padding(top = stageTopInset).weight(1f).fillMaxWidth()
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
                         drawRect(Brush.verticalGradient(0.9f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                     },
                 label = "artworkStage",
-            ) { m -> Box(Modifier.fillMaxSize().padding(horizontal = 0.dp)) { if (m != NowPlayingMode.Artwork) stage(m) } }
+            ) { m -> Box(Modifier.fillMaxSize().outset(12.dp)) { if (m != NowPlayingMode.Artwork) stage(m) } }
 
             AnimatedVisibility(
                 mode == NowPlayingMode.Artwork,
@@ -212,6 +211,13 @@ private fun RoundPill(icon: ImageVector, isOn: Boolean, label: String, onClick: 
 @Composable
 private fun Transport(icon: ImageVector, label: String, size: Int, enabled: Boolean, onClick: () -> Unit) {
     Icon(icon, label, tint = Color.White, modifier = Modifier.size(size.dp).alpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick))
+}
+
+/** `.padding(.horizontal, -12)`: lyrics and the queue reach 12 dp past the page margin. */
+private fun Modifier.outset(horizontal: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->
+    val extra = horizontal.roundToPx() * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
 private fun Modifier.clip50() = this.then(Modifier.graphicsLayer { shape = CircleShape; clip = true })

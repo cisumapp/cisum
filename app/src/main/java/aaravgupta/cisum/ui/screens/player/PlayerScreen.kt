@@ -1,6 +1,7 @@
 package aaravgupta.cisum.ui.screens.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 
@@ -20,31 +21,37 @@ fun PlayerScreen(
         onAddToPlaylist = viewModel::addToPlaylist,
         onCreateAndAdd = viewModel::createPlaylistAndAdd,
     )
-    if (appearance.theme == aaravgupta.cisum.data.settings.PlayerThemeId.AnimatedArtwork) {
-        ArtworkNowPlayingView(
-            uiState = uiState, appearance = appearance, positionMs = { position.value },
-            mode = viewModel.mode.collectAsStateWithLifecycle().value, onToggleMode = viewModel::toggleMode,
-            onTogglePlayback = viewModel::togglePlayback, onSkipPrevious = viewModel::skipToPrevious,
-            onSkipNext = viewModel::skipToNext, onSeek = viewModel::seekTo, onCyclePlaybackMode = viewModel::cyclePlaybackMode,
-            playbackMode = viewModel.queue.collectAsStateWithLifecycle().value.mode,
-            actions = actions,
-            stage = { stage(it, viewModel, uiState.isPlaying, position) },
-        )
-        return
-    }
-    NowPlayingView(
-        uiState = uiState,
-        positionMs = { position.value },
-        onDismiss = onDismiss,
-        onTogglePlayback = viewModel::togglePlayback,
-        onSkipPrevious = viewModel::skipToPrevious,
-        onSkipNext = viewModel::skipToNext,
-        onSeek = viewModel::seekTo,
-        onVolumeChange = viewModel::setVolume,
-        mode = viewModel.mode.collectAsStateWithLifecycle().value,
-        onToggleMode = viewModel::toggleMode,
+    val queue = viewModel.queue.collectAsStateWithLifecycle().value
+    val mode = viewModel.mode.collectAsStateWithLifecycle().value
+    val isVinyl = appearance.theme != aaravgupta.cisum.data.settings.PlayerThemeId.AnimatedArtwork
+    // Both themes share one layout (DefaultNowPlayingView is ArtworkNowPlayingView with a 30 pt
+    // stage inset); only what sits behind it differs.
+    ArtworkNowPlayingView(
+        uiState = uiState, appearance = appearance, positionMs = { position.value },
+        mode = mode, onToggleMode = viewModel::toggleMode,
+        onTogglePlayback = viewModel::togglePlayback, onSkipPrevious = viewModel::skipToPrevious,
+        onSkipNext = viewModel::skipToNext, onSeek = viewModel::seekTo, onCyclePlaybackMode = viewModel::cyclePlaybackMode,
+        playbackMode = queue.mode,
         actions = actions,
-        stage = { stage(it, viewModel, uiState.isPlaying, position) }
+        stageTopInset = if (isVinyl) 30.dp else 0.dp,
+        background = {
+            val track = uiState.nowPlaying
+            if (isVinyl) {
+                VinylPlayerBackground(
+                    artworkUrl = track?.artworkUrl,
+                    isPlaying = uiState.isPlaying,
+                    previous = queue.tracks.getOrNull(queue.currentIndex - 1).takeIf { queue.currentIndex > 0 },
+                    next = queue.tracks.getOrNull(queue.currentIndex + 1).takeIf { queue.currentIndex >= 0 },
+                )
+            } else {
+                CoverHero(
+                    url = track?.artworkUrl, showsCover = mode == NowPlayingMode.Artwork, ascii = appearance.asciiArtwork,
+                    asciiCellHeight = appearance.asciiCellHeight, grain = appearance.coverGrain, speed = appearance.breatheSpeed,
+                    animates = uiState.isPlaying,
+                )
+            }
+        },
+        stage = { stage(it, viewModel, uiState.isPlaying, position) },
     )
 }
 
