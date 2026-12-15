@@ -7,16 +7,16 @@
 import SwiftUI
 import UIKit
 
-/// iOS 26.x presents the full player through UIKit's zoom, anchored on the bottom accessory's own
-/// morphing view.
+/// iOS 26.x presents the full player through UIKit's zoom, anchored on the mini player inside the
+/// bottom accessory.
 ///
 /// On iOS 26.1 SwiftUI's `matchedTransitionSource` inside `tabViewBottomAccessory` is never found,
 /// so `.navigationTransition(.zoom)` falls back to the screen centre. UIKit's zoom takes the source
-/// view directly; here it is the accessory's own glass capsule (the view Aether's AccessorySurface
-/// (MIT) treats as the accessory's surface). UIKit then hides the source and runs the interactive
-/// swipe-down as it does on iOS 27. iOS 27 keeps the SwiftUI cover.
+/// view directly; here it is the very view SwiftUI marks as the source inside the accessory (found
+/// with help from Aether's AccessorySurface (MIT) notes on the accessory's view tree). UIKit then
+/// hides it and runs the interactive swipe-down as on iOS 27. iOS 27 keeps the SwiftUI cover.
 ///
-/// Non-public: the capsule is found by its private class name. If UIKit renames it the zoom has
+/// Non-public: the views are found by their private class names. If UIKit renames it the zoom has
 /// no source and UIKit falls back to a plain zoom; nothing crashes.
 enum AccessoryZoom {
     /// iOS 26.x only. ponytail: 26.1 is the only 26 checked; narrow once a 26.x is seen to work.
@@ -26,15 +26,19 @@ enum AccessoryZoom {
         return false
     }
 
-    /// The accessory's glass capsule, UIKit's private `_UITabAccessoryContainer` (the mini player
-    /// sits in SwiftUI's `UIKitTabBarBottomAccessory` inside it). Every UIView answers
-    /// `_morphView` with itself, so the class is what identifies it.
+    /// The view SwiftUI's `matchedTransitionSource` marks inside the accessory (private
+    /// `MatchedTransitionSourceMarkingView`, inside UIKit's `_UITabAccessoryContainer` glass). It is
+    /// the content, not the glass, that zooms on iOS 27; the capsule stays put.
     @MainActor static func sourceView(in window: UIWindow?) -> UIView? {
-        guard let window else { return nil }
-        var stack: [UIView] = [window]
+        guard let window,
+              let container = firstView(in: window, classSuffix: "TabAccessoryContainer") else { return nil }
+        return firstView(in: container, classSuffix: "MatchedTransitionSourceMarkingView") ?? container
+    }
+
+    @MainActor private static func firstView(in root: UIView, classSuffix: String) -> UIView? {
+        var stack: [UIView] = [root]
         while let view = stack.popLast() {
-            if NSStringFromClass(type(of: view)).hasSuffix("TabAccessoryContainer"),
-               !view.isHidden, !view.bounds.isEmpty {
+            if NSStringFromClass(type(of: view)).hasSuffix(classSuffix), !view.isHidden, !view.bounds.isEmpty {
                 return view
             }
             stack.append(contentsOf: view.subviews)
