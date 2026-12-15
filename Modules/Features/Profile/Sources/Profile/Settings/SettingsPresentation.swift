@@ -53,7 +53,7 @@ private extension SettingsPresentationContext {
 }
 
 /// The brand's surfaces in place of the system's cold grouped grey.
-private struct SettingsSurface: ViewModifier {
+struct SettingsSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)

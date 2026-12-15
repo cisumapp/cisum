@@ -92,10 +92,14 @@ struct CisumSettings: SettingsContainer {
                     .indexed("Song Transitions", tags: ["crossfade", "automix", "mix", "fade", "gapless"])
             }
             SettingsSection {
-                SettingsPage("Equalizer", systemImage: "slider.vertical.3") {
-                    EqualizerView()
+                // A plain link, not a nested SettingsPage: SettingsKit can't find a page nested
+                // in another page's section ("Content not available").
+                NavigationLink {
+                    EqualizerView().modifier(SettingsSurface())
+                } label: {
+                    Label("Equalizer", systemImage: "slider.vertical.3")
                 }
-                .settingsTags(["eq", "bass", "treble", "preset", "bands"])
+                .indexed("Equalizer", tags: ["eq", "bass", "treble", "preset", "bands"])
             }
         }
         .settingsTags(["crossfade", "transitions"])
