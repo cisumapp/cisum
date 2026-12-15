@@ -199,10 +199,13 @@ public final class PlaybackEngine {
             pendingPrepare = (stream, cacheKey, transition, title)
             return
         }
-        // Loading the next track competes for bandwidth with the one starting: worth seeing.
+        // Loading the next track competes for bandwidth with the one starting, so it waits for the
+        // first audible frame. On a good link that is ~0.5 s; on a lossy one the two loads together
+        // left the starting track with too little to ever play its first range.
         if let startTrace, !startTrace.isFinished {
-            startTrace.event("next track's deck starts loading '\(title)'")
-            startTrace.detail("next-deck@+\(PlaybackStartTrace.ms(startTrace.elapsed))")
+            startTrace.event("next track's deck waits for this one to sound: '\(title)'")
+            pendingPrepare = (stream, cacheKey, transition, title)
+            return
         }
         let next = item(for: stream, cacheKey: cacheKey)
         // A tempo match plays the track faster or slower than it is: keep its pitch where it was.
@@ -684,7 +687,14 @@ public final class PlaybackEngine {
         startTrace?.finish(item: player.currentItem)
         startTrace = nil
         // Not from inside the observer's own callback.
-        Task { @MainActor [weak self] in self?.stopWatchingFirstFrame() }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            stopWatchingFirstFrame()
+            if fadingOut == nil, let pending = pendingPrepare {
+                pendingPrepare = nil
+                prepareNext(pending.stream, cacheKey: pending.cacheKey, transition: pending.transition, title: pending.title)
+            }
+        }
     }
 
     /// Clears the buffering flag once the current item is rendering again.

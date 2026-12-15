@@ -129,12 +129,11 @@ actor AudioCacheStore {
     /// What the analyzer learned about this entry's audio. Lives and is evicted with it.
     nonisolated func analysisURL(_ key: String) -> URL { directory.appendingPathComponent(Self.fileName(for: key) + ".analysis") }
 
-    /// Range size for a stream. googlevideo serves about 1 MB per range to most clients and about
-    /// 512 KB to the Android VR and TV ones (BitChord's measured numbers).
-    static func chunkSize(for url: URL) -> Int64 {
-        let client = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "c" }?.value ?? ""
-        return client == "ANDROID_VR" || client == "TVHTML5_SIMPLY" ? 512 * 1024 : 1024 * 1024
-    }
+    /// Range size: 256 KB, about 16 s of 128 kbps audio. It was 1 MB, which on a lossy link
+    /// (Network Link Conditioner's Very Bad Network: 10% loss, 500 ms) never arrived: TCP manages
+    /// ~90 kbps there, so a 1 MB range needed ~90 s and every one timed out, and the first sound
+    /// waits on the whole first range. On a good link a range is a ~100 ms round trip either way.
+    static func chunkSize(for url: URL) -> Int64 { 256 * 1024 }
 
     nonisolated func peek(_ key: String) -> String {
         guard let data = try? Data(contentsOf: metaURL(key)), let meta = try? JSONDecoder().decode(Meta.self, from: data),
@@ -185,8 +184,22 @@ actor AudioCacheStore {
         let end = metas[key].map { min(start + size, $0.total) - 1 } ?? (start + size - 1)
         request.setValue("bytes=\(start)-\(end)", forHTTPHeaderField: "Range")
 
+        // A range that goes silent for 30 s is a stalled connection, not a slow one: a fresh
+        // connection beats waiting out the 60 s default. Two retries. Not shorter: on a lossy link
+        // TCP backs off 1, 2, 4, 8 s between resends, so 15 s cut off ranges that were still alive.
+        request.timeoutInterval = 30
         let began = ContinuousClock.now
-        let (data, response) = try await session.data(for: request)
+        var attempt = 0
+        let (data, response): (Data, URLResponse)
+        while true {
+            do {
+                (data, response) = try await session.data(for: request)
+                break
+            } catch let error as URLError where attempt < 2 && [.timedOut, .networkConnectionLost].contains(error.code) {
+                attempt += 1
+                PerfLog.warning("[CACHE] fetch #\(index) \(error.code == .timedOut ? "stalled" : "dropped"), retry \(attempt) (\(Self.label(key)))")
+            }
+        }
         let ms = PlaybackStartTrace.ms(ContinuousClock.now - began)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 206 || status == 200 else {
@@ -370,6 +383,11 @@ final class AudioCacheLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             while offset < end {
                 try Task.checkCancellation()
                 let index = offset / size
+                // Read one range ahead on a second connection: on a lossy link each connection
+                // gets its own (small) share, so two in flight roughly double the rate.
+                if (index + 1) * size < meta.total {
+                    Task { [store, key, stream] in _ = try? await store.chunk(index + 1, key: key, stream: stream) }
+                }
                 let chunk = try await store.chunk(index, key: key, stream: stream)
                 let from = Int(offset - index * size)
                 let to = min(chunk.count, Int(end - index * size))

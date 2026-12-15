@@ -100,7 +100,10 @@ public actor MotionArtworkStore {
     private func download(_ request: MotionArtworkRequest, key: String) async -> URL? {
         var data: Data?
         if let canvas = await canvasLookup?(request) {
-            data = try? await URLSession.shared.data(from: canvas).0
+            // Decoration: the OS serves it after the song's audio on a starved link.
+            var get = URLRequest(url: canvas)
+            get.networkServiceType = .background
+            data = try? await URLSession.shared.data(for: get).0
             PerfLog.info("MotionArtwork: Spotify Canvas for '\(request.title)' (\(data?.count ?? 0) bytes)")
         }
         // The album name finds the album's video; the title is the fallback for a row whose album is

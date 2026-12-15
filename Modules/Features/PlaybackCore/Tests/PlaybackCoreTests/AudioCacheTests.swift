@@ -35,7 +35,7 @@ final class StubServer: URLProtocol {
 
 @Suite(.serialized)
 struct AudioCacheTests {
-    let chunk = 1024 * 1024
+    let chunk = 256 * 1024
     let stream = SourceStream(
         url: URL(string: "https://rr1.googlevideo.com/videoplayback?itag=140&c=VISIONOS")!,
         kind: .direct, mimeType: "audio/mp4", expiresAt: nil, isCacheable: true, headers: ["User-Agent": "test"],
@@ -65,9 +65,8 @@ struct AudioCacheTests {
         #expect(AudioCache.key(sourceID: "s", trackID: "t", stream: single) == nil)
     }
 
-    @Test func chunkSizeFollowsClient() {
-        #expect(AudioCacheStore.chunkSize(for: stream.url) == 1024 * 1024)
-        #expect(AudioCacheStore.chunkSize(for: URL(string: "https://g/v?c=ANDROID_VR")!) == 512 * 1024)
+    @Test func chunkIsSmallEnoughForALossyLink() {
+        #expect(AudioCacheStore.chunkSize(for: stream.url) == 256 * 1024)
     }
 
     @Test func fetchedChunksAreServedFromDiskAfterwards() async throws {

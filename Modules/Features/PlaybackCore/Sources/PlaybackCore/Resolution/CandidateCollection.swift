@@ -41,7 +41,11 @@ public struct ResolutionBudget: Sendable, Equatable {
 
     public init(
         improvementWindow: Duration = .milliseconds(250),
-        firstCandidateTimeout: Duration = .seconds(15)
+        // 60 s, the InnerTube session's resource timeout, so this never ends a request the provider
+        // is still allowed to finish. It was 15 s, then 30 s: on a throttled iPhone (Network Link
+        // Conditioner, Very Bad Network) one VISIONOS player request took 20-29 s, and this backstop,
+        // not the provider, was what failed the track (the retry then played at 23 s).
+        firstCandidateTimeout: Duration = .seconds(60)
     ) {
         self.improvementWindow = improvementWindow
         self.firstCandidateTimeout = firstCandidateTimeout

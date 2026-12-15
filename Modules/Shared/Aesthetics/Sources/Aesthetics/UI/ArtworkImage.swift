@@ -26,7 +26,7 @@ public struct ArtworkImage: View {
         // thumbnail widened the album and playlist cards it sat in.
         Color.clear
             .overlay {
-                KFImage(ArtworkURL.best(from: url))
+                KFImage(ArtworkURL.best(from: url, pixels: px))
                     .cacheOriginalImage()
                     .downsampling(size: CGSize(width: px, height: px))
                     // KFImage reads the disk cache synchronously by default, so every cell scrolled in

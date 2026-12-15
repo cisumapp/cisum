@@ -167,18 +167,54 @@ public class SearchViewModel: SearchViewModelInterface {
 
         let effectiveVideoQuery = effectiveSearchQuery(for: query, scope: Models.SearchScope.video)
 
-        // M-8 fix: run all four provider queries concurrently so total latency is
-        // max(individual) instead of sum(individual). Each async let fires immediately.
-        async let spotifyFetch = fetchSpotifySectionItems(query: query)
-        async let ytMusicFetch = fetchYouTubeMusicSectionItems(query: query, updateUI: true)
-        async let ytVideoFetch = fetchYouTubeSectionItems(query: effectiveVideoQuery, updateUI: true)
-        async let appleFetch = fetchAppleMusicSectionItems(query: query)
-        async let ytCollectionsFetch = fetchYouTubeMusicCollections(query: query)
-        // After the requests are in flight: the history write is a disk save they need not wait on.
-        await historyStore.recordSearch(query: query)
+        // All providers run at once. On a good connection they all answer inside the deadline and
+        // the results publish once, ranked. On a weak one a single slow provider used to hold every
+        // result back (~60 s measured on a throttled iPhone), so past the deadline whatever has
+        // arrived is shown and each late provider is ranked in as it lands.
+        enum Piece: @unchecked Sendable {
+            case spotify(Result<SpotifySearchItems, Error>)
+            case federated(Result<[FederatedSearchItem], Error>, FederatedService)
+            case collections(artists: [FederatedSearchItem], playlists: [FederatedSearchItem])
+            case deadline
+        }
+        let stale = await withTaskGroup(of: Piece.self, returning: Bool.self) { group in
+            group.addTask { await .spotify(self.fetchSpotifySectionItems(query: query)) }
+            group.addTask { await .federated(self.fetchYouTubeMusicSectionItems(query: query, updateUI: true), .youtubeMusic) }
+            group.addTask { await .federated(self.fetchYouTubeSectionItems(query: effectiveVideoQuery, updateUI: true), .youtube) }
+            group.addTask { await .federated(self.fetchAppleMusicSectionItems(query: query), .providerSDK) }
+            group.addTask {
+                let collections = await self.fetchYouTubeMusicCollections(query: query)
+                return .collections(artists: collections.artists, playlists: collections.playlists)
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(2.5))
+                return .deadline
+            }
+            // After the requests are in flight: the history write is a disk save they need not wait on.
+            await historyStore.recordSearch(query: query)
 
-        let (spotifyResult, ytMusicResult, ytVideoResult, appleResult, ytCollections) =
-            await (spotifyFetch, ytMusicFetch, ytVideoFetch, appleFetch, ytCollectionsFetch)
+            var pastDeadline = false
+            var pending = 5
+            for await piece in group {
+                // A superseded search must publish nothing (see below).
+                if Task.isCancelled || query != searchText.trimmingCharacters(in: .whitespacesAndNewlines) {
+                    group.cancelAll()
+                    return true
+                }
+                switch piece {
+                case let .spotify(result): applySpotifySearchResult(result)
+                case let .federated(result, service): applyFederatedSearchResult(result, for: service)
+                case let .collections(artists, playlists):
+                    youtubeArtistResults = artists
+                    youtubePlaylistResults = playlists
+                case .deadline: pastDeadline = true
+                }
+                if case .deadline = piece {} else { pending -= 1 }
+                if pending == 0 { group.cancelAll(); break }
+                if pastDeadline { refreshUnifiedResults(for: query) }
+            }
+            return false
+        }
 
         // Anything past this point publishes. A superseded search must publish nothing.
         //
@@ -187,7 +223,7 @@ public class SearchViewModel: SearchViewModelInterface {
         // apply its results, set `state = .success` and claim `lastCompletedQuery`. Two visible
         // consequences — the list could show the previous query's hits, and the live query could then
         // be skipped as "matching last completed query" and never searched at all.
-        if Task.isCancelled {
+        if stale || Task.isCancelled {
             PerfLog.info("SearchViewModel: search for '\(query)' was superseded before it published — discarding")
             return
         }
@@ -200,13 +236,6 @@ public class SearchViewModel: SearchViewModelInterface {
             PerfLog.info("SearchViewModel: discarding results for '\(query)' — the field now holds '\(searchText)'")
             return
         }
-
-        applySpotifySearchResult(spotifyResult)
-        applyFederatedSearchResult(ytMusicResult, for: .youtubeMusic)
-        applyFederatedSearchResult(ytVideoResult, for: .youtube)
-        applyFederatedSearchResult(appleResult, for: .providerSDK)
-        youtubeArtistResults = ytCollections.artists
-        youtubePlaylistResults = ytCollections.playlists
 
         // Every source failing (offline, mostly) is an error, not an empty result. Without this
         // the results list showed its "Connect Spotify" hint. `lastCompletedQuery` stays unset, so
