@@ -181,10 +181,12 @@ public struct RootView: View {
         .background {
             ZoomCoverBridge(
                 presentation: container.appServices.playerPresentationController,
-                isCoverPresented: $isPlayerCoverPresented
+                isCoverPresented: $isPlayerCoverPresented,
+                player: { AnyView(cisum.applyEnvironment(to: cisum.zoomedPlayer())) }
             )
         }
-        .fullScreenCover(isPresented: $isPlayerCoverPresented) {
+        // iOS 26.x presents through UIKit instead (`AccessoryZoom`), from the bridge above.
+        .fullScreenCover(isPresented: AccessoryZoom.isNeeded ? .constant(false) : $isPlayerCoverPresented) {
             Group {
                 if #available(iOS 18.0, *) {
                     cisum.applyEnvironment(to: cisum.zoomedPlayer())
@@ -997,6 +999,9 @@ public struct RootView: View {
 private struct ZoomCoverBridge: View {
     let presentation: PlayerPresentationController
     @Binding var isCoverPresented: Bool
+    let player: () -> AnyView
+    /// `AccessoryZoomPresenter`, typed loosely so the bridge still builds for iOS 17.
+    @State private var uikitZoom: AnyObject?
 
     var body: some View {
         if #available(iOS 26.0, *) {
@@ -1006,6 +1011,14 @@ private struct ZoomCoverBridge: View {
                 }
                 .onChange(of: isCoverPresented) { _, presented in
                     if !presented { presentation.collapse() }
+                    guard AccessoryZoom.isNeeded else { return }
+                    let zoom = (uikitZoom as? AccessoryZoomPresenter) ?? AccessoryZoomPresenter()
+                    uikitZoom = zoom
+                    if presented {
+                        zoom.present(player()) { isCoverPresented = false }
+                    } else {
+                        zoom.dismiss()
+                    }
                 }
         }
     }
