@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,21 +77,6 @@ fun ArtworkImage(url: String?, modifier: Modifier = Modifier, shape: Shape = Rou
     }
 }
 
-/** ProfileButton: the round avatar at the top right of every tab's large title. */
-@Composable
-fun ProfileButton(imageUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Cisum.colors
-    GlassSurface(modifier.size(54.dp), CircleShape) {
-        Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-            if (imageUrl != null) {
-                AsyncImage(imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Icon(Icons.Filled.Person, null, tint = c.secondaryText, modifier = Modifier.size(28.dp))
-            }
-        }
-    }
-}
-
 /**
  * NavigationBarView: a large bold title with the profile button, over scrolling content that fades
  * out under it. The title shrinks 35 → 30 over the first 60pt of scroll, like iOS.
@@ -100,7 +87,7 @@ fun NavigationBarView(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     profileImageUrl: String? = null,
-    onProfile: () -> Unit = {},
+    onProfile: (ProfileMenuAction) -> Unit = {},
     bottomPadding: Dp = 160.dp,
     content: LazyListScope.() -> Unit,
 ) {
@@ -112,6 +99,7 @@ fun NavigationBarView(
             else with(density) { (state.firstVisibleItemScrollOffset.toDp() / 60.dp).coerceIn(0f, 1f) }
         }
     }
+    var menuOpen by remember { mutableStateOf(false) }
     Box(modifier.fillMaxSize().background(c.bg)) {
         LazyColumn(state = state, contentPadding = PaddingValues(bottom = bottomPadding), modifier = Modifier.fillMaxSize()) {
             item { Spacer(Modifier.statusBarsPadding().height(110.dp)) }
@@ -138,8 +126,27 @@ fun NavigationBarView(
                 color = c.primaryText,
                 modifier = Modifier.weight(1f),
             )
-            ProfileButton(profileImageUrl, onProfile, Modifier.graphicsLayer { scaleX = 0.9f - 0.043f * progress; scaleY = scaleX })
+            // Holds the button's place; the button itself floats over the page so the open menu can
+            // grow past this row.
+            Spacer(Modifier.size(60.dp))
         }
+        // iOS's 4000 pt catcher behind the menu: a tap anywhere else closes it.
+        if (menuOpen) {
+            Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { menuOpen = false })
+        }
+        ProfileButton(
+            profileImageUrl, menuOpen, { menuOpen = it }, onProfile,
+            Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(end = 16.dp, top = 22.dp - 12.dp * progress)
+                .graphicsLayer {
+                    // NavigationBar.topRightButton: 0.9 → 0.857 over the first 60 pt, about the circle's centre.
+                    scaleX = 0.9f - 0.043f * progress; scaleY = scaleX
+                    val r = 30.dp.toPx()
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin((size.width - r) / size.width, r / size.height)
+                },
+        )
     }
 }
 

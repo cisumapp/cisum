@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onProfile: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(onProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> Unit, onOpen: (String) -> Unit = {}, viewModel: HomeViewModel = hiltViewModel()) {
     // HomeView.playItem: songs and videos play; playlists, albums and artists open their page.
     val open: (HomeViewModel.Entry) -> Unit = { e ->
         when (e.kind) {

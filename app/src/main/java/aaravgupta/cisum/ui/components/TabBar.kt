@@ -201,7 +201,7 @@ fun TabBar(
                     Spacer(Modifier.width(12.dp))
                     val focus = LocalFocusManager.current
                     BarSurface(Modifier.size(height).clickable { focus.clearFocus(); onCloseSearch() }) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(Icons.Filled.Close, "Close", tint = c.textPrimary, modifier = Modifier.size(26.dp))
                         }
                     }
@@ -327,7 +327,7 @@ private fun SearchField(
     LaunchedEffect(searching) { if (searching) runCatching { focus.requestFocus() } }
     BarSurface(Modifier.width(width).height(height).then(if (searching) Modifier else Modifier.clickable(onClick = onSearch))) {
         Row(
-            Modifier.fillMaxHeight().padding(horizontal = if (searching) 15.dp * s else 0.dp),
+            Modifier.fillMaxSize().padding(horizontal = if (searching) 15.dp * s else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (searching) Arrangement.Start else Arrangement.Center,
         ) {

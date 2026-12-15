@@ -27,7 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 
 /** DiscoverView.swift: ranked chart sections. */
 @Composable
-fun DiscoverScreen(onProfile: () -> Unit, viewModel: DiscoverViewModel = hiltViewModel()) {
+fun DiscoverScreen(onProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> Unit, viewModel: DiscoverViewModel = hiltViewModel()) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val c = Cisum.colors
 

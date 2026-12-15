@@ -118,14 +118,16 @@ fun ArtworkNowPlayingView(
                     (slideInHorizontally(offset) { it * dir } + fadeIn(spring)) togetherWith
                         (slideOutHorizontally(offset) { -it * dir } + fadeOut(spring))
                 },
-                modifier = Modifier.padding(top = stageTopInset).weight(1f).fillMaxWidth()
+                // Outset before the offscreen layer: the layer clips to its bounds, so widened inside
+                // it the lyrics' first letters were cut off. iOS's mask is likewise wider (-60).
+                modifier = Modifier.padding(top = stageTopInset).weight(1f).fillMaxWidth().outset(12.dp)
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
                         drawRect(Brush.verticalGradient(0.9f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                     },
                 label = "artworkStage",
-            ) { m -> Box(Modifier.fillMaxSize().outset(12.dp)) { if (m != NowPlayingMode.Artwork) stage(m) } }
+            ) { m -> Box(Modifier.fillMaxSize()) { if (m != NowPlayingMode.Artwork) stage(m) } }
 
             AnimatedVisibility(
                 mode == NowPlayingMode.Artwork,

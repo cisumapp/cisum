@@ -141,7 +141,8 @@ private fun SyncedLyricsView(
     }
 }
 
-private val lyricStyle = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Black, lineHeight = 40.sp)
+// ArtworkNowPlayingView sets `artworkTheme`, and both themes render through it: `.system(size: 32, weight: .bold)`.
+private val lyricStyle = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold)
 
 @Composable
 private fun LyricLineView(
@@ -155,8 +156,9 @@ private fun LyricLineView(
     modifier: Modifier = Modifier,
 ) {
     val spec = IOSMotion.spring<Float>(0.6, 0.75)
-    val opacity by animateFloatAsState(if (isActive) 1f else listOf(1f, 0.5f, 0.25f, 0.15f)[distance], spec, label = "opacity")
-    val blur by animateFloatAsState(listOf(0f, 1.5f, 3f, 4.5f)[distance], spec, label = "blur")
+    // The artworkTheme values: every other line at 0.3, blur 2.5 per line away, capped at 7.5.
+    val opacity by animateFloatAsState(if (isActive) 1f else 0.3f, spec, label = "opacity")
+    val blur by animateFloatAsState(minOf(distance * 2.5f, 7.5f), spec, label = "blur")
     val scale by animateFloatAsState(listOf(1f, 0.95f, 0.9f, 0.85f)[distance], spec, label = "scale")
     val glow by animateFloatAsState(if (isActive) 0.3f else 0f, spec, label = "glow")
     val style = lyricStyle.copy(shadow = Shadow(Color.White.copy(alpha = glow), blurRadius = 10f))
@@ -169,7 +171,7 @@ private fun LyricLineView(
                 transformOrigin = TransformOrigin(0f, 0.5f)
             }
             // Modifier.blur needs RenderEffect (API 31); older devices get opacity and scale only.
-            .then(if (Build.VERSION.SDK_INT >= 31 && blur > 0.05f) Modifier.blur(blur.dp) else Modifier)
+            .then(if (Build.VERSION.SDK_INT >= 31 && blur > 0.05f) Modifier.blur(blur.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onTap),
     ) {
         if (isActive) {

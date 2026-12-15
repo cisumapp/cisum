@@ -154,7 +154,14 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             restoreState = true
         }
     }
-    val openProfile = { go(cisumDestination.Profile) }
+    val openProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> Unit = {
+        when (it) {
+            aaravgupta.cisum.ui.components.ProfileMenuAction.Profile -> go(cisumDestination.Profile)
+            aaravgupta.cisum.ui.components.ProfileMenuAction.Settings -> nav.navigate("settings")
+            // ponytail: Android has no plugin host yet; the row is there for parity and does nothing.
+            aaravgupta.cisum.ui.components.ProfileMenuAction.Plugins -> Unit
+        }
+    }
 
     // The pages are recorded into this layer, and the floating controls drawn over them sample it.
     val glassBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()

@@ -93,7 +93,7 @@ fun libraryName(source: String) = when (source) {
  * and no import flows yet (Import Playlist does nothing).
  */
 @Composable
-fun LibraryScreen(onProfile: () -> Unit, onOpen: (String) -> Unit, vm: LibraryViewModel = hiltViewModel()) {
+fun LibraryScreen(onProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> Unit, onOpen: (String) -> Unit, vm: LibraryViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     var naming by remember { mutableStateOf(false) }
     val recentlyAdded = state.userPlaylists.sortedByDescending { it.importedAt }.take(12)

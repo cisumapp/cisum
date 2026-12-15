@@ -38,9 +38,10 @@ data class CisumColors(
     val onMedia get() = Color.White
     val onMediaSecondary get() = Color.White.copy(alpha = 0.72f)
 
-    val chromeSubtle get() = Color.White.copy(alpha = 0.1f)
-    val chromeBorder get() = Color.White.copy(alpha = 0.2f)
-    val chromeStrong get() = Color.White.copy(alpha = 0.32f)
+    // iOS's chrome tokens adapt: ink on the cream page, white in dark (white in both vanished).
+    val chromeSubtle get() = (if (isDark) Color.White else Color.Black).copy(alpha = 0.1f)
+    val chromeBorder get() = (if (isDark) Color.White else Color.Black).copy(alpha = 0.16f)
+    val chromeStrong get() = (if (isDark) Color.White else Color.Black).copy(alpha = 0.22f)
     val trackActive get() = Color.White.copy(alpha = 0.9f)
     val trackInactive get() = Color.White.copy(alpha = 0.22f)
     val trackSecondary get() = Color.White.copy(alpha = 0.5f)
