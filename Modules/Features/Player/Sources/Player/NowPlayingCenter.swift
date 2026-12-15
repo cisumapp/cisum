@@ -31,7 +31,7 @@ public final class NowPlayingCenter {
     private var artwork: (url: URL, value: MPMediaItemArtwork)?
     private var artworkTask: Task<Void, Never>?
     /// The track's looping video (Spotify Canvas or Apple Music motion artwork) and its shape.
-    private var motion: (ref: PlayableRef, video: URL, isSquare: Bool)?
+    private var motion: (ref: PlayableRef, source: URL, video: URL, isSquare: Bool)?
     /// What the lock screen was last told, so it can extrapolate the clock and spot a jump.
     private var published: (time: Double, at: Date, rate: Double)?
 
@@ -89,20 +89,57 @@ public final class NowPlayingCenter {
             if motion?.ref == ref { motion = nil; publish() }
             return
         }
-        guard motion?.ref != ref || motion?.video != video else { return }
+        guard motion?.ref != ref || motion?.source != video else { return }
         Task {
-            // Square (Apple Music's) or tall (Spotify Canvas, Apple's tall art): the lock screen has
-            // a key for each, and gives each its own layout.
+            // Square (Apple Music's) or tall (Spotify Canvas, Apple's tall art).
             let size = await Self.videoSize(video)
-            guard nowPlaying.ref == ref else { return }
-            motion = (ref, video, size.map { $0.width / max($0.height, 1) > 0.9 } ?? false)
+            var shown = video
+            var isSquare = size.map { $0.width / max($0.height, 1) > 0.9 } ?? false
             #if os(iOS)
             if #available(iOS 26.0, *) {
-                PerfLog.info("NowPlaying: animated artwork for '\(ref.title)' (\(motion?.isSquare == true ? "1x1" : "3x4")); supported keys: \(MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys)")
+                // iPhone's lock screen takes the 3:4 key only (the 1:1 one is not in
+                // `supportedAnimatedArtworkKeys`) and turns away a video far from that shape, so a
+                // square or 9:16 video is reframed to 3:4 first.
+                let keys = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
+                if !(isSquare && keys.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork)),
+                   keys.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork)
+                {
+                    guard let tall = await LockScreenArtwork.portrait(from: video) else { return }
+                    shown = tall
+                    isSquare = false
+                }
+            }
+            #endif
+            guard nowPlaying.ref == ref else { return }
+            motion = (ref, video, shown, isSquare)
+            #if os(iOS)
+            if #available(iOS 26.0, *) {
+                PerfLog.info("NowPlaying: animated artwork for '\(ref.title)' (\(isSquare ? "1x1" : "3x4")); supported keys: \(MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys)")
             }
             #endif
             publish()
         }
+    }
+
+    /// For a track with no video of its own: a loop made from the cover, breathing as it does in the
+    /// player. Does nothing where the lock screen has no animated artwork, or once a real video has
+    /// arrived.
+    public func setGeneratedMotion(cover: URL?, for ref: PlayableRef) {
+        #if os(iOS)
+        guard #available(iOS 26.0, *),
+              MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork),
+              let cover, motion?.ref != ref
+        else { return }
+        Task {
+            guard let image = try? await KingfisherManager.shared.retrieveImage(with: ArtworkURL.best(from: cover) ?? cover).image,
+                  let video = await LockScreenArtwork.generated(from: image, name: LockScreenArtwork.name(for: cover)),
+                  nowPlaying.ref == ref, motion?.ref != ref
+            else { return }
+            motion = (ref, video, video, false)
+            PerfLog.info("NowPlaying: generated animated artwork for '\(ref.title)'")
+            publish()
+        }
+        #endif
     }
 
     private func publish() {

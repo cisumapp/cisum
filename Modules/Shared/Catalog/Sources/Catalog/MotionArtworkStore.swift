@@ -17,6 +17,8 @@ public actor MotionArtworkStore {
     /// Fetches the track's Spotify Canvas URL, finding the track by name when there is no Spotify
     /// ID; `nil` when signed out or the track has none.
     public typealias CanvasLookup = @Sendable (MotionArtworkRequest) async -> URL?
+    /// Spotify's search results for a query, for finding a song's cover.
+    public typealias CoverLookup = @Sendable (String) async -> [(title: String, artists: [String], cover: URL?)]
 
     /// Kept under this; the least recently played videos go first.
     static let budget: Int64 = 300 * 1024 * 1024
@@ -25,10 +27,12 @@ public actor MotionArtworkStore {
 
     nonisolated let directory: URL
     private let canvasLookup: CanvasLookup?
+    private let coverLookup: CoverLookup?
     private let itunes = iTunesKit()
     private var inFlight: [String: Task<URL?, Never>] = [:]
 
-    public init(canvasLookup: CanvasLookup?) {
+    public init(coverLookup: CoverLookup? = nil, canvasLookup: CanvasLookup?) {
+        self.coverLookup = coverLookup
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         directory = base.appendingPathComponent("MotionArtwork", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -39,7 +43,8 @@ public actor MotionArtworkStore {
     public nonisolated var source: MotionArtworkSource {
         MotionArtworkSource(
             cachedVideo: { [self] in cachedVideo(for: $0) },
-            fetch: { [self] in await fetch($0) }
+            fetch: { [self] in await fetch($0) },
+            cover: { [self] in await cover($0) }
         )
     }
 
@@ -76,6 +81,51 @@ public actor MotionArtworkStore {
         // most albums) are ignored rather than holding those albums back for a week. Bump again if
         // the lookup changes what it can find.
         directory.appendingPathComponent("\(key).miss2")
+    }
+
+    // MARK: Cover
+
+    private var covers: [String: URL?] = [:]
+
+    /// The Apple Music cover (1000²) for the song, when a result is surely it: the artist must match
+    /// and so must the title, once YouTube's "(Official Video)" and "- Topic" are taken off. A wrong
+    /// cover is worse than a video frame, so anything less returns `nil`.
+    func cover(_ request: MotionArtworkRequest) async -> URL? {
+        let key = "c1|" + Self.key(MotionArtworkRequest(title: request.title, artist: request.artist))
+        if let known = covers[key] { return known }
+        let artist = Self.clean(request.artist), title = Self.clean(request.title)
+        guard !artist.isEmpty, !title.isEmpty else { return nil }
+        func matches(_ name: String, _ song: String) -> Bool {
+            let a = Self.clean(name), t = Self.clean(song)
+            return (a.contains(artist) || artist.contains(a)) && (t == title || t.contains(title) || title.contains(t))
+        }
+        // Apple Music first, which serves 1000²; Spotify's covers stop at 640².
+        var url: URL?
+        if let results = try? await itunes.searchSongs(term: "\(title) \(artist)"),
+           let match = results.first(where: { $0.artworkUrl100 != nil && matches($0.artistName ?? "", $0.trackName ?? "") })
+        {
+            url = match.artworkUrl100.flatMap { string in
+                URL(string: string.replacingOccurrences(of: #"\d+x\d+bb"#, with: "1000x1000bb", options: .regularExpression))
+            }
+        }
+        if url == nil, let candidates = await coverLookup?("\(title) \(artist)") {
+            url = candidates.first { candidate in
+                candidate.cover != nil && candidate.artists.contains { matches($0, candidate.title) }
+            }?.cover
+        }
+        covers[key] = url
+        if let url { PerfLog.info("Cover: Apple Music cover for '\(request.title)' by '\(request.artist)': \(url.lastPathComponent)") }
+        return url
+    }
+
+    /// Lowercased, accents off, without bracketed asides or the words YouTube adds to names.
+    nonisolated static func clean(_ text: String) -> String {
+        var s = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        s = s.replacingOccurrences(of: #"[\(\[][^\)\]]*[\)\]]"#, with: "", options: .regularExpression)
+        for word in [" - topic", "vevo", " official", " - official video", " - official audio", " - lyric video"] {
+            s = s.replacingOccurrences(of: word, with: "")
+        }
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: Fetch

@@ -428,6 +428,18 @@ public final class SpotifySessionCoordinator {
         }?.id
     }
 
+    /// Spotify's answer to a search, as plain data for matching a cover to a song. Anonymous: it
+    /// works signed out and never spends the account's token.
+    public func coverCandidates(query: String) async -> [(title: String, artists: [String], cover: URL?)] {
+        let client = anonymousFallbackSdk ?? SpotifySDK(mode: .anonymous)
+        guard let tracks = try? await client.search.search(query, limit: 5).tracks?.items else { return [] }
+        return tracks.map { track in
+            // The largest picture, 640² for cover art.
+            let cover = track.album?.images.max { ($0.width ?? 0) < ($1.width ?? 0) }?.url
+            return (track.name, track.artists.map(\.name), cover)
+        }
+    }
+
     public func signOut() async {
         lastErrorMessage = nil
         let currentSession = session
@@ -520,5 +532,6 @@ public final class SpotifySessionCoordinator {
     public func restoreSessionIfNeeded() async {}
     public func signOut() async {}
     public func canvasURL(trackID _: String?, title _: String, artist _: String) async -> URL? { nil }
+    public func coverCandidates(query _: String) async -> [(title: String, artists: [String], cover: URL?)] { [] }
 }
 #endif

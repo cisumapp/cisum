@@ -338,11 +338,22 @@ public final class PlayerViewModel: PlaybackCommands {
                 // source, so the stream is never Spotify's.
                 spotifyTrackID: ref.sourceID == "spotify" ? ref.sourceTrackID : nil
             )
+            // A YouTube video frame is not the cover: look for the album's, and swap it in for the
+            // player and the lock screen when it is surely the same song.
+            if ref.artworkURL?.host?.contains("ytimg.com") ?? true {
+                Task { [weak self] in
+                    guard let better = await motionArtwork.cover(request), let self, self.nowPlaying.ref == ref else { return }
+                    self.nowPlaying.artworkURL = better
+                }
+            }
             // The lock screen and Control Centre loop it too, once it is on the device.
             nowPlayingCenter?.setMotionVideo(motionArtwork.cachedVideo(request), for: ref)
             Task { [weak self] in
                 if let video = await motionArtwork.fetch(request) {
                     self?.nowPlayingCenter?.setMotionVideo(video, for: ref)
+                } else {
+                    // No video for this album anywhere: the lock screen gets the cover, breathing.
+                    self?.nowPlayingCenter?.setGeneratedMotion(cover: ref.artworkURL, for: ref)
                 }
             }
         }

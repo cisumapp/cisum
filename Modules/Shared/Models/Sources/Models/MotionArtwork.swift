@@ -33,13 +33,18 @@ public struct MotionArtworkSource: Sendable {
     public let cachedVideo: @Sendable (MotionArtworkRequest) -> URL?
     /// Downloads the video if one exists and returns the local file.
     public let fetch: @Sendable (MotionArtworkRequest) async -> URL?
+    /// A proper album cover (Apple Music, 1000²) for a track whose own picture is a YouTube video
+    /// frame; `nil` when there is none to be found with confidence.
+    public let cover: @Sendable (MotionArtworkRequest) async -> URL?
 
     public init(
         cachedVideo: @escaping @Sendable (MotionArtworkRequest) -> URL?,
-        fetch: @escaping @Sendable (MotionArtworkRequest) async -> URL?
+        fetch: @escaping @Sendable (MotionArtworkRequest) async -> URL?,
+        cover: @escaping @Sendable (MotionArtworkRequest) async -> URL? = { _ in nil }
     ) {
         self.cachedVideo = cachedVideo
         self.fetch = fetch
+        self.cover = cover
     }
 }
 
