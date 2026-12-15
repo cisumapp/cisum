@@ -68,7 +68,7 @@ android {
 
 dependencies {
     // cisum's Swift core: libCisumBridge.so (static Swift stdlib) and libc++_shared.so, put in this
-    // aar by cisum's Modules/AndroidBridge/build-android.sh (iOS repo, branch android-core).
+    // aar by cisum's Modules/AndroidBridge/build-android.sh (iOS repo, main).
     implementation(files("libs/CisumBridge.aar"))
 
     implementation(libs.androidx.core.ktx)
