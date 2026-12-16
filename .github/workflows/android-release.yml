@@ -45,7 +45,7 @@ jobs:
 
       - name: Swift 6.4.2, Swift SDK for Android, NDK
         run: |
-          sudo apt-get install -y -qq binutils-gold libcurl4-openssl-dev
+          sudo apt-get update -qq && sudo apt-get install -y -qq binutils-gold libcurl4-openssl-dev
           curl -fsSL "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" | tar xz
           ./swiftly init --assume-yes --skip-install --quiet-shell-followup
           # shellcheck source=/dev/null
