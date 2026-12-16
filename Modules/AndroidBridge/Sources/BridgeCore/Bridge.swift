@@ -127,6 +127,9 @@ public enum Bridge {
         case let m where m.hasPrefix("home."):
             return try await homeCall(String(m.dropFirst("home.".count)), args)
 
+        case let m where m.hasPrefix("spotify.session.") || m.hasPrefix("spotify.library."):
+            return try await spotifyCall(String(m.dropFirst("spotify.".count)), args)
+
         case let m where m.hasPrefix("youtube.auth."):
             return try await youtubeAuthCall(String(m.dropFirst("youtube.auth.".count)), args)
 

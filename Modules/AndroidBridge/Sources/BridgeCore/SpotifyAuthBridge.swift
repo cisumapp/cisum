@@ -1,0 +1,123 @@
+import Foundation
+import SpotifySDK
+
+/// `spotify.session.*` and `spotify.library.*`: Spotify connect and import, what
+/// SpotifySessionCoordinator and SpotifyImportService do on iOS. iOS logs in with a WKWebView
+/// that also mints the tokens; here Kotlin's WebView hands over the cookies and the SDK's headless
+/// path (`/api/token` + TOTP with `sp_dc`) mints and refreshes the tokens.
+///
+/// - `session.signIn` (spDc, spKey?, spT?): checks the cookies with Spotify, saves them,
+///   `{"connected": true, "name": String}`; `session.status`: `{"connected": Bool, "name"?}`;
+///   `session.signOut`: forgets them.
+/// - `library.playlists`: Liked Songs, then the user's playlists (folders flattened), as iOS's
+///   import picker lists them; `library.tracks` (id): every track of one, with ISRCs.
+extension Bridge {
+    static func spotifyCall(_ method: String, _ args: [String: String]) async throws -> String {
+        switch method {
+        case "session.signIn":
+            guard let spDc = args["spDc"], !spDc.isEmpty else { throw Failure("spotify.session.signIn: missing 'spDc'") }
+            let cookies = ["sp_dc": spDc, "sp_key": args["spKey"], "sp_t": args["spT"]].compactMapValues { $0 }
+            let account = SpotifySession.account(cookies)
+            // Throws tokenExpired when Spotify answers anonymously: the cookie isn't a login.
+            let profile = try await account.profile()
+            SpotifySession.save(cookies)
+            return try json(["connected": true, "name": profile.name])
+        case "session.status":
+            guard let account = SpotifySession.account() else { return try json(["connected": false]) }
+            do {
+                return try json(["connected": true, "name": try await account.profile().name])
+            } catch SpotifySDKError.tokenExpired {
+                // Spotify no longer takes the cookie (signed out elsewhere, or expired).
+                SpotifySession.save(nil)
+                return try json(["connected": false])
+            }
+        case "session.signOut":
+            SpotifySession.save(nil)
+            return try json(["connected": false])
+
+        case "library.playlists":
+            guard let account = SpotifySession.account() else { throw Failure("spotify: not connected") }
+            async let liked = try? account.likedSongs(limit: 1)
+            let playlists = try await account.playlists(limit: 500)
+            var likedRow: [String: Any] = ["id": likedSongsID, "title": "Liked Songs"]
+            likedRow["trackCount"] = await liked?.totalCount
+            var rows = [likedRow]
+            for p in playlists {
+                var row: [String: Any] = ["id": p.uri.split(separator: ":").last.map(String.init) ?? p.uri, "title": p.name]
+                row["owner"] = p.ownerDisplayName ?? p.ownerUsername
+                row["artworkUrl"] = p.artworkURL?.absoluteString
+                row["trackCount"] = p.trackCount
+                rows.append(row)
+            }
+            return try json(rows)
+        case "library.tracks":
+            guard let account = SpotifySession.account(), let auth = SpotifySession.auth() else { throw Failure("spotify: not connected") }
+            let id = try { guard let v = args["id"], !v.isEmpty else { throw Failure("spotify.library.tracks: missing 'id'") }; return v }()
+            var tracks: [SpotifyTrack] = []
+            if id == likedSongsID {
+                while true {
+                    let page = try await account.likedSongs(offset: tracks.count, limit: 100)
+                    tracks += page.items.map(\.track)
+                    if page.items.isEmpty || tracks.count >= (page.totalCount ?? tracks.count) { break }
+                }
+            } else {
+                let playlists = SpotifyPlaylistClient(pathfinder: SpotifyPathfinderClient(auth: auth))
+                tracks = try await playlists.detailsWithAllTracks(id: id).tracks?.items ?? []
+            }
+            return try json(tracks.map { t -> [String: Any] in
+                var row: [String: Any] = ["id": t.id, "title": t.name, "durationMs": t.durationMS, "explicit": t.isExplicit ?? false]
+                row["artist"] = t.artists.map(\.name).joined(separator: ", ")
+                row["album"] = t.album?.name
+                row["isrc"] = t.externalIDs?["isrc"]
+                row["artworkUrl"] = t.album?.images.first?.url.absoluteString
+                return row
+            })
+        default:
+            throw Failure("unknown method 'spotify.\(method)'")
+        }
+    }
+
+    /// iOS's SpotifyImportService.likedSongsPlaylistID.
+    static let likedSongsID = "spotify:collection:tracks"
+}
+
+/// The signed-in Spotify client, built from the saved `sp_dc` cookies.
+///
+/// ponytail: cookies in UserDefaults (a plist in the app's private files on Android), as
+/// OAuthTokenStorage keeps YouTube's token; iOS keeps them in the Keychain. One client per
+/// cookie set, rebuilt when they change.
+enum SpotifySession {
+    private static let key = "cisum.spotify.cookies"
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var cached: (cookies: [String: String], auth: SpotifyAuthService)?
+
+    static func save(_ cookies: [String: String]?) {
+        lock.lock(); defer { lock.unlock() }
+        UserDefaults.standard.set(cookies, forKey: key)
+        cached = nil
+    }
+
+    static func auth(_ cookies: [String: String]? = nil) -> SpotifyAuthService? {
+        lock.lock(); defer { lock.unlock() }
+        guard let cookies = cookies ?? UserDefaults.standard.dictionary(forKey: key) as? [String: String],
+              let spDc = cookies["sp_dc"] else { return nil }
+        if let cached, cached.cookies == cookies { return cached.auth }
+        // An already-expired token: the first call mints a real one from the cookies.
+        let seed = SpotifySessionTokens(
+            accessToken: SpotifyAccessToken(value: "", expiresAt: .distantPast),
+            spotifyWebPlayerCookie: cookies["sp_t"], spDcCookie: spDc, spKeyCookie: cookies["sp_key"],
+            isAnonymous: false)
+        let auth = SpotifyAuthService.headless(mode: .privateWebPlayer, store: InMemorySpotifyTokenStore(tokens: seed))
+        cached = (cookies, auth)
+        return auth
+    }
+
+    static func account(_ cookies: [String: String]) -> SpotifyAccountClient {
+        let auth = auth(cookies)!
+        return SpotifyAccountClient(pathfinder: SpotifyPathfinderClient(auth: auth), auth: auth, transport: URLSessionSpotifyTransport())
+    }
+
+    static func account() -> SpotifyAccountClient? {
+        auth().map { SpotifyAccountClient(pathfinder: SpotifyPathfinderClient(auth: $0), auth: $0, transport: URLSessionSpotifyTransport()) }
+    }
+}
