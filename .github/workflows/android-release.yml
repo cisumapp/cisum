@@ -9,6 +9,8 @@ on:
   push:
     branches: [android]
     tags: ["android-v*"]
+    # Docs-only pushes don't ship a build. (Path filters don't apply to tag pushes.)
+    paths-ignore: ["**.md", "docs/**", ".vscode/**"]
 
 permissions:
   contents: write

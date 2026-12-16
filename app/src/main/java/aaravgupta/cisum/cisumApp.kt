@@ -138,6 +138,9 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
 
     var isPlayerExpanded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { shell.expandRequests.collect { isPlayerExpanded = true } }
+    // iOS hideKeyboard(): a focused search field mustn't pop the keyboard over the player.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(isPlayerExpanded) { if (isPlayerExpanded) focusManager.clearFocus(force = true) }
     // Frame stats are bucketed by what is on screen.
     LaunchedEffect(route, isPlayerExpanded) { aaravgupta.cisum.perf.Perf.screen = if (isPlayerExpanded) "player" else route }
     LaunchedEffect(Unit) { aaravgupta.cisum.perf.Perf.mark("first composition") }

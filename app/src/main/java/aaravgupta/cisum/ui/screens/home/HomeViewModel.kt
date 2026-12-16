@@ -134,6 +134,7 @@ class HomeViewModel @Inject constructor(
                         durationMs = (p.optDouble("durationSeconds", 0.0) * 1000).toLong(),
                         streamUrl = "",
                         isExplicit = e.optBoolean("isExplicit"),
+                        sourceID = p.str("sourceID"), // "spotify": the resolver finds the stream
                     )
                 },
             )
