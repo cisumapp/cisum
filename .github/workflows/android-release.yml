@@ -76,6 +76,7 @@ jobs:
           echo "$KEYSTORE" | base64 --decode > "$SIGNING_KEYSTORE"
           CODE=$GITHUB_RUN_NUMBER
           if [ "$GITHUB_REF_TYPE" = tag ]; then NAME=${GITHUB_REF_NAME#android-v}; TAG=$GITHUB_REF_NAME; else NAME="build $CODE"; TAG=android-build-$CODE; fi
+          sed -i '/org.gradle.java.home/d' gradle.properties # local Android Studio JDK path
           ./gradlew assembleRelease -PversionCode="$CODE" -PversionName="$NAME"
           cp app/build/outputs/apk/release/app-release.apk "cisum-android-$CODE.apk"
           { echo "CODE=$CODE"; echo "NAME=$NAME"; echo "TAG=$TAG"; } >> "$GITHUB_ENV"
