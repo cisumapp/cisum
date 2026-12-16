@@ -4,10 +4,10 @@ import aaravgupta.cisum.data.remote.spotify.SpotifySession
 import aaravgupta.cisum.ui.components.ToolbarButton
 import aaravgupta.cisum.ui.theme.Cisum
 import aaravgupta.cisum.ui.theme.IOSFont
-import android.annotation.SuppressLint
-import android.webkit.CookieManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.app.Activity
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,8 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-private const val LOGIN_URL = "https://accounts.spotify.com/en/login?continue=https://open.spotify.com/"
 
 @HiltViewModel
 class SpotifyLoginViewModel @Inject constructor(private val spotify: SpotifySession) : ViewModel() {
@@ -70,51 +66,33 @@ class SpotifyLoginViewModel @Inject constructor(private val spotify: SpotifySess
 }
 
 /**
- * Profile/SpotifyLoginView.swift: Spotify's own login page; signing in is done when Spotify sets
- * the durable `sp_dc` cookie. iOS's SpotifyTokenExtractorView also mints tokens in the page; here
- * Swift mints them from the cookie (`spotify.session.signIn`).
+ * Profile/SpotifyLoginView.swift: Spotify's own login page ([SpotifyLoginActivity]); signing in
+ * is done when Spotify sets the durable `sp_dc` cookie. iOS's SpotifyTokenExtractorView also mints
+ * tokens in the page; here Swift mints them from the cookie (`spotify.session.signIn`).
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SpotifyLoginScreen(onDone: () -> Unit, viewModel: SpotifyLoginViewModel = hiltViewModel()) {
     val phase by viewModel.phase.collectAsStateWithLifecycle()
     val c = Cisum.colors
-    LaunchedEffect(phase) { if (phase == SpotifyLoginViewModel.Phase.Done) onDone() }
+    val login = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val cookies = result.data?.getStringExtra(SpotifyLoginActivity.EXTRA_COOKIES)
+        if (result.resultCode == Activity.RESULT_OK && cookies != null) viewModel.cookies(cookies) else onDone()
+    }
+    val context = LocalContext.current
+    LaunchedEffect(phase) {
+        when (phase) {
+            SpotifyLoginViewModel.Phase.Done -> onDone()
+            SpotifyLoginViewModel.Phase.Browsing -> login.launch(Intent(context, SpotifyLoginActivity::class.java))
+            else -> Unit
+        }
+    }
 
-    // Its own window: inside the app's glass backdrop layer a WebView's tiles never draw.
-    Dialog(onDone, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
             ToolbarButton("Cancel", onClick = onDone)
         }
         Box(Modifier.fillMaxSize()) {
-            if (phase is SpotifyLoginViewModel.Phase.Browsing) AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        // Google refuses sign-in from an embedded browser: look like Chrome.
-                        settings.userAgentString = settings.userAgentString.replace("; wv", "").replace(Regex("Version/\\S+ "), "")
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView, url: String) {
-                                viewModel.cookies(CookieManager.getInstance().getCookie("https://open.spotify.com"))
-                            }
-                        }
-                        loadUrl(LOGIN_URL)
-                    }
-                },
-            )
             when (val p = phase) {
-                SpotifyLoginViewModel.Phase.Checking, SpotifyLoginViewModel.Phase.Done -> Column(
-                    Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    CircularProgressIndicator(color = Color(0xFF1ED760))
-                    Text("Preparing Spotify session…", style = IOSFont.body, color = c.textSecondary)
-                }
                 is SpotifyLoginViewModel.Phase.Failed -> Column(
                     Modifier.align(Alignment.Center).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -123,9 +101,15 @@ fun SpotifyLoginScreen(onDone: () -> Unit, viewModel: SpotifyLoginViewModel = hi
                     Text(p.message, style = IOSFont.body, color = c.textSecondary, textAlign = TextAlign.Center)
                     ToolbarButton("Try Again", onClick = viewModel::retry)
                 }
-                SpotifyLoginViewModel.Phase.Browsing -> Unit
+                else -> Column(
+                    Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    CircularProgressIndicator(color = Color(0xFF1ED760))
+                    Text("Preparing Spotify session…", style = IOSFont.body, color = c.textSecondary)
+                }
             }
         }
-    }
     }
 }
