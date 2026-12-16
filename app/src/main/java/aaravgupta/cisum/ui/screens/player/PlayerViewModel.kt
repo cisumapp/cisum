@@ -162,6 +162,7 @@ class PlayerViewModel @Inject constructor(
     fun removeQueueEntry(index: Int) = playbackController.removeQueueEntry(index)
     fun toggleShuffle() = playbackController.toggleShuffle()
     fun cycleRepeat() = playbackController.cycleRepeat()
+    fun toggleAutoplay() = playbackController.setAutoplay(!queue.value.autoplay)
     fun cyclePlaybackMode() = playbackController.cyclePlaybackMode()
 
     fun togglePlayback() {

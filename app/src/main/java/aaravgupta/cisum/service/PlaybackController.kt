@@ -46,6 +46,10 @@ data class QueueState(
     /** Index in [tracks] of what is playing. History is everything before it. */
     val currentIndex: Int = -1,
     val mode: PlaybackMode = PlaybackMode.Off,
+    /** Apple Music's ∞: the station keeps the queue going. Persisted; on by default. */
+    val autoplay: Boolean = true,
+    /** Ids of the entries the station added: the queue view's Autoplay section. */
+    val autoplayIds: Set<String> = emptySet(),
 )
 
 /** iOS's single cycling playback mode (`Models.PlaybackMode`); [raw] is its Swift rawValue. */
@@ -79,7 +83,8 @@ class PlaybackController(
     /** Swift's queue carries `PlayableRef`s; these give back the full tracks behind them. */
     private val tracksById = HashMap<String, Track>()
 
-    private val _queue = MutableStateFlow(QueueState())
+    private val prefs = appContext.getSharedPreferences("cisum.player", Context.MODE_PRIVATE)
+    private val _queue = MutableStateFlow(QueueState(autoplay = prefs.getBoolean("autoplay", true)))
     val queue: StateFlow<QueueState> = _queue.asStateFlow()
 
     init {
@@ -98,7 +103,59 @@ class PlaybackController(
             c.prepare()
             c.play()
         }
+        resetRadio()
         queueOp("replace", "refs" to queue.toRefs(), "start" to start)
+    }
+
+    // MARK: Autoplay — PlayerViewModel.refillRadioIfNeeded on iOS, the same StationMixer (`radio.next`).
+
+    private var radioSeed: org.json.JSONObject? = null
+    private var radioContinuation: String? = null
+    private var radioExhausted = false
+    private var radioJob: Job? = null
+
+    /** A new queue the user chose starts a new station. */
+    private fun resetRadio() {
+        radioJob?.cancel(); radioJob = null
+        radioSeed = null; radioContinuation = null; radioExhausted = false
+        _queue.value = _queue.value.copy(autoplayIds = emptySet())
+    }
+
+    /** Turning autoplay off also removes what it queued, as Apple Music does; on, it refills at once. */
+    fun setAutoplay(enabled: Boolean) {
+        prefs.edit().putBoolean("autoplay", enabled).apply()
+        val q = _queue.value
+        _queue.value = q.copy(autoplay = enabled)
+        if (enabled) return refillRadioIfNeeded(_queue.value)
+        q.tracks.indices.reversed().filter { it > q.currentIndex && q.tracks[it].id in q.autoplayIds }.forEach(::removeQueueEntry)
+        resetRadio()
+    }
+
+    /** Appends the station's next page once fewer than 3 tracks remain after the current one. */
+    private fun refillRadioIfNeeded(state: QueueState) {
+        val pos = state.currentIndex
+        if (!state.autoplay || radioJob != null || radioExhausted || state.mode.isRepeat || pos < 0 ||
+            state.tracks.size - pos - 1 >= 3) return
+        val seed = radioSeed ?: state.tracks[pos].toRef()
+        radioJob = scope.launch {
+            val reply = runCatching {
+                org.json.JSONObject(aaravgupta.cisum.swift.SwiftBridge.call("radio.next", "seed" to seed.toString(), "continuation" to radioContinuation.orEmpty()))
+            }.onFailure { android.util.Log.e("cisum", "radio.next failed", it) }.getOrNull()
+            radioSeed = seed
+            radioContinuation = reply?.optString("continuation")?.takeIf { reply.has("continuation") && !reply.isNull("continuation") }
+            val refs = reply?.optJSONArray("refs") ?: org.json.JSONArray()
+            if (refs.length() == 0) {
+                if (radioContinuation == null) radioExhausted = true
+                radioJob = null
+                return@launch
+            }
+            val before = _queue.value.tracks.map { it.id }.toSet()
+            queueOp("appendUnique", "refs" to refs.toString()) { c, st ->
+                mirrorAroundCurrent(c, st)
+                _queue.value = st.copy(autoplayIds = st.autoplayIds + st.tracks.map { it.id }.filter { it !in before })
+                radioJob = null
+            }
+        }
     }
 
     fun togglePlayPause() {
@@ -183,9 +240,10 @@ class PlaybackController(
                 val state = runCatching { swiftQueue(op, *args) }
                     .onFailure { android.util.Log.e("cisum", "queue.$op failed", it) }
                     .getOrNull() ?: return@withLock
-                _queue.value = state
+                _queue.value = state.copy(autoplay = _queue.value.autoplay, autoplayIds = _queue.value.autoplayIds.intersect(state.tracks.map { it.id }.toSet()))
+                refillRadioIfNeeded(_queue.value)
                 withController { c ->
-                    apply(c, state)
+                    apply(c, _queue.value)
                     c.repeatMode = when (state.mode) {
                         PlaybackMode.RepeatAll -> Player.REPEAT_MODE_ALL
                         PlaybackMode.RepeatOne -> Player.REPEAT_MODE_ONE

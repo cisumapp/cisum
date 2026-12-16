@@ -88,6 +88,7 @@ fun NavigationBarView(
     state: LazyListState = rememberLazyListState(),
     profileImageUrl: String? = null,
     onProfile: (ProfileMenuAction) -> Unit = {},
+    customActions: List<Pair<String, () -> Unit>> = emptyList(),
     bottomPadding: Dp = 160.dp,
     content: LazyListScope.() -> Unit,
 ) {
@@ -146,6 +147,7 @@ fun NavigationBarView(
                     val r = 30.dp.toPx()
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin((size.width - r) / size.width, r / size.height)
                 },
+            customActions,
         )
     }
 }

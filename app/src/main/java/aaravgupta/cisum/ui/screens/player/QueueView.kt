@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -58,9 +59,7 @@ import kotlin.math.roundToInt
 /**
  * Stage/NowPlayingQueueView.swift (Vinyl theme sizes), after Apple Music's Playing Next: History
  * above, then what is coming, with shuffle and repeat as pill toggles. Opens scrolled to Playing
- * Next; scroll up for the past.
- *
- * Android has no Autoplay yet (iOS's StationMixer), so there is no Autoplay section or toggle.
+ * Next; scroll up for the past. What Autoplay (the shared StationMixer) added gets its own section.
  */
 @Composable
 fun QueueView(
@@ -70,11 +69,13 @@ fun QueueView(
     onRemove: (Int) -> Unit,
     onShuffle: () -> Unit,
     onRepeat: () -> Unit,
+    onAutoplay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val history = queue.tracks.take(queue.currentIndex.coerceAtLeast(0))
-    val next = queue.tracks.drop(queue.currentIndex + 1)
     val firstNext = queue.currentIndex + 1
+    val upcoming = queue.tracks.withIndex().drop(firstNext)
+    val (auto, next) = upcoming.partition { queue.autoplay && it.value.id in queue.autoplayIds }
     // History header + rows come first; Playing Next's header sits at this list index.
     val playingNextItem = if (history.isEmpty()) 0 else history.size + 1
     val list = rememberLazyListState(initialFirstVisibleItemIndex = playingNextItem)
@@ -88,24 +89,45 @@ fun QueueView(
         }
         item(key = "playing-next") {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Playing Next", style = IOSFont.headline, color = Color.White, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Playing Next", style = IOSFont.headline, color = Color.White)
+                    if (next.isEmpty() && queue.autoplay) Text("Autoplay continues below", style = IOSFont.caption, color = Color.White.copy(alpha = 0.6f))
+                }
                 QueueToggle(Icons.Default.Shuffle, queue.mode == PlaybackMode.Shuffle, "Shuffle", onShuffle)
                 QueueToggle(
                     if (queue.mode == PlaybackMode.RepeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat,
                     queue.mode.isRepeat, "Repeat", onRepeat,
                 )
+                QueueToggle(Icons.Default.AllInclusive, queue.autoplay, "Autoplay", onAutoplay)
             }
         }
-        itemsIndexed(next, key = { i, t -> "n${firstNext + i}-${t.id}" }) { i, track ->
-            ReorderableRow(
-                track = track,
-                index = firstNext + i,
-                rowsBelow = next.size - 1 - i,
-                rowsAbove = i,
-                onPlay = onPlay, onMove = onMove, onRemove = onRemove,
-            )
+        upcomingRows(next, onPlay, onMove, onRemove)
+        if (auto.isNotEmpty()) {
+            item(key = "autoplay") {
+                Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Autoplay", style = IOSFont.headline, color = Color.White)
+                    Text("Mixed from this station and your music", style = IOSFont.caption, color = Color.White.copy(alpha = 0.6f))
+                }
+            }
+            upcomingRows(auto, onPlay, onMove, onRemove)
         }
     }
+}
+
+/** One section's upcoming rows; moves stay within the section, as iOS's `List.onMove`. */
+private fun androidx.compose.foundation.lazy.LazyListScope.upcomingRows(
+    rows: List<IndexedValue<Track>>,
+    onPlay: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onRemove: (Int) -> Unit,
+) = itemsIndexed(rows, key = { _, r -> "n${r.index}-${r.value.id}" }) { i, row ->
+    ReorderableRow(
+        track = row.value,
+        index = row.index,
+        rowsBelow = rows.size - 1 - i,
+        rowsAbove = i,
+        onPlay = onPlay, onMove = onMove, onRemove = onRemove,
+    )
 }
 
 @Composable

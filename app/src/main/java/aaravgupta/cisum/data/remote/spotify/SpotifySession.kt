@@ -34,6 +34,10 @@ class SpotifySession {
         Track(it.getString("id"), it.getString("title"), it.getString("artist"), it.str("album"), it.str("isrc"), it.getLong("durationMs"), it.str("artworkUrl"), it.optBoolean("explicit"))
     }
 
+    /** Imports one playlist (or Liked Songs) into the Library, as iOS's ImportDownloadManager does; its Library id. */
+    suspend fun importPlaylist(p: Playlist): String =
+        JSONObject(SwiftBridge.call("spotify.library.import", "id" to p.id, "title" to p.title, "owner" to p.owner.orEmpty(), "artworkUrl" to p.artworkUrl.orEmpty())).getString("id")
+
     private fun update(reply: String) = JSONObject(reply).let { mutableAccount.value = if (it.getBoolean("connected")) it.optString("name", "Connected") else null }
 
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }

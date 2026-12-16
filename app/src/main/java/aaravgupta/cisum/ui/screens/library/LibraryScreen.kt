@@ -89,18 +89,22 @@ fun libraryName(source: String) = when (source) {
 
 /**
  * LibraryView.swift: category rows for the kinds the library has, then Recently Added; with
- * nothing in it, the empty state. ponytail: no Artists row (iOS lists followed artists, not ported)
- * and no import flows yet (Import Playlist does nothing).
+ * nothing in it, the empty state. New / Import Playlist sit in the profile menu, as on iOS.
+ * ponytail: no Artists row (iOS lists followed artists, not ported).
  */
 @Composable
 fun LibraryScreen(onProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> Unit, onOpen: (String) -> Unit, vm: LibraryViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     var naming by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     val recentlyAdded = state.userPlaylists.sortedByDescending { it.importedAt }.take(12)
 
-    NavigationBarView(title = "Library", onProfile = onProfile) {
+    NavigationBarView(
+        title = "Library", onProfile = onProfile,
+        customActions = listOf("New Playlist" to { naming = true }, "Import Playlist" to { importing = true }),
+    ) {
         if (state.userPlaylists.isEmpty() && state.saved == null) {
-            item { EmptyLibrary(onNew = { naming = true }) }
+            item { EmptyLibrary(onNew = { naming = true }, onImport = { importing = true }) }
         } else {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -118,6 +122,7 @@ fun LibraryScreen(onProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) 
             }
         }
     }
+    if (importing) ImportSheet(onDismiss = { importing = false })
     if (naming) NewPlaylistAlert(onDismiss = { naming = false }) { name -> naming = false; vm.create(name) { onOpen(LibraryRoutes.playlist(it)) } }
 }
 
@@ -181,7 +186,7 @@ private fun LibraryArtwork(url: String?, modifier: Modifier, cornerRadius: Int =
 }
 
 @Composable
-private fun EmptyLibrary(onNew: () -> Unit) {
+private fun EmptyLibrary(onNew: () -> Unit, onImport: () -> Unit) {
     val c = Cisum.colors
     Column(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 60.dp),
@@ -195,7 +200,7 @@ private fun EmptyLibrary(onNew: () -> Unit) {
             style = IOSFont.subheadline, color = c.secondaryText, textAlign = TextAlign.Center,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Pill("Import Playlist", filled = true) {}
+            Pill("Import Playlist", filled = true, onClick = onImport)
             Pill("New Playlist", filled = false, onClick = onNew)
         }
     }

@@ -72,6 +72,7 @@ private fun stage(mode: NowPlayingMode, viewModel: PlayerViewModel, isPlaying: B
                     onRemove = viewModel::removeQueueEntry,
                     onShuffle = viewModel::toggleShuffle,
                     onRepeat = viewModel::cycleRepeat,
+                    onAutoplay = viewModel::toggleAutoplay,
                 )
                 NowPlayingMode.Artwork -> Unit
             }

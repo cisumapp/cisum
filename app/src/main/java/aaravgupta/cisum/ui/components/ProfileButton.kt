@@ -59,6 +59,8 @@ fun ProfileButton(
     onExpandedChange: (Boolean) -> Unit,
     onAction: (ProfileMenuAction) -> Unit,
     modifier: Modifier = Modifier,
+    /** `customActions`: a page's own rows, under a divider (Library's New / Import Playlist). */
+    customActions: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     val uri = LocalUriHandler.current
     val smooth = IOSMotion.smooth<Float>(0.3)
@@ -106,6 +108,12 @@ fun ProfileButton(
                             MenuPill("Support", Modifier.padding(horizontal = 10.dp)) {
                                 onExpandedChange(false)
                                 uri.openUri("https://discord.com/invite/Mb4F9Gmuex")
+                            }
+                            if (customActions.isNotEmpty()) {
+                                Box(Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth().height(1.dp).background(Cisum.colors.chromeStrong))
+                                customActions.forEach { (title, action) ->
+                                    MenuPill(title, Modifier.padding(horizontal = 10.dp)) { onExpandedChange(false); action() }
+                                }
                             }
                         }
                     }
