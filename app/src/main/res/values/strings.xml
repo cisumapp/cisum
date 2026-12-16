@@ -20,15 +20,6 @@
     <string name="library_refresh">Refresh library</string>
     <string name="library_liked">Liked songs</string>
     <string name="library_history">History</string>
-    <string name="profile_title">Profile &amp; Account</string>
-    <string name="profile_footer">Google sign-in is powered by YouTubeSDK OAuth and Discover now includes iTunesKit picks.</string>
-    <string name="session_state_logged_in">Session active</string>
-    <string name="session_state_logged_out">Session inactive</string>
-    <string name="session_state_validating">Validating session…</string>
-    <string name="session_google_sign_in_hint">Sign in below with your Google account to connect YouTube session data.</string>
-    <string name="session_action_google_sign_in">Sign in with Google</string>
-    <string name="session_action_cancel_sign_in">Cancel sign-in</string>
-    <string name="session_action_logout">Logout</string>
     <string name="player_empty">Pick a track from Home or Search</string>
     <string name="player_status_connecting">Connecting to playback service…</string>
     <string name="player_status_connected">Playback service ready</string>

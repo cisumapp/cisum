@@ -6,7 +6,6 @@ import aaravgupta.cisum.data.remote.youtube.YouTubeMusicClient
 import aaravgupta.cisum.data.remote.youtube.YouTubeOAuthClient
 import aaravgupta.cisum.data.repository.InMemoryMusicRepository
 import aaravgupta.cisum.data.repository.ListeningHistory
-import aaravgupta.cisum.data.session.SessionStore
 import aaravgupta.cisum.domain.repository.MusicRepository
 import aaravgupta.cisum.service.PlaybackController
 import android.content.Context
@@ -38,11 +37,10 @@ object AppModule {
     @Provides @Singleton @ApplicationScope
     fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    @Provides @Singleton fun sessionStore(@ApplicationContext context: Context): SessionStore = SessionStore(context)
     @Provides @Singleton fun playbackController(@ApplicationContext context: Context): PlaybackController = PlaybackController(context)
     @Provides @Singleton fun youTubeClient(): YouTubeClient = YouTubeClient(null)
     @Provides @Singleton fun youTubeMusicClient(youTube: YouTubeClient): YouTubeMusicClient = YouTubeMusicClient(youTube, null)
-    @Provides @Singleton fun youTubeOAuthClient(sessions: SessionStore): YouTubeOAuthClient = YouTubeOAuthClient(sessions, null)
+    @Provides @Singleton fun youTubeOAuthClient(): YouTubeOAuthClient = YouTubeOAuthClient()
     @Provides @Singleton fun iTunesClient(): iTunesClient = iTunesClient()
 
     /** Played audio on disk, LRU at 512 MB. One instance per directory, so a singleton. */

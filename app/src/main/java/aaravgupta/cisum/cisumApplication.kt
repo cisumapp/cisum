@@ -28,10 +28,7 @@ class cisumApplication : Application() {
         Perf.time("SwiftJS.install") { SwiftJS.install(this) }
         // visitorData + signature timestamp now, so the first play does not wait on them.
         scope.launch { runCatching { aaravgupta.cisum.swift.SwiftBridge.call("youtube.warmUp") } }
-        // A stored YouTube session that no longer validates is dropped, off the main thread.
-        scope.launch {
-            if (oauth.loadCookies().isNullOrBlank()) return@launch
-            if (!oauth.validateSession()) oauth.logout()
-        }
+        // A stored YouTube token: refreshed and put to use for YouTube Music requests.
+        scope.launch { runCatching { oauth.refresh() } }
     }
 }

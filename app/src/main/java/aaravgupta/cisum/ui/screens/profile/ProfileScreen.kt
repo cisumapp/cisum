@@ -53,9 +53,10 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ProfileScreen(
     onBack: () -> Unit,
+    onYouTubeLogin: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
-    val ui by viewModel.uiState.collectAsStateWithLifecycle()
+    val youtubeConnected by viewModel.youtubeConnected.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -66,11 +67,11 @@ fun ProfileScreen(
                 "Connected services",
                 footer = "Signed out, cisum still finds every artist, album and playlist through YouTube Music and Apple's catalogue.",
             ) {
-                ServiceRow("YouTube", if (ui.isLoggedIn) "Connected" else "Personalised search", separator = false, tile = {
+                ServiceRow("YouTube", if (youtubeConnected) "Connected" else "Personalised search", separator = false, tile = {
                     IconTile(Icons.Filled.SmartDisplay, Color(0xFFFF383C), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
                 }) {
-                    if (ui.isLoggedIn) CisumButton("Disconnect", viewModel::logoutSession, prominent = false, small = true, destructive = true)
-                    else CisumButton("Connect", viewModel::startGoogleSignIn, prominent = false, small = true, enabled = !ui.isValidatingSession)
+                    if (youtubeConnected) CisumButton("Disconnect", viewModel::disconnectYouTube, prominent = false, small = true, destructive = true)
+                    else CisumButton("Connect", onYouTubeLogin, prominent = false, small = true)
                 }
                 ServiceRow("Spotify", "Your playlists and liked songs", tile = {
                     IconTile(Icons.Filled.MusicNote, Color(0xFF34C759), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
