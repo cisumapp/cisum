@@ -67,9 +67,11 @@ jobs:
           java-version: 21
 
       - name: swan (`swift android`)
+        env:
+          SWAN_VERSION: v0.1.0
         run: |
-          git clone --depth 1 https://github.com/atpugvaraa/swan "$RUNNER_TEMP/swan"
-          cd "$RUNNER_TEMP/swan" && swift run -c release swift-android install
+          curl -fsSL "https://github.com/atpugvaraa/swan/releases/download/$SWAN_VERSION/install.sh" | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build the Swift bridge (app/libs/CisumBridge.aar)
         run: bash "$CORE/Modules/AndroidBridge/build-android.sh" "$GITHUB_WORKSPACE"
