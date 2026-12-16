@@ -15,6 +15,7 @@ swift sdk install https://download.swift.org/swift-6.4.2-release/android-sdk/swi
 sdkmanager "ndk;30.0.16248370"
 ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/30.0.16248370 \
   bash ~/Library/org.swift.swiftpm/swift-sdks/swift-6.4.2-RELEASE_android.artifactbundle/swift-android/scripts/setup-android-sdk.sh
+git clone https://github.com/atpugvaraa/swan && (cd swan && swift run -c release swift-android install)
 ```
 
 Build any one package:
@@ -23,8 +24,10 @@ Build any one package:
 swift build --swift-sdk swift-6.4.2-RELEASE_android --triple aarch64-unknown-linux-android28 --static-swift-stdlib
 ```
 
-Build the bridge into the app: `./build-android.sh [path/to/cisum-android]`. It strips the
-library and replaces it, with `libc++_shared.so`, inside the app's `app/libs/CisumBridge.aar`.
+Build the bridge into the app: `./build-android.sh [path/to/cisum-android]`. It runs swan's
+`swift android aar CisumBridge -c release --static-swift-stdlib` (stripped library plus
+`libc++_shared.so`) and copies the AAR to the app's `app/libs/CisumBridge.aar`. The Android
+release workflow on the android branch runs the same script.
 
 ## Checking it without the app
 
