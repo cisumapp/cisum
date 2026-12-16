@@ -92,6 +92,30 @@ public actor SQLitePlaylistStore: PlaylistStoring {
         playlistSnapshots().filter { $0.sourceProvider == .local }.map { LocalPlaylistRef(id: $0.playlistID, title: $0.title) }
     }
 
+    /// An imported playlist, as iOS's ImportDownloadManager writes one: the playlist already
+    /// imported from the same source keeps its id and date, and its rows are replaced.
+    @discardableResult
+    public func importPlaylist(_ snapshot: PlaylistSnapshot, items: [PlaylistItemSnapshot]) -> String {
+        let existing = playlistSnapshots().first {
+            $0.sourceProvider == snapshot.sourceProvider && $0.sourcePlaylistID != nil && $0.sourcePlaylistID == snapshot.sourcePlaylistID
+        }
+        let id = existing?.playlistID ?? snapshot.playlistID
+        save(PlaylistSnapshot(playlistID: id, title: snapshot.title, subtitle: snapshot.subtitle, descriptionText: snapshot.descriptionText,
+                              artworkURLString: snapshot.artworkURLString, sourceProvider: snapshot.sourceProvider,
+                              sourcePlaylistID: snapshot.sourcePlaylistID, sourceURLString: snapshot.sourceURLString,
+                              sourceOwnerName: snapshot.sourceOwnerName, itemCount: items.count,
+                              importedAt: existing?.importedAt ?? .now, updatedAt: .now))
+        try? db.execute("BEGIN")
+        try? db.execute("DELETE FROM playlist_item WHERE playlist_id = ?", [.text(id)])
+        for (index, item) in items.enumerated() {
+            var row = item
+            row.playlistID = id
+            insert(row, at: index)
+        }
+        try? db.execute("COMMIT")
+        return id
+    }
+
     // MARK: -
 
     private func playlist(_ id: String) -> PlaylistSnapshot? {

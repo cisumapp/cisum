@@ -1,5 +1,7 @@
 import Foundation
+import Models
 import SpotifySDK
+import YouTubeSDK
 
 /// `spotify.session.*` and `spotify.library.*`: Spotify connect and import, what
 /// SpotifySessionCoordinator and SpotifyImportService do on iOS. iOS logs in with a WKWebView
@@ -72,6 +74,26 @@ extension Bridge {
                 row["artworkUrl"] = t.album?.images.first?.url.absoluteString
                 return row
             })
+        case "library.import":
+            // ImportDownloadManager.run on iOS, for one Spotify playlist: rows marked matched with
+            // their Spotify id and ISRC; the player resolves each to a stream when played.
+            let id = try { guard let v = args["id"], !v.isEmpty else { throw Failure("spotify.library.import: missing 'id'") }; return v }()
+            let rows = try JSONSerialization.jsonObject(with: Data(try await spotifyCall("library.tracks", ["id": id]).utf8)) as? [[String: Any]] ?? []
+            let items = rows.enumerated().map { index, t -> PlaylistItemSnapshot in
+                let title = t["title"] as? String ?? "", artist = t["artist"] as? String
+                return PlaylistItemSnapshot(
+                    sortIndex: index, sourceTrackID: t["id"] as? String,
+                    sourceTrackFingerprint: "\(title)|\(artist ?? "")".lowercased(),
+                    title: title, artistName: artist, albumName: t["album"] as? String, isrc: t["isrc"] as? String,
+                    durationSeconds: (t["durationMs"] as? NSNumber).map { $0.doubleValue / 1000 }, artworkURLString: t["artworkUrl"] as? String,
+                    spotifyID: t["id"] as? String, isExplicit: t["explicit"] as? Bool, resolutionConfidence: 1, importStatus: .matched)
+            }
+            let owner = args["owner"].flatMap { $0.isEmpty ? nil : $0 }
+            let dest = await (try playlists.get()).importPlaylist(PlaylistSnapshot(
+                title: args["title"] ?? "Playlist", subtitle: owner.map { "by \($0)" },
+                artworkURLString: args["artworkUrl"].flatMap { $0.isEmpty ? nil : $0 }, sourceProvider: .spotify,
+                sourcePlaylistID: id, sourceOwnerName: owner), items: items)
+            return try json(["id": dest, "count": items.count])
         default:
             throw Failure("unknown method 'spotify.\(method)'")
         }
@@ -83,9 +105,8 @@ extension Bridge {
 
 /// The signed-in Spotify client, built from the saved `sp_dc` cookies.
 ///
-/// ponytail: cookies in UserDefaults (a plist in the app's private files on Android), as
-/// OAuthTokenStorage keeps YouTube's token; iOS keeps them in the Keychain. One client per
-/// cookie set, rebuilt when they change.
+/// Cookies kept by YouTubeSDK's Keychain (a private file on Android), where YouTube's token
+/// lives too; iOS keeps them in the Keychain. One client per cookie set, rebuilt on change.
 enum SpotifySession {
     private static let key = "cisum.spotify.cookies"
     private static let lock = NSLock()
@@ -93,13 +114,17 @@ enum SpotifySession {
 
     static func save(_ cookies: [String: String]?) {
         lock.lock(); defer { lock.unlock() }
-        UserDefaults.standard.set(cookies, forKey: key)
+        if let cookies, let data = try? JSONEncoder().encode(cookies) {
+            Keychain.save(String(decoding: data, as: UTF8.self), key: key)
+        } else {
+            Keychain.delete(key: key)
+        }
         cached = nil
     }
 
     static func auth(_ cookies: [String: String]? = nil) -> SpotifyAuthService? {
         lock.lock(); defer { lock.unlock() }
-        guard let cookies = cookies ?? UserDefaults.standard.dictionary(forKey: key) as? [String: String],
+        guard let cookies = cookies ?? Keychain.load(key: key).flatMap({ try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) }),
               let spDc = cookies["sp_dc"] else { return nil }
         if let cached, cached.cookies == cookies { return cached.auth }
         // An already-expired token: the first call mints a real one from the cookies.

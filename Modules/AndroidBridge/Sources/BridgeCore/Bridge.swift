@@ -135,6 +135,8 @@ public enum Bridge {
 
         case let m where m.hasPrefix("match."):
             return try await matchCall(m, args)
+        case "radio.next":
+            return try await radioCall(args)
         case let m where m.hasPrefix("queue."):
             return try await queueCall(String(m.dropFirst("queue.".count)), args)
 

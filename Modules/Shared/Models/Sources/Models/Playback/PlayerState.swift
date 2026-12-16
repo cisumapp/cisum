@@ -145,17 +145,6 @@ public struct LyricsContent: Sendable {
     }
 }
 
-/// One page of a radio station: the tracks to append, and where the next page starts.
-public struct RadioBatch: Sendable {
-    public let refs: [PlayableRef]
-    /// `nil` when the station has nothing further.
-    public let continuation: String?
-
-    public init(refs: [PlayableRef], continuation: String?) {
-        self.refs = refs
-        self.continuation = continuation
-    }
-}
 
 /// Commands the UI can send to the player.
 ///
@@ -198,3 +187,15 @@ public protocol PlaybackCommands: AnyObject, Sendable {
 }
 
 #endif
+
+/// One page of a radio station: the tracks to append, and where the next page starts.
+public struct RadioBatch: Sendable {
+    public let refs: [PlayableRef]
+    /// `nil` when the station has nothing further.
+    public let continuation: String?
+
+    public init(refs: [PlayableRef], continuation: String?) {
+        self.refs = refs
+        self.continuation = continuation
+    }
+}
