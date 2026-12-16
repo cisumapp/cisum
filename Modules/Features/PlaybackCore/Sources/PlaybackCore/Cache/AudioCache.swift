@@ -418,7 +418,6 @@ final class AudioCacheLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
 private struct UncheckedRequest: @unchecked Sendable {
     let value: AVAssetResourceLoadingRequest
 }
-#endif
 
 /// Logs where a slow or failed range spent its time — DNS, connect, TLS, waiting for the first
 /// byte — and over which protocol, so a stall on a bad link points at its cause.
@@ -436,3 +435,4 @@ private final class FetchTimings: NSObject, URLSessionTaskDelegate {
         PerfLog.warning("[CACHE] timings \(label): total \(Int(metrics.taskInterval.duration * 1000)) ms · \(t.networkProtocolName ?? "?") reused=\(t.isReusedConnection) · dns \(ms(t.domainLookupStartDate, t.domainLookupEndDate)) · connect \(ms(t.connectStartDate, t.connectEndDate)) · tls \(ms(t.secureConnectionStartDate, t.secureConnectionEndDate)) · first byte \(ms(t.requestStartDate, t.responseStartDate)) · body \(ms(t.responseStartDate, t.responseEndDate)) · got \(t.countOfResponseBodyBytesReceived) B · error \((task.error as? URLError)?.code.rawValue ?? 0)")
     }
 }
+#endif

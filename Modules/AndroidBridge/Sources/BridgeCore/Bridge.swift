@@ -16,7 +16,8 @@ public enum Bridge {
 
     // Not `YouTube.shared`: that facade is @MainActor, and on Android nothing drains the main
     // queue (no Looper integration), so any main-actor hop from a JNI thread hangs forever.
-    static let music = YouTubeMusicClient()
+    /// YouTube Music, signed in when a YouTube account is connected (see YouTubeAuthBridge).
+    static var music: YouTubeMusicClient { YouTubeSession.music }
     static let charts = YouTubeChartsClient()
     static let spotify = SpotifyPathfinderClient(auth: .headless())
 
@@ -125,6 +126,9 @@ public enum Bridge {
             return try await libraryCall(m, args)
         case let m where m.hasPrefix("home."):
             return try await homeCall(String(m.dropFirst("home.".count)), args)
+
+        case let m where m.hasPrefix("youtube.auth."):
+            return try await youtubeAuthCall(String(m.dropFirst("youtube.auth.".count)), args)
 
         case let m where m.hasPrefix("match."):
             return try await matchCall(m, args)
