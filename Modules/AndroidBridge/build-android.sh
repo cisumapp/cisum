@@ -19,6 +19,13 @@ swift build -c release --product CisumBridge --swift-sdk "$SDK" --triple "$TRIPL
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/jni/arm64-v8a"
+if [ ! -f "$AAR" ]; then # fresh checkout or CI: make the AAR's shell (no Java code, just the .so files)
+  mkdir -p "$(dirname "$AAR")"
+  printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="swift.cisumbridge">\n    <uses-sdk android:minSdkVersion="28" />\n</manifest>\n' > "$STAGE/AndroidManifest.xml"
+  printf 'PK\005\006\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0' > "$STAGE/classes.jar" # empty zip
+  : > "$STAGE/R.txt"
+  (cd "$STAGE" && zip -q "$AAR" AndroidManifest.xml classes.jar R.txt)
+fi
 "$LLVM/bin/llvm-strip" -o "$STAGE/jni/arm64-v8a/libCisumBridge.so" ".build/out/Products/Release-android-aarch64/libCisumBridge.so"
 cp "$LLVM/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$STAGE/jni/arm64-v8a/"
 (cd "$STAGE" && zip -q "$AAR" jni/arm64-v8a/*)
