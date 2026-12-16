@@ -59,13 +59,18 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash "$(find ~ -path '*swift-android/scripts/setup-android-sdk.sh' | head -1)"
 
-      - name: Build the Swift bridge (app/libs/CisumBridge.aar)
-        run: bash "$CORE/Modules/AndroidBridge/build-android.sh" "$GITHUB_WORKSPACE"
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+
+      - name: swan (`swift android`)
+        run: |
+          git clone --depth 1 https://github.com/atpugvaraa/swan "$RUNNER_TEMP/swan"
+          cd "$RUNNER_TEMP/swan" && swift run -c release swift-android install
+
+      - name: Build the Swift bridge (app/libs/CisumBridge.aar)
+        run: bash "$CORE/Modules/AndroidBridge/build-android.sh" "$GITHUB_WORKSPACE"
 
       - name: Build the signed APK
         env:
