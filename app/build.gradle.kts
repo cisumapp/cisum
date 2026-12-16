@@ -33,8 +33,11 @@ android {
         applicationId = "aaravgupta.cisum"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // CI passes these (.github/workflows/android-release.yml); local builds stay 1 / "dev".
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("versionName") as String?) ?: "dev"
+        // Only CI builds check GitHub Releases: a local build is debug-signed and can't take the update.
+        buildConfigField("boolean", "UPDATES", (findProperty("versionCode") != null).toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
@@ -44,12 +47,21 @@ android {
         )
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = System.getenv("SIGNING_KEYSTORE")?.let(::file)
+            storePassword = System.getenv("SIGNING_PASSWORD")
+            keyAlias = "cisum"
+            keyPassword = System.getenv("SIGNING_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // R8 + resource shrinking: what users run. Signed with the debug key for local testing only.
+            // R8 + resource shrinking: what users run. CI signs with the release key; local builds use the debug key.
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (System.getenv("SIGNING_KEYSTORE") != null) "release" else "debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

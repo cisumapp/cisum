@@ -1,0 +1,87 @@
+# Builds the signed release APK and publishes it as a GitHub Release the app updates from
+# (app/src/main/java/aaravgupta/cisum/update/Updater.kt).
+# Ship: push a tag like `android-v1.2.0` on the android branch, or run this workflow by hand.
+name: Android release
+
+on:
+  push:
+    tags: ["android-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: android-release
+
+jobs:
+  release:
+    runs-on: macos-15
+    env:
+      SWIFT_SDK_URL: https://download.swift.org/swift-6.4.2-release/android-sdk/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE_android.artifactbundle.tar.gz
+      SWIFT_SDK_CHECKSUM: 4d6ad63ea74becd58e123ff58b1b48c3be5ec0db0dff0ea5abe37ac007dd3233
+      NDK_VERSION: 30.0.16248370
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: test -n "$KEYSTORE" || { echo "::error::Set ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repo secrets"; exit 1; }
+
+      # The Swift core (YouTubeSDK, SpotifySDK, LyricsKit...) lives on main and its submodules.
+      - name: Check out cisum's Swift core
+        run: |
+          echo "CORE=$RUNNER_TEMP/cisum-core" >> "$GITHUB_ENV"
+          CORE=$RUNNER_TEMP/cisum-core
+          git config --global url."https://github.com/".insteadOf git@github.com:
+          git clone --depth 1 --recurse-submodules https://github.com/cisumapp/cisum.git "$CORE"
+          echo "CORE_SHA=$(git -C "$CORE" rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.CORE }}/Modules/AndroidBridge/.build
+          key: bridge-${{ env.CORE_SHA }}
+          restore-keys: bridge-
+
+      - name: Swift 6.4.2, Swift SDK for Android, NDK
+        run: |
+          curl -fsSLO https://download.swift.org/swiftly/darwin/swiftly.pkg
+          installer -pkg swiftly.pkg -target CurrentUserHomeDirectory
+          ~/.swiftly/bin/swiftly init --assume-yes --skip-install --quiet-shell-followup
+          # shellcheck source=/dev/null
+          . ~/.swiftly/env.sh
+          swiftly install --use --assume-yes 6.4.2
+          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
+          swift sdk install "$SWIFT_SDK_URL" --checksum "$SWIFT_SDK_CHECKSUM"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash \
+            ~/Library/org.swift.swiftpm/swift-sdks/swift-6.4.2-RELEASE_android.artifactbundle/swift-android/scripts/setup-android-sdk.sh
+
+      - name: Build the Swift bridge (app/libs/CisumBridge.aar)
+        run: bash "$CORE/Modules/AndroidBridge/build-android.sh" "$GITHUB_WORKSPACE"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the signed APK
+        env:
+          SIGNING_KEYSTORE: ${{ runner.temp }}/release.jks
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > "$SIGNING_KEYSTORE"
+          CODE=$GITHUB_RUN_NUMBER
+          if [ "$GITHUB_REF_TYPE" = tag ]; then NAME=${GITHUB_REF_NAME#android-v}; TAG=$GITHUB_REF_NAME; else NAME="build $CODE"; TAG=android-build-$CODE; fi
+          ./gradlew assembleRelease -PversionCode="$CODE" -PversionName="$NAME"
+          cp app/build/outputs/apk/release/app-release.apk "cisum-android-$CODE.apk"
+          { echo "CODE=$CODE"; echo "NAME=$NAME"; echo "TAG=$TAG"; } >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "cisum-android-$CODE.apk" --target "$GITHUB_SHA" \
+            --title "cisum for Android $NAME" --generate-notes --latest=false
