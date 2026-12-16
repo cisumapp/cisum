@@ -25,6 +25,8 @@ struct iOSApp: App {
         MainThreadWatchdog.start()
         let timer = PerfLog.start("ios-app-init")
         self.cisum = cisumModule()
+        // Siri / Shortcuts intents run in this process and drive the same player.
+        IntentBridge.module = cisum
         PerfLog.end(timer)
     }
 

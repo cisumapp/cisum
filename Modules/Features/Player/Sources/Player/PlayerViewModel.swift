@@ -55,6 +55,9 @@ public final class PlayerViewModel: PlaybackCommands {
     private let engine: PlaybackEngine
     private let resolver: PlaybackResolver
     private var nowPlayingCenter: NowPlayingCenter?
+    private var audioSessionObservers: [NSObjectProtocol] = []
+    /// Set when an interruption paused music that was playing, so only that music comes back.
+    private var resumeAfterInterruption = false
 
     /// The source registry, kept so diagnostics can name the source that actually served a stream.
     /// Which source plays a track is decided during resolution, so it cannot be read from the ref.
@@ -106,6 +109,36 @@ public final class PlayerViewModel: PlaybackCommands {
         let center = NowPlayingCenter(commands: self, nowPlaying: nowPlaying, transport: transport, progress: progress)
         center.registerCommands()
         self.nowPlayingCenter = center
+
+        audioSessionObservers = AudioSession.observe { [weak self] event in
+            self?.handleAudioSession(event)
+        }
+    }
+
+    /// Pauses for an interruption and resumes when the system says it may.
+    ///
+    /// Before this was wired, nothing listened: AVPlayer paused itself for the interruption but
+    /// `transport.isPlaying` stayed true, so the lock screen showed "playing" over silence and the
+    /// remote `play` command (which ignores play when already "playing") could not restart it.
+    private func handleAudioSession(_ event: AudioSession.Event) {
+        switch event {
+        case .interruptionBegan:
+            resumeAfterInterruption = transport.isPlaying
+            if transport.isPlaying { engine.pause() }
+            publishNowPlaying()
+        case .interruptionEndedShouldResume:
+            guard resumeAfterInterruption else { return }
+            resumeAfterInterruption = false
+            AudioSession.activate()
+            engine.resume()
+            publishNowPlaying()
+        case .interruptionEnded:
+            resumeAfterInterruption = false
+        case .routeLost:
+            resumeAfterInterruption = false
+            if transport.isPlaying { engine.pause() }
+            publishNowPlaying()
+        }
     }
 
     // MARK: - PlaybackCommands

@@ -20,6 +20,17 @@ import AVFAudio
 @MainActor
 public enum AudioSession {
     /// Configures for long-form music playback. Idempotent; safe to call more than once.
+    ///
+    /// Why this exact configuration (Spotify uses the same):
+    /// - `.playback`: audio keeps going with the screen locked and the app in the background
+    ///   (needs `UIBackgroundModes: audio`, set in iOS/cisum/Info.plist), and ignores the silent switch.
+    /// - no `.mixWithOthers`: a mixing session is not the "Now Playing app", so the lock screen,
+    ///   Control Centre and headphone buttons would not target cisum, and Siri could not resume it.
+    /// - `.longFormAudio` policy: routes to AirPlay 2 / long-form outputs and tells the system this
+    ///   is music the user will want back after an interruption.
+    /// - Not `.moviePlayback` or `.spokenAudio` mode: those change ducking and EQ behaviour.
+    /// Activation stays lazy (see `activate()`); an interruption is handled in
+    /// `PlayerViewModel.handleAudioSession`, which resumes only when the system says `.shouldResume`.
     public static func configure() {
         do {
             try AVAudioSession.sharedInstance().setCategory(
@@ -72,13 +83,25 @@ public enum AudioSession {
         }
     }
 
-    /// Observes interruptions (a phone call) and route changes (headphones unplugged).
+    /// What the system did to the session.
+    public enum Event: Sendable {
+        /// Another app or a call took the audio (the system has already paused the player).
+        case interruptionBegan
+        /// The interruption is over and the system says playback may resume (`.shouldResume`).
+        case interruptionEndedShouldResume
+        /// The interruption is over and the system does not suggest resuming.
+        case interruptionEnded
+        /// The output device went away (headphones unplugged); stay paused.
+        case routeLost
+    }
+
+    /// Observes interruptions (a phone call, Siri, another app's audio) and route changes.
     ///
-    /// - Parameter onInterruption: `true` when playback should stop, `false` when it may resume.
-    ///   Resumption is only suggested when the system sets `.shouldResume`; honouring that rather
-    ///   than always resuming is what stops music restarting after the user deliberately paused it
-    ///   via another app.
-    public static func observe(onInterruption: @escaping @MainActor (Bool) -> Void) -> [NSObjectProtocol] {
+    /// Resumption is only suggested when the system sets `.shouldResume`; honouring that rather
+    /// than always resuming is what stops music restarting after the user deliberately paused it
+    /// via another app. This is the Spotify behaviour: an interruption pauses, and when it ends
+    /// with `.shouldResume` the song carries on by itself.
+    public static func observe(onEvent: @escaping @MainActor (Event) -> Void) -> [NSObjectProtocol] {
         let center = NotificationCenter.default
 
         let interruption = center.addObserver(
@@ -100,9 +123,9 @@ public enum AudioSession {
             MainActor.assumeIsolated {
                 switch type {
                 case .began:
-                    onInterruption(true)
+                    onEvent(.interruptionBegan)
                 case .ended:
-                    onInterruption(!shouldResume)
+                    onEvent(shouldResume ? .interruptionEndedShouldResume : .interruptionEnded)
                 @unknown default:
                     break
                 }
@@ -121,7 +144,7 @@ public enum AudioSession {
 
             // Headphones pulled out. Pausing is the expected behaviour; continuing on the speaker
             // is the thing users complain about.
-            MainActor.assumeIsolated { onInterruption(true) }
+            MainActor.assumeIsolated { onEvent(.routeLost) }
         }
 
         return [interruption, route]
@@ -137,7 +160,9 @@ public enum AudioSession {
     public static func activate() {}
     public static func deactivate() {}
 
-    public static func observe(onInterruption _: @escaping @MainActor (Bool) -> Void) -> [NSObjectProtocol] {
+    public enum Event: Sendable { case interruptionBegan, interruptionEndedShouldResume, interruptionEnded, routeLost }
+
+    public static func observe(onEvent _: @escaping @MainActor (Event) -> Void) -> [NSObjectProtocol] {
         []
     }
 }
