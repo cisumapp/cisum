@@ -131,6 +131,19 @@ public struct PlayerAppearanceView: View {
                     }
                 }
 
+                #if os(iOS)
+                Section {
+                    Picker("Style", selection: $draft.lockScreenStyle) {
+                        ForEach(LockScreenStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Toggle("Use on Every Song", isOn: $draft.lockScreenAlways)
+                } header: {
+                    Text("Lock Screen")
+                } footer: {
+                    Text("Songs with no animated artwork get this on the lock screen (iOS 26). Turn on Use on Every Song to prefer it over Apple Music and Spotify motion covers.")
+                }
+                #endif
+
                 Section {
                     Button("Reset to Defaults") { draft = .standard }
                         .disabled(draft == .standard)

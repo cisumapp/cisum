@@ -6,6 +6,22 @@
 import Observation
 import SwiftUI
 
+/// What the iOS 26 lock screen shows behind a song that has no video of its own (and, when the
+/// user asks, behind every song). Rendered once per cover into a short loop kept on the device.
+public enum LockScreenStyle: String, CaseIterable, Sendable {
+    /// The player's vinyl, turning.
+    case vinyl
+    /// The cover breathing, with warm and cool light and grain.
+    case breathing
+
+    public var title: String {
+        switch self {
+        case .vinyl: "Vinyl"
+        case .breathing: "Breathing Cover"
+        }
+    }
+}
+
 /// Which player theme the user has chosen.
 ///
 /// Persisted immediately rather than debounced: unlike a slider, this changes at most once per
@@ -56,6 +72,22 @@ public final class PlayerThemeSettings {
         }
     }
 
+    /// What the lock screen shows for a song with no video.
+    public var lockScreenStyle: LockScreenStyle {
+        didSet {
+            guard lockScreenStyle != oldValue else { return }
+            defaults.set(lockScreenStyle.rawValue, forKey: Key.lockScreenStyle)
+        }
+    }
+
+    /// Show that on every song, even one with Apple Music motion artwork or a Spotify Canvas.
+    public var lockScreenAlways: Bool {
+        didSet {
+            guard lockScreenAlways != oldValue else { return }
+            defaults.set(lockScreenAlways, forKey: Key.lockScreenAlways)
+        }
+    }
+
     public static let asciiCellHeightRange: ClosedRange<Double> = 6 ... 18
     public static let coverGrainRange: ClosedRange<Double> = 0 ... 0.12
     public static let breatheSpeedRange: ClosedRange<Double> = 0.25 ... 3
@@ -72,9 +104,12 @@ public final class PlayerThemeSettings {
         public var asciiCellHeight: Double
         public var coverGrain: Double
         public var breatheSpeed: Double
+        public var lockScreenStyle: LockScreenStyle
+        public var lockScreenAlways: Bool
 
         public static let standard = Appearance(
-            theme: .default, asciiArtwork: false, asciiCellHeight: 9, coverGrain: 0.04, breatheSpeed: 1
+            theme: .default, asciiArtwork: false, asciiCellHeight: 9, coverGrain: 0.04, breatheSpeed: 1,
+            lockScreenStyle: .vinyl, lockScreenAlways: false
         )
     }
 
@@ -82,7 +117,8 @@ public final class PlayerThemeSettings {
         get {
             Appearance(
                 theme: selected, asciiArtwork: asciiArtwork, asciiCellHeight: asciiCellHeight,
-                coverGrain: coverGrain, breatheSpeed: breatheSpeed
+                coverGrain: coverGrain, breatheSpeed: breatheSpeed,
+                lockScreenStyle: lockScreenStyle, lockScreenAlways: lockScreenAlways
             )
         }
         set {
@@ -91,6 +127,8 @@ public final class PlayerThemeSettings {
             asciiCellHeight = newValue.asciiCellHeight
             coverGrain = newValue.coverGrain
             breatheSpeed = newValue.breatheSpeed
+            lockScreenStyle = newValue.lockScreenStyle
+            lockScreenAlways = newValue.lockScreenAlways
         }
     }
 
@@ -110,6 +148,9 @@ public final class PlayerThemeSettings {
         self.asciiCellHeight = stored(Key.asciiCellHeight, Self.asciiCellHeightRange, Appearance.standard.asciiCellHeight)
         self.coverGrain = stored(Key.coverGrain, Self.coverGrainRange, Appearance.standard.coverGrain)
         self.breatheSpeed = stored(Key.breatheSpeed, Self.breatheSpeedRange, Appearance.standard.breatheSpeed)
+        self.lockScreenStyle = defaults.string(forKey: Key.lockScreenStyle).flatMap(LockScreenStyle.init(rawValue:))
+            ?? Appearance.standard.lockScreenStyle
+        self.lockScreenAlways = defaults.bool(forKey: Key.lockScreenAlways)
     }
 
     private enum Key {
@@ -118,6 +159,8 @@ public final class PlayerThemeSettings {
         static let asciiCellHeight = "player.artwork.ascii.cellHeight"
         static let coverGrain = "player.artwork.grain"
         static let breatheSpeed = "player.artwork.breatheSpeed"
+        static let lockScreenStyle = "player.lockScreen.style"
+        static let lockScreenAlways = "player.lockScreen.always"
     }
 }
 

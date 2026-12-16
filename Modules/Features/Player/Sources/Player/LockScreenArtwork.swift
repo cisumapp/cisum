@@ -11,10 +11,12 @@
 //
 
 #if os(iOS)
+import Aesthetics
 import AVFoundation
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
+import SwiftUI
 import UIKit
 
 @available(iOS 26.0, *)
@@ -32,9 +34,9 @@ enum LockScreenArtwork {
         return url
     }()
 
-    // ponytail: "-v1" in the names, so a change to the look can retire what is kept by bumping it.
+    // ponytail: "-v5" in the names, so a change to the look can retire what is kept by bumping it.
     private static func file(_ name: String) -> URL {
-        directory.appendingPathComponent("\(name)-v1.mp4")
+        directory.appendingPathComponent("\(name)-v5.mp4")
     }
 
     // MARK: Reframing a video
@@ -103,12 +105,18 @@ enum LockScreenArtwork {
         return String(hash, radix: 16)
     }
 
-    /// A breathing loop of `cover`, kept under `name`.
-    static func generated(from cover: UIImage, name: String) async -> URL? {
-        let output = file("g-" + name)
+    /// A loop for `cover` in `style`, kept under `name`.
+    static func generated(from cover: UIImage, name: String, style: LockScreenStyle) async -> URL? {
+        let output = file("g-\(style.rawValue)-" + name)
         if FileManager.default.fileExists(atPath: output.path) { return output }
         guard let image = CIImage(image: cover) else { return nil }
-        return await Task.detached(priority: .utility) { render(image, to: output) }.value
+        switch style {
+        case .breathing:
+            return await Task.detached(priority: .utility) { render(image, to: output) }.value
+        case .vinyl:
+            guard let layers = await vinylLayers(cover: cover) else { return nil }
+            return await Task.detached(priority: .utility) { renderVinyl(layers, to: output) }.value
+        }
     }
 
     /// 10 seconds at 24 frames a second: two breaths, one pass of warm and cool light, and the
@@ -118,25 +126,6 @@ enum LockScreenArtwork {
 
     private static func render(_ cover: CIImage, to output: URL) -> URL? {
         let frame = CGRect(origin: .zero, size: size)
-        let context = CIContext(options: [.cacheIntermediates: false])
-        let temporary = directory.appendingPathComponent(UUID().uuidString + ".mp4")
-        guard let writer = try? AVAssetWriter(outputURL: temporary, fileType: .mp4) else { return nil }
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: Int(size.width),
-            AVVideoHeightKey: Int(size.height),
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 2_500_000],
-        ])
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: Int(size.width),
-            kCVPixelBufferHeightKey as String: Int(size.height),
-        ])
-        guard writer.canAdd(input) else { return nil }
-        writer.add(input)
-        guard writer.startWriting() else { return nil }
-        writer.startSession(atSourceTime: .zero)
-
         // What does not change from frame to frame.
         let extent = cover.extent
         let origin = cover.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
@@ -151,9 +140,7 @@ enum LockScreenArtwork {
                 "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1),
             ])
 
-        let total = Int(seconds) * fps
-        for index in 0..<total {
-            while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.005) }
+        return encode(to: output) { index in
             let time = Double(index) / Double(fps)
             // 0 = breathed out, 1 = breathed in.
             let breath = 0.5 - 0.5 * cos(2 * .pi * 2 * time / seconds)
@@ -174,16 +161,41 @@ enum LockScreenArtwork {
             ])
             // Grain, a new pattern each twelfth of a second, 12 of them to the loop.
             let step = CGFloat((index / 2) % 12)
-            lit = noise
+            return noise
                 .transformed(by: CGAffineTransform(translationX: step * 97, y: step * 61))
                 .cropped(to: frame)
                 .applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: lit.cropped(to: frame)])
                 .applyingFilter("CIColorControls", parameters: [kCIInputBrightnessKey: -0.025])
+        }
+    }
 
+    /// Writes `seconds` of `fps` frames, each made by `frame(index)`, to `output` as H.264.
+    private static func encode(to output: URL, frame makeFrame: (Int) -> CIImage) -> URL? {
+        let context = CIContext(options: [.cacheIntermediates: false])
+        let temporary = directory.appendingPathComponent(UUID().uuidString + ".mp4")
+        guard let writer = try? AVAssetWriter(outputURL: temporary, fileType: .mp4) else { return nil }
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: Int(size.width),
+            AVVideoHeightKey: Int(size.height),
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 2_500_000],
+        ])
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: Int(size.width),
+            kCVPixelBufferHeightKey as String: Int(size.height),
+        ])
+        guard writer.canAdd(input) else { return nil }
+        writer.add(input)
+        guard writer.startWriting() else { return nil }
+        writer.startSession(atSourceTime: .zero)
+
+        for index in 0..<(Int(seconds) * fps) {
+            while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.005) }
             guard let pool = adaptor.pixelBufferPool else { return nil }
             var buffer: CVPixelBuffer?
             guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer else { return nil }
-            context.render(lit, to: buffer)
+            context.render(makeFrame(index), to: buffer)
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: CMTimeScale(fps))) else { return nil }
         }
         input.markAsFinished()
@@ -201,6 +213,69 @@ enum LockScreenArtwork {
             return output
         } catch {
             return nil
+        }
+    }
+
+    // MARK: Vinyl
+
+    /// The pictures a vinyl frame is put together from. Drawn once by SwiftUI, with the player's own
+    /// `VinylDisk`, so the loop is the same record; each frame only turns and lays them.
+    private struct VinylLayers: @unchecked Sendable {
+        let record, label, shade: CIImage
+    }
+
+    /// The record's width against the frame's. The player's is 2.75 times the screen's width, and the
+    /// lock screen shows about 444 of the frame's 720 across, so 2.75 × 444 / 720.
+    private static let diskScale = 1.7
+    /// The record's middle, as a fraction of the frame's height from the top. The player's is 0.77,
+    /// so the record's top edge meets the lock screen's where the player's does.
+    private static let diskCentre = 0.78
+
+    @MainActor
+    private static func vinylLayers(cover: UIImage) -> VinylLayers? {
+        let disk = size.width * diskScale
+        func draw(_ view: some View) -> CIImage? {
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1
+            return renderer.cgImage.map { CIImage(cgImage: $0) }
+        }
+        let art = Image(uiImage: cover).resizable().scaledToFill()
+        guard let record = draw(VinylDisk(size: disk, part: .record) { art }),
+              let label = draw(VinylDisk(size: disk, part: .label) { Color.clear }),
+              let shade = draw(
+                  LinearGradient(
+                      colors: [.black, .black.opacity(0.6), .black.opacity(0.25), .clear, .clear],
+                      startPoint: .bottom, endPoint: .top
+                  )
+                  .frame(width: size.width, height: size.height)
+              )
+        else { return nil }
+        return VinylLayers(
+            record: record, label: label, shade: shade
+        )
+    }
+
+    /// One turn of the record in the loop's 10 seconds, about the 35 degrees a second of the player.
+    private static func renderVinyl(_ layers: VinylLayers, to output: URL) -> URL? {
+        let frame = CGRect(origin: .zero, size: size)
+        let radius = size.width * diskScale / 2
+        // Core Image counts from the bottom left.
+        let centre = CGPoint(x: size.width / 2, y: size.height * (1 - diskCentre))
+        let place = CGAffineTransform(translationX: centre.x - radius, y: centre.y - radius)
+        let background = CIImage(color: CIColor(red: 16 / 255, green: 16 / 255, blue: 16 / 255)).cropped(to: frame)
+        let label = layers.label.transformed(by: place)
+        
+        return encode(to: output) { index in
+            let time = Double(index) / Double(fps)
+            let turn = 2 * Double.pi * time / seconds
+            // SwiftUI turns clockwise; Core Image's angles run the other way.
+            let spin = CGAffineTransform(translationX: -radius, y: -radius)
+                .concatenating(CGAffineTransform(rotationAngle: -turn))
+                .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))
+            var picture = layers.record.transformed(by: spin).composited(over: background)
+            picture = label.composited(over: picture)
+            picture = layers.shade.composited(over: picture)
+            return picture.cropped(to: frame)
         }
     }
 

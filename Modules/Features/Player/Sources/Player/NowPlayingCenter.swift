@@ -121,8 +121,8 @@ public final class NowPlayingCenter {
         }
     }
 
-    /// For a track with no video of its own: a loop made from the cover, breathing as it does in the
-    /// player. Does nothing where the lock screen has no animated artwork, or once a real video has
+    /// For a track with no video of its own: a loop made from the cover, in the style chosen under
+    /// Player Appearance (the vinyl, or the cover breathing). Does nothing where the lock screen has no animated artwork, or once a real video has
     /// arrived.
     public func setGeneratedMotion(cover: URL?, for ref: PlayableRef) {
         #if os(iOS)
@@ -132,7 +132,9 @@ public final class NowPlayingCenter {
         else { return }
         Task {
             guard let image = try? await KingfisherManager.shared.retrieveImage(with: ArtworkURL.best(from: cover) ?? cover).image,
-                  let video = await LockScreenArtwork.generated(from: image, name: LockScreenArtwork.name(for: cover)),
+                  let video = await LockScreenArtwork.generated(
+                      from: image, name: LockScreenArtwork.name(for: cover), style: PlayerThemeSettings.shared.lockScreenStyle
+                  ),
                   nowPlaying.ref == ref, motion?.ref != ref
             else { return }
             motion = (ref, video, video, false)

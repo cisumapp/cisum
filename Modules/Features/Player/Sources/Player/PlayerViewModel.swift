@@ -379,14 +379,27 @@ public final class PlayerViewModel: PlaybackCommands {
                     self.nowPlaying.artworkURL = better
                 }
             }
+            // The user can ask for the generated loop (vinyl, or the breathing cover) on every song.
+            // Made from the album's cover, not a video frame, so it waits for that lookup.
+            let generate = { [weak self] in
+                var cover = ref.artworkURL
+                if cover?.host?.contains("ytimg.com") ?? true { cover = await motionArtwork.cover(request) ?? cover }
+                self?.nowPlayingCenter?.setGeneratedMotion(cover: cover, for: ref)
+            }
+            #if os(iOS)
+            if PlayerThemeSettings.shared.lockScreenAlways {
+                Task { await generate() }
+                return
+            }
+            #endif
             // The lock screen and Control Centre loop it too, once it is on the device.
             nowPlayingCenter?.setMotionVideo(motionArtwork.cachedVideo(request), for: ref)
             Task { [weak self] in
                 if let video = await motionArtwork.fetch(request) {
                     self?.nowPlayingCenter?.setMotionVideo(video, for: ref)
                 } else {
-                    // No video for this album anywhere: the lock screen gets the cover, breathing.
-                    self?.nowPlayingCenter?.setGeneratedMotion(cover: ref.artworkURL, for: ref)
+                    // No video for this album anywhere: the lock screen gets a loop made from the cover.
+                    await generate()
                 }
             }
         }
