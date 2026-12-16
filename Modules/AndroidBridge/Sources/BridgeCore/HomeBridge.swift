@@ -1,5 +1,6 @@
 import Foundation
 import HomeCore
+import SpotifySDK
 import YouTubeSDK
 
 /// `home.*`: the Home feed, run by the same `HomeViewModel` iOS uses (charts, YouTube Music
@@ -8,10 +9,11 @@ import YouTubeSDK
 /// Every op awaits its work and replies with the whole state, so Kotlin needs no push channel:
 /// `home.loadMore` waits for the page the view model started.
 extension Bridge {
-    @MainActor static let home = HomeViewModel(youtube: .shared)
+    @MainActor static let home = HomeViewModel(youtube: .shared, spotify: { SpotifySession.auth() ?? .anonymous })
 
     /// What a row needs to be drawn and tapped. `play` is set for songs and videos; other kinds
-    /// open by `kind` and `id` (album, artist, playlist, channel, shelf).
+    /// open by `kind` and `id` (album, artist, playlist, channel, shelf). A Spotify song's `play`
+    /// has `sourceID` "spotify" and its Spotify id in `videoId`: the player resolves it to a stream.
     struct HomeEntry: Encodable {
         struct Play: Encodable {
             let videoId: String
@@ -20,6 +22,7 @@ extension Bridge {
             let artworkURL: String?
             let durationSeconds: Double?
             let isVideo: Bool
+            var sourceID: String?
         }
 
         let key: String
@@ -53,6 +56,10 @@ extension Bridge {
             case let .main(.video(v)):
                 play = Play(videoId: v.id, title: v.title, artist: v.author, artworkURL: v.thumbnailURL,
                             durationSeconds: Double(v.lengthInSeconds), isVideo: true)
+            case let .spotifyTrack(t):
+                play = Play(videoId: t.id, title: t.name, artist: t.artists.map(\.name).joined(separator: ", "),
+                            artworkURL: t.album?.images.first?.url.absoluteString,
+                            durationSeconds: t.durationMS > 0 ? Double(t.durationMS) / 1000 : nil, isVideo: false, sourceID: "spotify")
             default: play = nil
             }
         }

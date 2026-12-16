@@ -1,20 +1,44 @@
 // KEEP: important, do not delete — radio / RadioKit. See docs/PROTECTED.md.
 //
 //  StationMixer.swift
-//  Core
+//  Radio
 //
 //  The endless queue: one station drawn from every service that has an opinion about the seed.
 //
 
 import Foundation
 import Models
-import Player
+import PlaybackCore
+import SpotifySDK
 import Utilities
 import YouTubeSDK
-#if canImport(SpotifySDK)
-import Authentication
-import SpotifySDK
-#endif
+
+/// The Spotify clients a station asks: the signed-in session's, or `.anonymous`.
+public struct SpotifyStationClients: Sendable {
+    public let search: SpotifySearchClient
+    public let recommendations: SpotifyRecommendationEngine
+    /// Liked songs and top tracks for the listening profile; nil when anonymous.
+    public let account: SpotifyAccountClient?
+    public let rest: SpotifyRESTClient?
+
+    public init(search: SpotifySearchClient, recommendations: SpotifyRecommendationEngine, account: SpotifyAccountClient?, rest: SpotifyRESTClient?) {
+        self.search = search
+        self.recommendations = recommendations
+        self.account = account
+        self.rest = rest
+    }
+
+    /// No sign-in: Spotify's catalogue and related artists, scored on the seed alone.
+    public static let anonymous: SpotifyStationClients = {
+        let pathfinder = SpotifyPathfinderClient(auth: .anonymous)
+        return SpotifyStationClients(
+            search: SpotifySearchClient(pathfinder: pathfinder),
+            recommendations: SpotifyRecommendationEngine(pathfinder: pathfinder, restClient: SpotifyRESTClient(auth: .anonymous)),
+            account: nil,
+            rest: nil
+        )
+    }()
+}
 
 /// Builds a song station from several services at once, one page per refill.
 ///
@@ -24,7 +48,8 @@ import SpotifySDK
 /// - **YouTube Music** — the seed's own radio (`RDAMVM<id>`), paged by its continuation.
 /// - **Spotify** — the recommendation engine, which scores candidates against the user's own top
 ///   artists and tracks. Each later page is seeded by one of Spotify's previous picks, so the
-///   station drifts outward instead of circling the first song. Only when a Spotify session exists.
+///   station drifts outward instead of circling the first song. Always: signed out it runs on an
+///   anonymous session and scores on the seed alone.
 /// - **Your music** — the user's own listening: plays in cisum itself, YouTube Music liked songs and
 ///   history, Spotify liked songs and top tracks, from whichever services are signed in. Each page mixes in the user's
 ///   tracks by artists already on the station, or a couple of favourites when none are.
@@ -36,8 +61,10 @@ import SpotifySDK
 /// The station is keyed by its seed: a new seed, or a fresh request (`continuation == nil`), starts
 /// a new station.
 @MainActor
-final class StationMixer {
+public final class StationMixer {
     private let youtube: YouTube
+    /// The signed-in Spotify session's clients, or `.anonymous`.
+    private let spotify: @MainActor () -> SpotifyStationClients
     /// The seed's YouTube video id: its own for a YouTube ref, otherwise the persisted binding.
     private let youtubeVideoID: @MainActor (PlayableRef) -> String?
     /// Tracks the user listened to in cisum itself, most recent first.
@@ -54,19 +81,21 @@ final class StationMixer {
     private var profileLoadedAt: Date?
     private static let profileLifetime: TimeInterval = 30 * 60
 
-    init(
+    public init(
         youtube: YouTube,
+        spotify: @escaping @MainActor () -> SpotifyStationClients,
         youtubeVideoID: @escaping @MainActor (PlayableRef) -> String?,
         localHistory: @escaping @MainActor () async -> [PlayableRef]
     ) {
         self.youtube = youtube
+        self.spotify = spotify
         self.youtubeVideoID = youtubeVideoID
         self.localHistory = localHistory
     }
 
     /// The station's next page. The continuation is opaque to the caller: non-nil while any source
     /// can produce more, which with Spotify's drift is indefinitely.
-    func nextPage(seed: PlayableRef, continuation: String?) async -> RadioBatch? {
+    public func nextPage(seed: PlayableRef, continuation: String?) async -> RadioBatch? {
         let key = "\(seed.sourceID):\(seed.sourceTrackID)"
         if continuation == nil || key != seedKey {
             seedKey = key
@@ -149,15 +178,12 @@ final class StationMixer {
     }
 
     private func spotifyProfile() async -> [PlayableRef] {
-        #if canImport(SpotifySDK)
-        guard let sdk = SpotifySessionCoordinator.shared.sdk else { return [] }
-        async let liked = try? sdk.account.likedSongs(offset: 0, limit: 50).items.map(\.track)
-        async let top = try? sdk.restClient.fetchTopTracks(timeRange: "short_term", limit: 50)
+        let clients = spotify()
+        guard let account = clients.account, let rest = clients.rest else { return [] }
+        async let liked = try? account.likedSongs(offset: 0, limit: 50).items.map(\.track)
+        async let top = try? rest.fetchTopTracks(timeRange: "short_term", limit: 50)
         let tracks = await (top ?? []) + (liked ?? [])
         return tracks.map(Self.ref(from:))
-        #else
-        return []
-        #endif
     }
 
     // MARK: - YouTube Music
@@ -185,14 +211,13 @@ final class StationMixer {
     // MARK: - Spotify
 
     private func spotifyPage(seed: PlayableRef) async -> [PlayableRef] {
-        #if canImport(SpotifySDK)
-        guard let sdk = SpotifySessionCoordinator.shared.sdk else { return [] }
+        let clients = spotify()
         let anchor = spotifyDriftSeeds.randomElement() ?? seed
         do {
-            guard let anchorTrack = try await sdk.search.search("\(anchor.title) \(anchor.artist)", limit: 1)
+            guard let anchorTrack = try await clients.search.search("\(anchor.title) \(anchor.artist)", limit: 1)
                 .tracks?.items.first
             else { return [] }
-            let picks = try await sdk.recommendations.generateRecommendations(for: anchorTrack, limit: 20)
+            let picks = try await clients.recommendations.generateRecommendations(for: anchorTrack, limit: 20)
                 .map(Self.ref(from:))
             spotifyDriftSeeds = picks
             return picks
@@ -200,9 +225,6 @@ final class StationMixer {
             PerfLog.warning("StationMixer: Spotify recommendations failed for '\(anchor.title)': \(error.localizedDescription)")
             return []
         }
-        #else
-        return []
-        #endif
     }
 
     // MARK: - Mapping
@@ -220,7 +242,6 @@ final class StationMixer {
         )
     }
 
-    #if canImport(SpotifySDK)
     private static func ref(from track: SpotifyTrack) -> PlayableRef {
         PlayableRef(
             songID: nil,
@@ -234,5 +255,4 @@ final class StationMixer {
             album: track.album?.name
         )
     }
-    #endif
 }

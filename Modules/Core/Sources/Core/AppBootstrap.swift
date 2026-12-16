@@ -26,6 +26,7 @@ import Player
 import Playlists
 import Plugins
 import Profile
+import Radio
 import Rechords
 import Search
 import SwiftData
@@ -394,6 +395,14 @@ enum AppBootstrap {
         // recommendations (see `StationMixer`), seeded by the seed's YouTube video id.
         let stationMixer = StationMixer(
             youtube: youtube,
+            spotify: {
+                #if canImport(SpotifySDK)
+                if let sdk = SpotifySessionCoordinator.shared.sdk {
+                    return SpotifyStationClients(search: sdk.search, recommendations: sdk.recommendations, account: sdk.account, rest: sdk.restClient)
+                }
+                #endif
+                return .anonymous
+            },
             youtubeVideoID: youtubeVideoID,
             localHistory: { await listeningHistoryStore.recentPlays() }
         )

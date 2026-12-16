@@ -459,7 +459,13 @@ public final class cisumModule {
         container.playbackServices.player.motionArtwork = motionArtworkStore.source
 
         // Initialize Features
-        self.home = HomeModule(youtube: youtube)
+        self.home = HomeModule(youtube: youtube, spotify: {
+            #if canImport(SpotifySDK)
+            SpotifySessionCoordinator.shared.sdk?.auth ?? .anonymous
+            #else
+            .anonymous
+            #endif
+        })
         self.discover = DiscoverModule()
         self.library = LibraryModule()
 

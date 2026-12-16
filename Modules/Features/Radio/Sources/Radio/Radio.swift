@@ -3,5 +3,5 @@
 //  Radio.swift
 //  Radio
 //
-//  World radio stations (RadioKit). Song radio — the endless queue — is `StationMixer` in Core.
+//  World radio stations (RadioKit). Song radio — the endless queue — is `StationMixer`, beside this file.
 //

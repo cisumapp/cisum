@@ -3,6 +3,7 @@ import HomeCore
 import Models
 import Player
 import Rechords
+import SpotifySDK
 import SwiftData
 import SwiftUI
 import Tracks
@@ -240,6 +241,24 @@ public struct HomeView: View {
                     artist: video.author,
                     artworkURL: video.thumbnailURL.flatMap(URL.init(string:)),
                     durationSeconds: TimeInterval(video.lengthInSeconds)
+                ),
+                preserveQueue: false
+            )
+            playerPresentationController.expand()
+        case let .spotifyTrack(track):
+            // Played like a tapped Spotify search result: the player resolves it to a stream.
+            searchViewModel?.recordSuccessfulPlayFromCurrentQuery()
+            playbackCommands?.load(
+                PlayableRef(
+                    songID: nil,
+                    sourceID: "spotify",
+                    sourceTrackID: track.id,
+                    title: track.name,
+                    artist: track.artists.map(\.name).joined(separator: ", "),
+                    artworkURL: track.album?.images.first?.url,
+                    durationSeconds: track.durationMS > 0 ? Double(track.durationMS) / 1000 : nil,
+                    isrc: track.isrc,
+                    album: track.album?.name
                 ),
                 preserveQueue: false
             )

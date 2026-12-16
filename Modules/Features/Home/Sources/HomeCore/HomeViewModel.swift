@@ -9,6 +9,7 @@ import Utilities
 
 import Foundation
 import Observation
+import SpotifySDK
 import YouTubeSDK
 
 private final class HomeFeedCache: Codable, Sendable {
@@ -26,7 +27,8 @@ private final class HomeFeedCache: Codable, Sendable {
 
     // 3: the charts SDK now names artists and reads song/video charts from chart playlists, so feeds
     // cached with "Unknown / N subscribers" rows are dropped instead of shown for up to six hours.
-    private static let currentVersion = 4
+    // 5: Spotify's Home songs join the feed.
+    private static let currentVersion = 5
 
     /// Chart region the feed was built for; a cache from another region is not reused. Nil in older caches.
     let region: String?
@@ -101,6 +103,8 @@ public final class HomeViewModel {
     }
 
     private let youtube: YouTube
+    /// The signed-in Spotify session, or `.anonymous`.
+    private let spotify: @MainActor () -> SpotifyAuthService
     private var continuationToken: String?
     private var loadedContinuationPages = 0
     private var seenItemKeys = Set<String>()
@@ -142,8 +146,9 @@ public final class HomeViewModel {
         continuationToken != nil && loadedContinuationPages < Pagination.maxPages
     }
 
-    public init(youtube: YouTube) {
+    public init(youtube: YouTube, spotify: @escaping @MainActor () -> SpotifyAuthService = { .anonymous }) {
         self.youtube = youtube
+        self.spotify = spotify
     }
 
     private func updateDisplayItems() {
@@ -241,6 +246,7 @@ public final class HomeViewModel {
         async let mainHomeResult = fetchMainHomeContinuation()
         async let topSongsResult = fetchTopSongs()
         async let trendingResult = fetchTrending()
+        async let spotifyResult = fetchSpotifyHome()
 
         switch await musicSectionsResult {
         case let .success(musicSections):
@@ -270,12 +276,25 @@ public final class HomeViewModel {
             PerfLog.warning("Home: top songs chart failed: \(error.localizedDescription)")
         }
 
+        var trendingItems: [HomeFeedItem] = []
         switch await trendingResult {
         case let .success(trends):
-            trending = trends.map(\.asHomeFeedItem)
+            trendingItems = trends.map(\.asHomeFeedItem)
         case let .failure(error):
             PerfLog.warning("Home: trending chart failed: \(error.localizedDescription)")
         }
+
+        // Spotify's Home: signed in, its rows are the user's own and lead the feed; anonymously they
+        // are the region's ("Trending songs") and join YouTube's trending chart, alternating.
+        let (spotifySections, spotifySignedIn) = await spotifyResult
+        let spotifyTracks = spotifySections.flatMap(\.tracks).map(HomeFeedItem.spotifyTrack)
+        PerfLog.info("Home: Spotify (signedIn=\(spotifySignedIn)): \(spotifySections.map { "\($0.title) [\($0.tracks.count)]" }.joined(separator: " | "))")
+        if spotifySignedIn {
+            mergedItems.insert(contentsOf: spotifyTracks, at: 0)
+        } else {
+            trendingItems = Self.alternate(trendingItems, spotifyTracks)
+        }
+        trending = trendingItems
 
         let hasItems = mergeItems(mergedItems, replacing: true)
 
@@ -300,6 +319,27 @@ public final class HomeViewModel {
             seenItemKeys: seenItemKeys,
             timestamp: feedFetchedAt
         ).save()
+    }
+
+    /// Spotify's rows of songs, and whether they are the signed-in user's. A signed-in session that
+    /// cannot load Home (no `sp_t` cookie) falls back to the anonymous one.
+    private func fetchSpotifyHome() async -> ([SpotifyHomeSection], Bool) {
+        let auth = spotify()
+        let signedIn = auth !== SpotifyAuthService.anonymous
+        do {
+            return (try await SpotifyPathfinderClient(auth: auth).fetchHomeTrackSections(), signedIn)
+        } catch {
+            PerfLog.warning("Home: Spotify home failed (signedIn=\(signedIn)): \(error.localizedDescription)")
+            guard signedIn else { return ([], false) }
+            let sections = (try? await SpotifyPathfinderClient(auth: .anonymous).fetchHomeTrackSections()) ?? []
+            return (sections, false)
+        }
+    }
+
+    private static func alternate(_ first: [HomeFeedItem], _ second: [HomeFeedItem]) -> [HomeFeedItem] {
+        (0 ..< max(first.count, second.count)).flatMap { index in
+            (index < first.count ? [first[index]] : []) + (index < second.count ? [second[index]] : [])
+        }
     }
 
     private func fetchMusicSections() async -> Result<[YouTubeMusicSection], Error> {
@@ -431,6 +471,7 @@ public enum HomeFeedItem: Identifiable, Codable, Sendable {
     case musicArtist(YouTubeMusicArtist)
     case musicPlaylist(YouTubeMusicPlaylist)
     case main(YouTubeItem)
+    case spotifyTrack(SpotifyTrack)
 
     public var id: String {
         stableKey
@@ -446,6 +487,8 @@ public enum HomeFeedItem: Identifiable, Codable, Sendable {
             "artist:\(artist.id)"
         case let .musicPlaylist(playlist):
             "playlist:\(playlist.id)"
+        case let .spotifyTrack(track):
+            "spotify:\(track.id)"
         case let .main(item):
             switch item {
             case let .video(video):
@@ -467,7 +510,7 @@ public enum HomeFeedItem: Identifiable, Codable, Sendable {
     }
 
     private enum ItemType: String, Codable {
-        case musicSong, musicAlbum, musicArtist, musicPlaylist, main
+        case musicSong, musicAlbum, musicArtist, musicPlaylist, main, spotifyTrack
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -488,6 +531,9 @@ public enum HomeFeedItem: Identifiable, Codable, Sendable {
         case let .main(item):
             try container.encode(ItemType.main, forKey: .type)
             try container.encode(item, forKey: .payload)
+        case let .spotifyTrack(track):
+            try container.encode(ItemType.spotifyTrack, forKey: .type)
+            try container.encode(track, forKey: .payload)
         }
     }
 
@@ -505,6 +551,8 @@ public enum HomeFeedItem: Identifiable, Codable, Sendable {
             self = try .musicPlaylist(container.decode(YouTubeMusicPlaylist.self, forKey: .payload))
         case .main:
             self = try .main(container.decode(YouTubeItem.self, forKey: .payload))
+        case .spotifyTrack:
+            self = try .spotifyTrack(container.decode(SpotifyTrack.self, forKey: .payload))
         }
     }
 }
@@ -588,6 +636,14 @@ extension HomeFeedItem {
             artworkURL = playlist.thumbnailURL
             formattedDuration = nil
 
+        case let .spotifyTrack(track):
+            let artist = track.artists.map(\.name).joined(separator: ", ")
+            title = normalizedMusicDisplayTitle(track.name, artist: artist)
+            subtitle = "\(normalizedMusicDisplayArtist(artist, title: track.name)) • \(track.album?.name ?? "Single")"
+            symbolName = "music.note"
+            artworkURL = track.album?.images.first?.url
+            formattedDuration = track.durationMS > 0 ? Self.formatDuration(Double(track.durationMS) / 1000) : nil
+
         case let .main(sourceItem):
             switch sourceItem {
             case let .video(video):
@@ -647,6 +703,7 @@ extension HomeFeedItem {
     private var isExplicitSong: Bool {
         if case let .musicSong(song) = self { return song.isExplicit }
         if case let .main(.song(song)) = self { return song.isExplicit }
+        if case let .spotifyTrack(track) = self { return track.isExplicit ?? false }
         return false
     }
 

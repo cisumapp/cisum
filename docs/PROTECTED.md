@@ -26,7 +26,7 @@ Found by the dead-code scan, kept on purpose.
 | What | Why it is kept | Where |
 | --- | --- | --- |
 | Listening history sessions (`startSession`, `finishSession`, `markScrobbled`) | the data Rechords is built on (Last.fm itself was removed at the owner's request; `wasScrobbled`/`scrobbledAt` stay in the SwiftData schema so existing stores migrate cleanly) | `Profile/ListeningHistoryStore.swift` |
-| Song radio / endless queue | radio seeding | `Core/StationMixer.swift` |
+| Song radio / endless queue | radio seeding | `Features/Radio/StationMixer.swift` |
 | Other StreamingKit packages (`SpotifySDK`, `YouTubeSDK`, `LyricsKit`, `iTunesKit`, `ProviderSDK`, `AndroidBridge`) | the owner's self-built SDKs | `Packages/StreamingKit/` |
 | Provider cases `kuwo`, `kugou`, `qqMusic`, `tencentMusic`, `neteaseMusic` | planned providers; also part of persisted raw values | `Models/MediaProvider.swift` |
 | Plugin settings API (`PluginStore.setSetting`) | plugin system | `Plugins/PluginStore.swift` |

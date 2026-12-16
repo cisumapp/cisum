@@ -28,6 +28,7 @@ let package = Package(
         .package(path: "../Player"),
         .package(path: "../Rechords"),
         .package(path: "../../../Packages/StreamingKit/YouTubeSDK"),
+        .package(path: "../../../Packages/StreamingKit/SpotifySDK"),
     ],
     targets: [
         .target(
@@ -35,6 +36,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Utilities", package: "Utilities"),
                 .product(name: "YouTubeSDK", package: "YouTubeSDK"),
+                .product(name: "SpotifySDK", package: "SpotifySDK"),
             ]
         ),
         .target(
@@ -48,6 +50,7 @@ let package = Package(
                 .product(name: "Player", package: "Player"),
                 .product(name: "Rechords", package: "Rechords"),
                 .product(name: "YouTubeSDK", package: "YouTubeSDK"),
+                .product(name: "SpotifySDK", package: "SpotifySDK"),
             ]
         ),
     ],
