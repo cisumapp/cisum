@@ -200,7 +200,8 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                     aaravgupta.cisum.ui.screens.album.CatalogRoutes.ARTIST,
                     arguments = listOf("name", "id").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
                 ) { aaravgupta.cisum.ui.screens.artist.ArtistScreen(onOpen = { nav.navigate(it) }) }
-                composable(cisumDestination.Profile.route) { ProfileScreen(onBack = { nav.popBackStack() }, onYouTubeLogin = { nav.navigate("youtube-login") }) }
+                composable(cisumDestination.Profile.route) { ProfileScreen(onBack = { nav.popBackStack() }, onYouTubeLogin = { nav.navigate("youtube-login") }, onSpotifyLogin = { nav.navigate("spotify-login") }) }
+                composable("spotify-login") { aaravgupta.cisum.ui.screens.profile.SpotifyLoginScreen(onDone = { nav.popBackStack() }) }
                 composable("youtube-login") { aaravgupta.cisum.ui.screens.profile.YouTubeLoginScreen(onDone = { nav.popBackStack() }) }
                 composable("settings") {
                     aaravgupta.cisum.ui.screens.settings.SettingsScreen(

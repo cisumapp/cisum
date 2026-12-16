@@ -3,6 +3,7 @@ package aaravgupta.cisum.di
 import aaravgupta.cisum.data.remote.itunes.iTunesClient
 import aaravgupta.cisum.data.remote.youtube.YouTubeClient
 import aaravgupta.cisum.data.remote.youtube.YouTubeMusicClient
+import aaravgupta.cisum.data.remote.spotify.SpotifySession
 import aaravgupta.cisum.data.remote.youtube.YouTubeOAuthClient
 import aaravgupta.cisum.data.repository.InMemoryMusicRepository
 import aaravgupta.cisum.data.repository.ListeningHistory
@@ -41,6 +42,7 @@ object AppModule {
     @Provides @Singleton fun youTubeClient(): YouTubeClient = YouTubeClient(null)
     @Provides @Singleton fun youTubeMusicClient(youTube: YouTubeClient): YouTubeMusicClient = YouTubeMusicClient(youTube, null)
     @Provides @Singleton fun youTubeOAuthClient(): YouTubeOAuthClient = YouTubeOAuthClient()
+    @Provides @Singleton fun spotifySession(): SpotifySession = SpotifySession()
     @Provides @Singleton fun iTunesClient(): iTunesClient = iTunesClient()
 
     /** Played audio on disk, LRU at 512 MB. One instance per directory, so a singleton. */

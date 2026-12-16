@@ -47,16 +47,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Profile/ProfileView.swift, signed out (cisum accounts and the Spotify SDK aren't on Android, so
- * the Account section, Apple/Google rows and Spotify toggles never show, as on an iOS build without them).
+ * Profile/ProfileView.swift, signed out (cisum accounts aren't on Android, so the Account section and
+ * Apple/Google rows never show). ponytail: no Spotify toggles yet (anonymous mode, sync, writes).
  */
 @Composable
 fun ProfileScreen(
     onBack: () -> Unit,
     onYouTubeLogin: () -> Unit,
+    onSpotifyLogin: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val youtubeConnected by viewModel.youtubeConnected.collectAsStateWithLifecycle()
+    val spotifyAccount by viewModel.spotifyAccount.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -73,10 +75,11 @@ fun ProfileScreen(
                     if (youtubeConnected) CisumButton("Disconnect", viewModel::disconnectYouTube, prominent = false, small = true, destructive = true)
                     else CisumButton("Connect", onYouTubeLogin, prominent = false, small = true)
                 }
-                ServiceRow("Spotify", "Your playlists and liked songs", tile = {
+                ServiceRow("Spotify", spotifyAccount ?: "Your playlists and liked songs", tile = {
                     IconTile(Icons.Filled.MusicNote, Color(0xFF34C759), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
                 }) {
-                    Text("Unavailable", style = IOSFont.footnote, color = Cisum.colors.textSecondary)
+                    if (spotifyAccount != null) CisumButton("Disconnect", viewModel::disconnectSpotify, prominent = false, small = true, destructive = true)
+                    else CisumButton("Connect", onSpotifyLogin, prominent = false, small = true)
                 }
             }
             FormSection {
