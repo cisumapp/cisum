@@ -22,7 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.UnfoldMore
@@ -32,8 +32,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,17 +47,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 
 /**
- * SwiftUI's `Form` as cisum draws it (`.listRowBackground(.surfaceRaised)` on `surfaceBackground`):
- * inset grouped sections, rows at least 44 tall, separators inset to the text.
+ * SwiftUI's `Form` as iOS 26 draws it in cisum: inset grouped cards (26 radius) on
+ * `surfaceBackground`, rows at least 52 tall, separators inset to the text on both sides.
+ * `topInset` is List's top content margin; Settings passes 0 (its hidden search field eats it).
  */
 @Composable
 fun FormScreen(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    topInset: Dp = 35.dp,
     leading: (@Composable RowScope.() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     header: (@Composable ColumnScope.() -> Unit)? = null,
@@ -67,15 +74,14 @@ fun FormScreen(
 ) {
     val c = Cisum.colors
     Column(modifier.fillMaxSize().background(c.surfaceBackground).statusBarsPadding()) {
-        // Inline navigation title with a back chevron, as `.navigationBarTitleDisplayMode(.inline)`.
-        Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 8.dp)) {
+        // Inline navigation title, the back button a 44 glass circle as on iOS 26.
+        Box(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp)) {
             Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
                 if (leading != null) leading()
-                else if (onBack != null) Row(
-                    Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Back", tint = c.textLink, modifier = Modifier.size(18.dp))
+                else if (onBack != null) GlassSurface(Modifier.size(44.dp), CircleShape) {
+                    Box(Modifier.fillMaxSize().clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.ArrowBackIosNew, "Back", tint = c.textPrimary, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
             Text(title, style = IOSFont.headline, color = c.textPrimary, modifier = Modifier.align(Alignment.Center))
@@ -83,7 +89,9 @@ fun FormScreen(
         }
         if (header != null) header()
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 120.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp).padding(top = topInset, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(26.dp),
             content = content,
         )
     }
@@ -109,16 +117,31 @@ fun FormSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Cisum.colors
-    Column(Modifier.fillMaxWidth().padding(top = if (header == null) 24.dp else 20.dp)) {
-        if (header != null) Text(
-            header.uppercase(), style = IOSFont.footnote, color = c.textSecondary,
-            modifier = Modifier.padding(start = 16.dp, bottom = 7.dp),
-        )
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.surfaceRaised), content = content)
+    Column(Modifier.fillMaxWidth()) {
+        if (header != null) Text(header, style = IOSFont.headline, color = c.textPrimary, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(LocalFormRowColor.current ?: c.formRow), content = content)
+        // iOS spaces sections 36 apart, 26 after a footer.
         if (footer != null) Text(
-            footer, style = IOSFont.footnote, color = c.textSecondary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp),
-        )
+            footer, style = IOSFont.footnote, color = c.textPrimary,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        ) else Spacer(Modifier.height(10.dp))
+    }
+}
+
+/** Rows take the system's grouped white; Profile's List overrides it with `surfaceRaised`. */
+val LocalFormRowColor = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+private val aaravgupta.cisum.ui.theme.CisumColors.formRow: Color
+    get() = if (isDark) Color(0xFF1C1C1E) else Color.White
+
+/**
+ * The Settings app's tinted square: a white symbol on the colour, top-lit when [gradient]
+ * (SwiftUI's `Color.gradient`).
+ */
+@Composable
+fun IconTile(icon: ImageVector, tint: Color, size: Dp = 29.dp, radius: Dp = size * 0.25f, gradient: Boolean = true, symbol: Dp = size * 0.52f) {
+    val bg = if (gradient) Brush.verticalGradient(listOf(lerp(tint, Color.White, 0.15f), tint)) else SolidColor(tint)
+    Box(Modifier.size(size).clip(RoundedCornerShape(radius)).background(bg), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(symbol))
     }
 }
 
@@ -128,15 +151,17 @@ fun FormRow(
     modifier: Modifier = Modifier,
     separator: Boolean = true,
     onClick: (() -> Unit)? = null,
+    separatorInset: Dp = 16.dp,
+    minHeight: Dp = 52.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     Column {
-        if (separator) HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = Cisum.colors.separatorLine)
+        if (separator) HorizontalDivider(Modifier.padding(start = separatorInset, end = 16.dp), thickness = 0.5.dp, color = Cisum.colors.separatorLine)
         Row(
             modifier
                 .fillMaxWidth()
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .heightIn(min = 44.dp)
+                .heightIn(min = minHeight)
                 .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -164,14 +189,18 @@ fun FormLink(label: String, value: String? = null, separator: Boolean = true, on
 fun FormToggle(label: String, checked: Boolean, separator: Boolean = true, onChange: (Boolean) -> Unit) =
     FormRow(separator = separator, onClick = { onChange(!checked) }) {
         Text(label, style = IOSFont.body, color = Cisum.colors.textPrimary, modifier = Modifier.weight(1f))
-        Switch(
-            checked, onChange,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
-                uncheckedTrackColor = Cisum.colors.fillStrong, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
-            ),
-        )
+        IOSToggle(checked)
     }
+
+/** iOS 26's switch: a 62x28 capsule with a 37x24 capsule thumb; on takes cisum's grey tint. */
+@Composable
+fun IOSToggle(checked: Boolean) {
+    val x by androidx.compose.animation.core.animateDpAsState(if (checked) 23.dp else 2.dp, IOSMotion.spring(0.3, 0.8), label = "thumb")
+    val track by androidx.compose.animation.animateColorAsState(if (checked) Color(0xFF8E8E93) else Cisum.colors.fillStrong, label = "track")
+    Box(Modifier.size(62.dp, 28.dp).clip(CircleShape).background(track)) {
+        Box(Modifier.offset(x = x, y = 2.dp).size(37.dp, 24.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape))
+    }
+}
 
 /** `Picker` in a Form: the label, the current choice, and a menu of the choices. */
 @Composable

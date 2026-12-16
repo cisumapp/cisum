@@ -200,11 +200,18 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                     aaravgupta.cisum.ui.screens.album.CatalogRoutes.ARTIST,
                     arguments = listOf("name", "id").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
                 ) { aaravgupta.cisum.ui.screens.artist.ArtistScreen(onOpen = { nav.navigate(it) }) }
-                composable(cisumDestination.Profile.route) { ProfileScreen(onSettings = { nav.navigate("settings") }) }
+                composable(cisumDestination.Profile.route) { ProfileScreen(onBack = { nav.popBackStack() }) }
                 composable("settings") {
                     aaravgupta.cisum.ui.screens.settings.SettingsScreen(
                         onBack = { nav.popBackStack() },
                         onAppearance = { nav.navigate("settings/appearance") },
+                        onPage = { nav.navigate("settings/page/${it.name}") },
+                    )
+                }
+                composable("settings/page/{page}") { entry ->
+                    aaravgupta.cisum.ui.screens.settings.SettingsPageScreen(
+                        page = aaravgupta.cisum.ui.screens.settings.SettingsPage.valueOf(entry.arguments?.getString("page") ?: "Playback"),
+                        onBack = { nav.popBackStack() },
                         onEqualizer = { nav.navigate("settings/equalizer") },
                     )
                 }
