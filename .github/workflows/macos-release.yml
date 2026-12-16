@@ -1,0 +1,129 @@
+# Builds, signs (Developer ID), notarizes and publishes the macOS app, then bumps the Homebrew
+# cask in cisumapp/homebrew-tap so `brew install --cask cisumapp/tap/cisum` gets it.
+# Ship a build: push a tag like `macos-v2.1`, or run this workflow by hand with a version.
+#
+# Repo secrets: MACOS_CERT_P12_BASE64 + MACOS_CERT_PASSWORD (Developer ID Application .p12),
+# APPLE_ID + APPLE_APP_PASSWORD (app-specific password) for notarytool, and TAP_TOKEN (a token
+# with contents:write on cisumapp/homebrew-tap).
+name: macOS release
+
+on:
+  push:
+    tags: ["macos-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 2.1"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: macos-release
+
+env:
+  TEAM_ID: 3YK32DPS3W
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - name: Version
+        run: |
+          VERSION=${{ github.event.inputs.version }}
+          [ -n "$VERSION" ] || VERSION=${GITHUB_REF_NAME#macos-v}
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=macos-v$VERSION" >> "$GITHUB_ENV"
+
+      - name: Check secrets
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+        run: test -n "$P12" && test -n "$APPLE_ID" || { echo "::error::Set MACOS_CERT_P12_BASE64, MACOS_CERT_PASSWORD, APPLE_ID, APPLE_APP_PASSWORD"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Submodules
+        run: |
+          git config --global url."https://github.com/".insteadOf git@github.com:
+          git submodule update --init --recursive --depth 1
+
+      - name: Import the signing certificate
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          KC=$RUNNER_TEMP/build.keychain-db
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p ci "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
+          security list-keychains -d user -s "$KC" login.keychain-db
+          rm "$RUNNER_TEMP/cert.p12"
+
+      - name: Build
+        run: |
+          xcodebuild -workspace cisum.xcworkspace -scheme macOS -configuration Release \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" \
+            DEVELOPMENT_TEAM="$TEAM_ID" ENABLE_HARDENED_RUNTIME=YES \
+            OTHER_CODE_SIGN_FLAGS=--timestamp \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Release" -maxdepth 1 -name '*.app' | head -1)
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          codesign --verify --deep --strict "$APP"
+
+      - name: Notarize and staple
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --apple-id "$APPLE_ID" \
+            --team-id "$TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple "$APP"
+          ditto -c -k --keepParent "$APP" "cisum-$VERSION.zip"
+          echo "SHA=$(shasum -a 256 "cisum-$VERSION.zip" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "cisum-$VERSION.zip" --target "$GITHUB_SHA" \
+            --title "cisum for macOS $VERSION" --notes "Built from ${GITHUB_SHA::7}. brew install --cask cisumapp/tap/cisum" --latest=false
+
+      - name: Update the Homebrew cask
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          [ -n "$TAP_TOKEN" ] || { echo "::warning::TAP_TOKEN not set, cask not updated"; exit 0; }
+          git clone "https://x-access-token:$TAP_TOKEN@github.com/cisumapp/homebrew-tap.git" "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Casks"
+          cat > "$RUNNER_TEMP/tap/Casks/cisum.rb" <<CASK
+          cask "cisum" do
+            version "$VERSION"
+            sha256 "$SHA"
+
+            url "https://github.com/cisumapp/cisum/releases/download/macos-v#{version}/cisum-#{version}.zip"
+            name "cisum"
+            desc "Music streaming app"
+            homepage "https://github.com/cisumapp/cisum"
+
+            depends_on macos: ">= :sonoma"
+
+            app "$(basename "$APP")"
+
+            zap trash: [
+              "~/Library/Application Support/cisum",
+              "~/Library/Group Containers/group.aaravgupta.cisum",
+            ]
+          end
+          CASK
+          sed -i '' 's/^          //' "$RUNNER_TEMP/tap/Casks/cisum.rb"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "cisum release bot" && git config user.email "actions@users.noreply.github.com"
+          git add Casks/cisum.rb && git commit -m "cisum $VERSION" && git push
