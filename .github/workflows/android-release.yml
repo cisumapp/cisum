@@ -90,5 +90,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" "cisum-android-$CODE.apk" --target "$GITHUB_SHA" \
-            --title "cisum for Android $NAME" --generate-notes --latest=false
+          # A new tag on an android commit "adds" this workflow file (main has none), which
+          # GITHUB_TOKEN may not do, so push builds tag main's head; the notes name the real commit.
+          TARGET=main; [ "$GITHUB_REF_TYPE" = tag ] && TARGET=$GITHUB_SHA
+          gh release create "$TAG" "cisum-android-$CODE.apk" --target "$TARGET" \
+            --title "cisum for Android $NAME" --notes "Built from android@${GITHUB_SHA::7}." --latest=false
