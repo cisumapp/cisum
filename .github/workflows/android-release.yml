@@ -20,10 +20,6 @@ concurrency: android-release
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      SWIFT_SDK_URL: https://download.swift.org/swift-6.4.2-release/android-sdk/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE_android.artifactbundle.tar.gz
-      SWIFT_SDK_CHECKSUM: 4d6ad63ea74becd58e123ff58b1b48c3be5ec0db0dff0ea5abe37ac007dd3233
-      NDK_VERSION: 30.0.16248370
     steps:
       - uses: actions/checkout@v4
 
@@ -47,31 +43,21 @@ jobs:
           key: bridge-${{ env.CORE_SHA }}
           restore-keys: bridge-
 
-      - name: Swift 6.4.2, Swift SDK for Android, NDK
+      # swan's setup installs Swift 6.4.2, the Swift SDK for Android and NDK r30 (its defaults are
+      # cisum's pins) and exports ANDROID_NDK_HOME and swiftly's PATH to later steps.
+      - name: Swift 6.4.2, Swift SDK for Android, NDK (swan setup)
+        env:
+          SWAN_VERSION: v0.1.1
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq binutils-gold libcurl4-openssl-dev
-          curl -fsSL "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" | tar xz
-          ./swiftly init --assume-yes --skip-install --quiet-shell-followup
-          # shellcheck source=/dev/null
-          . ~/.local/share/swiftly/env.sh
-          swiftly install --use --assume-yes 6.4.2
-          echo "$HOME/.local/share/swiftly/bin" >> "$GITHUB_PATH"
-          swift sdk install "$SWIFT_SDK_URL" --checksum "$SWIFT_SDK_CHECKSUM"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
-          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash "$(find ~ -path '*swift-android/scripts/setup-android-sdk.sh' | head -1)"
+          curl -fsSL "https://github.com/atpugvaraa/swan/releases/download/$SWAN_VERSION/install.sh" | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ~/.local/bin/swift-android setup --yes --use
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-
-      - name: swan (`swift android`)
-        env:
-          SWAN_VERSION: v0.1.0
-        run: |
-          curl -fsSL "https://github.com/atpugvaraa/swan/releases/download/$SWAN_VERSION/install.sh" | bash
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build the Swift bridge (app/libs/CisumBridge.aar)
         run: bash "$CORE/Modules/AndroidBridge/build-android.sh" "$GITHUB_WORKSPACE"
