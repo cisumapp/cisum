@@ -337,9 +337,12 @@ public final class HomeViewModel {
     }
 
     private static func alternate(_ first: [HomeFeedItem], _ second: [HomeFeedItem]) -> [HomeFeedItem] {
-        (0 ..< max(first.count, second.count)).flatMap { index in
-            (index < first.count ? [first[index]] : []) + (index < second.count ? [second[index]] : [])
+        var merged: [HomeFeedItem] = []
+        for index in 0 ..< max(first.count, second.count) {
+            if index < first.count { merged.append(first[index]) }
+            if index < second.count { merged.append(second[index]) }
         }
+        return merged
     }
 
     private func fetchMusicSections() async -> Result<[YouTubeMusicSection], Error> {
