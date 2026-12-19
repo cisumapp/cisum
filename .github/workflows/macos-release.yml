@@ -3,6 +3,7 @@
 # Ship a build: push a tag like `macos-v2.1`, or run this workflow by hand with a version.
 #
 # Repo secrets: MACOS_CERT_P12_BASE64 + MACOS_CERT_PASSWORD (Developer ID Application .p12),
+# MACOS_PROVISION_PROFILE_BASE64 (Developer ID profile with App Groups),
 # APPLE_ID + APPLE_APP_PASSWORD (app-specific password) for notarytool, and TAP_TOKEN (a token
 # with contents:write on cisumapp/homebrew-tap).
 name: macOS release
@@ -54,6 +55,7 @@ jobs:
         env:
           P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.MACOS_PROVISION_PROFILE_BASE64 }}
         run: |
           KC=$RUNNER_TEMP/build.keychain-db
           echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
@@ -64,6 +66,10 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
           security list-keychains -d user -s "$KC" login.keychain-db
           rm "$RUNNER_TEMP/cert.p12"
+          # The App Groups entitlement needs a Developer ID provisioning profile
+          PP="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PP"
+          echo "$PROFILE" | base64 --decode > "$PP/cisum.provisionprofile"
 
       - name: Newest Xcode
         run: |
@@ -76,7 +82,7 @@ jobs:
           xcodebuild -workspace cisum.xcworkspace -scheme macOS -configuration Release \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" \
-            DEVELOPMENT_TEAM="$TEAM_ID" ENABLE_HARDENED_RUNTIME=YES \
+            DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE_SPECIFIER=cisum ENABLE_HARDENED_RUNTIME=YES \
             OTHER_CODE_SIGN_FLAGS=--timestamp \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
           APP=$(find "$RUNNER_TEMP/dd/Build/Products/Release" -maxdepth 1 -name '*.app' | head -1)
