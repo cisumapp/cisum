@@ -27,7 +27,7 @@ env:
 
 jobs:
   release:
-    runs-on: macos-latest
+    runs-on: macos-27
     steps:
       - name: Version
         run: |
@@ -71,9 +71,10 @@ jobs:
           mkdir -p "$PP"
           echo "$PROFILE" | base64 --decode > "$PP/cisum.provisionprofile"
 
-      - name: Newest Xcode
+      - name: Xcode 27.2
         run: |
-          X=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          # Xcode 26's linker leaves the app with unresolvable witness-table binds (dyld "Symbol not found" at launch)
+          X=/Applications/Xcode_27.2.app
           sudo xcode-select -s "$X/Contents/Developer"
           xcodebuild -version
 
