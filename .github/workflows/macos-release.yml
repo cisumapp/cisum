@@ -79,10 +79,12 @@ jobs:
 
       - name: Build
         run: |
+          # The profile belongs to the app target only; a command-line override would hit every package target
+          perl -pi -e 's|(CODE_SIGN_ENTITLEMENTS = cisum/macOS.entitlements;)|$1 PROVISIONING_PROFILE_SPECIFIER = cisum;|' macOS/macOS.xcodeproj/project.pbxproj
           xcodebuild -workspace cisum.xcworkspace -scheme macOS -configuration Release \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" \
-            DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE_SPECIFIER=cisum ENABLE_HARDENED_RUNTIME=YES \
+            DEVELOPMENT_TEAM="$TEAM_ID" ENABLE_HARDENED_RUNTIME=YES \
             OTHER_CODE_SIGN_FLAGS=--timestamp \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
           APP=$(find "$RUNNER_TEMP/dd/Build/Products/Release" -maxdepth 1 -name '*.app' | head -1)
