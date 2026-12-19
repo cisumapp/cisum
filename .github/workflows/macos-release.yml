@@ -115,7 +115,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete "$TAG" -y 2>/dev/null || true # re-running a version replaces its release
-          gh release create "$TAG" "cisum-$VERSION.zip" --target "$GITHUB_SHA" \
+          gh release create "$TAG" "cisum-$VERSION.zip" \
             --title "cisum for macOS $VERSION" --notes "Built from ${GITHUB_SHA::7}. brew install --cask cisumapp/tap/cisum" --latest=false
 
       - name: Update the Homebrew cask
