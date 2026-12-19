@@ -97,8 +97,14 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
-          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --apple-id "$APPLE_ID" \
-            --team-id "$TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          AUTH=(--apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$APPLE_APP_PASSWORD")
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" "${AUTH[@]}" --wait --output-format json > "$RUNNER_TEMP/notary.json" || true
+          cat "$RUNNER_TEMP/notary.json"
+          ID=$(plutil -extract id raw -o - "$RUNNER_TEMP/notary.json")
+          if [ "$(plutil -extract status raw -o - "$RUNNER_TEMP/notary.json")" != Accepted ]; then
+            xcrun notarytool log "$ID" "${AUTH[@]}"
+            exit 1
+          fi
           xcrun stapler staple "$APP"
           ditto -c -k --keepParent "$APP" "cisum-$VERSION.zip"
           echo "SHA=$(shasum -a 256 "cisum-$VERSION.zip" | cut -d' ' -f1)" >> "$GITHUB_ENV"
