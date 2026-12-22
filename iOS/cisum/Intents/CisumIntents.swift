@@ -85,7 +85,7 @@ struct PlayTrackIntent: AudioPlaybackIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let module = IntentBridge.module else { throw IntentError.notReady }
-        await module.siriPlay(followedByMatches: song.ref)
+        module.siriPlay([song.ref])
         return .result(dialog: "Playing \(song.ref.title)")
     }
 }

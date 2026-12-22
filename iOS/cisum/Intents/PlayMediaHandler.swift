@@ -38,7 +38,7 @@ final class PlayMediaHandler: NSObject, @preconcurrency INPlayMediaIntentHandlin
         if let id = intent.mediaItems?.first?.identifier,
            let ref = try? JSONDecoder().decode(PlayableRef.self, from: Data(id.utf8))
         {
-            await module.siriPlay(followedByMatches: ref)
+            module.siriPlay([ref])
         } else if intent.resumePlayback == true {
             module.siriResume()
         } else if await !module.siriPlayLibrary() {
