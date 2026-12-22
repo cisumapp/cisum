@@ -60,7 +60,15 @@ struct TrackQuery: EntityStringQuery {
         }
     }
 
-    func suggestedEntities() async throws -> [TrackEntity] { [] }
+    /// The only names Siri can hear inside "Play X on cisum": an App Shortcut phrase matches the
+    /// values listed here, never free speech. Any other song goes through `PlayMusicIntent`,
+    /// which asks for the name.
+    // ponytail: 100 newest saved songs (the system caps an app at 1000 phrases, 3 per song).
+    // Free speech on iOS 17-26 needs SiriKit's INPlayMediaIntent.
+    func suggestedEntities() async throws -> [TrackEntity] {
+        guard let module = await IntentBridge.module else { return [] }
+        return await module.siriSavedSongs(limit: 100).map(TrackEntity.init)
+    }
 }
 
 // MARK: - Intents
@@ -85,7 +93,7 @@ struct PlayTrackIntent: AudioPlaybackIntent {
     }
 }
 
-/// For Shortcuts and for "play music on cisum" with no name: Siri asks what, then searches.
+/// For Shortcuts and for "play a song on cisum": Siri asks what, then searches for anything.
 struct PlayMusicIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Music"
     static let description = IntentDescription("Searches cisum and plays the best match.")
@@ -112,7 +120,7 @@ struct PlayLibraryIntent: AudioPlaybackIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let module = IntentBridge.module else { throw IntentError.notReady }
-        guard module.siriPlayLibrary() else { throw IntentError.emptyLibrary }
+        guard await module.siriPlayLibrary() else { throw IntentError.emptyLibrary }
         return .result(dialog: "Shuffling your library")
     }
 }
@@ -179,6 +187,7 @@ struct CisumShortcuts: AppShortcutsProvider {
             intent: PlayMusicIntent(),
             phrases: [
                 "Play music on \(.applicationName)",
+                "Play a song on \(.applicationName)",
                 "Search \(.applicationName)",
             ],
             shortTitle: "Play Music",

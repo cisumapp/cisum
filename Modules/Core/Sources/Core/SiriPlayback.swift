@@ -9,7 +9,6 @@
 
 import Foundation
 import Models
-import SwiftData
 import Utilities
 import YouTubeSDK
 
@@ -48,13 +47,23 @@ public extension cisumModule {
         }
     }
 
+    /// Every song in the library (starred and imported playlists), newest first. The library is
+    /// playlist rows: starring a song writes no `Song`.
+    func siriSavedSongs(limit: Int) async -> [PlayableRef] {
+        let items = await container.libraryServices.playlistLibraryStore.allItemSnapshots()
+        var seen = Set<String>()
+        return Array(items
+            .sorted { $0.createdAt > $1.createdAt }
+            .lazy
+            .filter { seen.insert($0.sourceTrackFingerprint).inserted }
+            .compactMap { $0.playableRef() }
+            .prefix(limit))
+    }
+
     /// Shuffles the user's saved songs. Returns false when the library is empty.
     @discardableResult
-    func siriPlayLibrary() -> Bool {
-        let context = ModelContext(modelContainer)
-        var descriptor = FetchDescriptor<Song>()
-        descriptor.fetchLimit = 500
-        let refs = ((try? context.fetch(descriptor)) ?? []).compactMap { $0.playableRef() }
+    func siriPlayLibrary() async -> Bool {
+        let refs = await siriSavedSongs(limit: 500)
         guard !refs.isEmpty else { return false }
         container.playbackServices.playbackCommands.setQueue(refs.shuffled(), startIndex: 0, shuffled: false)
         return true

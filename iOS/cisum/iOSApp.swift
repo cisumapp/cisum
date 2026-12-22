@@ -6,6 +6,7 @@
 //
 
 import Aesthetics
+import AppIntents
 import Core
 import Models
 import SwiftData
@@ -27,6 +28,8 @@ struct iOSApp: App {
         self.cisum = cisumModule()
         // Siri / Shortcuts intents run in this process and drive the same player.
         IntentBridge.module = cisum
+        // Tells Siri which song names the "Play X on cisum" phrases accept.
+        CisumShortcuts.updateAppShortcutParameters()
         PerfLog.end(timer)
     }
 
@@ -50,6 +53,8 @@ struct iOSApp: App {
         .onChange(of: scenePhase) { _, newPhase in
             PerfLog.info("Scene phase changed: \(String(describing: newPhase))")
             cisum.handleScenePhaseChange(newPhase)
+            // Picks up songs saved during this session.
+            if newPhase == .background { CisumShortcuts.updateAppShortcutParameters() }
         }
     }
 }
