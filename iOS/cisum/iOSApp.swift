@@ -8,6 +8,7 @@
 import Aesthetics
 import AppIntents
 import Core
+import Intents
 import Models
 import SwiftData
 import SwiftUI
@@ -16,6 +17,7 @@ import Utilities
 @main
 struct iOSApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
     private let cisum: cisumModule
 
@@ -55,6 +57,10 @@ struct iOSApp: App {
             cisum.handleScenePhaseChange(newPhase)
             // Picks up songs saved during this session.
             if newPhase == .background { CisumShortcuts.updateAppShortcutParameters() }
+            // SiriKit's "play <anything> on cisum" needs the user's permission, asked once.
+            if newPhase == .active, INPreferences.siriAuthorizationStatus() == .notDetermined {
+                INPreferences.requestSiriAuthorization { _ in }
+            }
         }
     }
 }

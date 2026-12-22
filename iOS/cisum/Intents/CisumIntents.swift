@@ -64,7 +64,7 @@ struct TrackQuery: EntityStringQuery {
     /// values listed here, never free speech. Any other song goes through `PlayMusicIntent`,
     /// which asks for the name.
     // ponytail: 100 newest saved songs (the system caps an app at 1000 phrases, 3 per song).
-    // Free speech on iOS 17-26 needs SiriKit's INPlayMediaIntent.
+    // Free speech goes through `PlayMediaHandler` (SiriKit).
     func suggestedEntities() async throws -> [TrackEntity] {
         guard let module = await IntentBridge.module else { return [] }
         return await module.siriSavedSongs(limit: 100).map(TrackEntity.init)
@@ -85,10 +85,7 @@ struct PlayTrackIntent: AudioPlaybackIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let module = IntentBridge.module else { throw IntentError.notReady }
-        // The rest of the matches follow it in the queue, so "next" has somewhere to go.
-        let rest = await module.siriSearch("\(song.ref.title) \(song.ref.artist)", limit: 6)
-            .filter { $0.sourceTrackID != song.ref.sourceTrackID }
-        module.siriPlay([song.ref] + rest)
+        await module.siriPlay(followedByMatches: song.ref)
         return .result(dialog: "Playing \(song.ref.title)")
     }
 }

@@ -20,6 +20,12 @@
 			</array>
 		</dict>
 	</array>
+	<key>INIntentsSupported</key>
+	<array>
+		<string>INPlayMediaIntent</string>
+	</array>
+	<key>NSSiriUsageDescription</key>
+	<string>cisum uses Siri to play the songs you ask for.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>cisum reads your AirPods' head movement so a nod or a shake of the head can control playback.</string>
 	<key>UIBackgroundModes</key>

@@ -47,6 +47,14 @@ public extension cisumModule {
         }
     }
 
+    /// Plays the song that was asked for, with other matches queued after it so "next" has
+    /// somewhere to go.
+    func siriPlay(followedByMatches ref: PlayableRef) async {
+        let rest = await siriSearch("\(ref.title) \(ref.artist)", limit: 6)
+            .filter { $0.sourceTrackID != ref.sourceTrackID }
+        siriPlay([ref] + rest)
+    }
+
     /// Every song in the library (starred and imported playlists), newest first. The library is
     /// playlist rows: starring a song writes no `Song`.
     func siriSavedSongs(limit: Int) async -> [PlayableRef] {
