@@ -59,13 +59,14 @@ public extension cisumModule {
     /// playlist rows: starring a song writes no `Song`.
     func siriSavedSongs(limit: Int) async -> [PlayableRef] {
         let items = await container.libraryServices.playlistLibraryStore.allItemSnapshots()
+        // A plain loop on purpose: a lazy chain walks a stateful dedupe filter twice and traps.
         var seen = Set<String>()
-        return Array(items
-            .sorted { $0.createdAt > $1.createdAt }
-            .lazy
-            .filter { seen.insert($0.sourceTrackFingerprint).inserted }
-            .compactMap { $0.playableRef() }
-            .prefix(limit))
+        var refs: [PlayableRef] = []
+        for item in items.sorted(by: { $0.createdAt > $1.createdAt }) where refs.count < limit {
+            guard let ref = item.playableRef(), seen.insert(item.sourceTrackFingerprint).inserted else { continue }
+            refs.append(ref)
+        }
+        return refs
     }
 
     /// Shuffles the user's saved songs. Returns false when the library is empty.
