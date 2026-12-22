@@ -56,7 +56,14 @@ struct iOSApp: App {
             PerfLog.info("Scene phase changed: \(String(describing: newPhase))")
             cisum.handleScenePhaseChange(newPhase)
             // Picks up songs saved during this session.
-            if newPhase == .background { CisumShortcuts.updateAppShortcutParameters() }
+            if newPhase == .background {
+                CisumShortcuts.updateAppShortcutParameters()
+                // Teaches Siri the playlist names, so it hears them in "play … on cisum".
+                Task {
+                    let titles = await cisum.siriPlaylists().map(\.title)
+                    INVocabulary.shared().setVocabularyStrings(NSOrderedSet(array: titles), of: .mediaPlaylistTitle)
+                }
+            }
             // SiriKit's "play <anything> on cisum" needs the user's permission, asked once.
             if newPhase == .active, INPreferences.siriAuthorizationStatus() == .notDetermined {
                 INPreferences.requestSiriAuthorization { _ in }

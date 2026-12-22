@@ -71,7 +71,55 @@ struct TrackQuery: EntityStringQuery {
     }
 }
 
+/// A playlist Siri can name. The names are listed in advance, so "play <playlist> on cisum" works.
+struct PlaylistEntity: AppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Playlist")
+    static let defaultQuery = PlaylistQuery()
+
+    let id: String
+    let title: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)")
+    }
+}
+
+struct PlaylistQuery: EntityStringQuery {
+    func entities(matching string: String) async throws -> [PlaylistEntity] {
+        guard let module = await IntentBridge.module,
+              let match = await module.siriPlaylist(named: string, exact: false)
+        else { return [] }
+        return [PlaylistEntity(id: match.playlistID, title: match.title)]
+    }
+
+    func entities(for identifiers: [String]) async throws -> [PlaylistEntity] {
+        try await suggestedEntities().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [PlaylistEntity] {
+        guard let module = await IntentBridge.module else { return [] }
+        return await module.siriPlaylists().map { PlaylistEntity(id: $0.playlistID, title: $0.title) }
+    }
+}
+
 // MARK: - Intents
+
+struct PlayPlaylistIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play a Playlist"
+    static let description = IntentDescription("Plays one of your cisum playlists.")
+
+    @Parameter(title: "Playlist", requestValueDialog: "Which playlist?")
+    var playlist: PlaylistEntity
+
+    static var parameterSummary: some ParameterSummary { Summary("Play \(\.$playlist)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let module = IntentBridge.module else { throw IntentError.notReady }
+        guard await module.siriPlayPlaylist(id: playlist.id) else { throw IntentError.nothingFound(playlist.title) }
+        return .result(dialog: "Playing \(playlist.title)")
+    }
+}
 
 struct PlayTrackIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play a Song"
@@ -179,6 +227,16 @@ struct CisumShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Play a Song",
             systemImageName: "play.circle.fill"
+        )
+        AppShortcut(
+            intent: PlayPlaylistIntent(),
+            phrases: [
+                "Play my \(\.$playlist) playlist on \(.applicationName)",
+                "Play the \(\.$playlist) playlist on \(.applicationName)",
+                "Play playlist \(\.$playlist) on \(.applicationName)",
+            ],
+            shortTitle: "Play a Playlist",
+            systemImageName: "music.note.list"
         )
         AppShortcut(
             intent: PlayMusicIntent(),

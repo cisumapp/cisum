@@ -70,6 +70,35 @@ public extension cisumModule {
         return true
     }
 
+    /// The user's playlists that have songs, most recently updated first.
+    func siriPlaylists() async -> [PlaylistSnapshot] {
+        let store = container.libraryServices.playlistLibraryStore
+        let filled = await Set(store.allItemSnapshots().map(\.playlistID))
+        return await store.playlistSnapshots().filter { filled.contains($0.playlistID) }
+    }
+
+    /// The playlist the user named. "my gym playlist" means "Gym". With `exact` false, part of a
+    /// title is enough.
+    func siriPlaylist(named spoken: String, exact: Bool) async -> PlaylistSnapshot? {
+        let name = spoken.lowercased().split(separator: " ")
+            .filter { $0 != "my" && $0 != "playlist" }
+            .joined(separator: " ")
+        guard !name.isEmpty else { return nil }
+        let playlists = await siriPlaylists()
+        return playlists.first { $0.title.lowercased() == name || $0.title.lowercased() == spoken.lowercased() }
+            ?? (exact ? nil : playlists.first { $0.title.localizedCaseInsensitiveContains(name) })
+    }
+
+    /// Plays a playlist in its own order. False when nothing in it can be played.
+    @discardableResult
+    func siriPlayPlaylist(id: String, shuffled: Bool = false) async -> Bool {
+        let items = await container.libraryServices.playlistLibraryStore.itemSnapshots(for: id)
+        let refs = items.compactMap { $0.playableRef() }
+        guard !refs.isEmpty else { return false }
+        container.playbackServices.playbackCommands.setQueue(shuffled ? refs.shuffled() : refs, startIndex: 0, shuffled: false)
+        return true
+    }
+
     /// Resume what was playing, never toggle: "play" while playing must not pause.
     func siriResume() {
         let transport = container.playbackServices.transportState
