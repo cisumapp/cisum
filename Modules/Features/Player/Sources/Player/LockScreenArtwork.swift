@@ -34,9 +34,9 @@ enum LockScreenArtwork {
         return url
     }()
 
-    // ponytail: "-v6" in the names, so a change to the look can retire what is kept by bumping it.
+    // ponytail: "-v7" in the names, so a change to the look can retire what is kept by bumping it.
     private static func file(_ name: String) -> URL {
-        directory.appendingPathComponent("\(name)-v6.mp4")
+        directory.appendingPathComponent("\(name)-v7.mp4")
     }
 
     // MARK: Reframing a video
@@ -123,6 +123,9 @@ enum LockScreenArtwork {
     /// grain cycling every second, so the end meets the start.
     private static let seconds = 10.0
     private static let fps = 24
+    /// The record turns at the screen's own rate: at 24 its edge jumps far enough between frames to
+    /// judder, where the player's does not.
+    private static let vinylFPS = 60
 
     private static func render(_ cover: CIImage, to output: URL) -> URL? {
         let frame = CGRect(origin: .zero, size: size)
@@ -170,7 +173,7 @@ enum LockScreenArtwork {
     }
 
     /// Writes `seconds` of `fps` frames, each made by `frame(index)`, to `output` as H.264.
-    private static func encode(to output: URL, frame makeFrame: (Int) -> CIImage) -> URL? {
+    private static func encode(to output: URL, fps: Int = fps, frame makeFrame: (Int) -> CIImage) -> URL? {
         let context = CIContext(options: [.cacheIntermediates: false])
         let temporary = directory.appendingPathComponent(UUID().uuidString + ".mp4")
         guard let writer = try? AVAssetWriter(outputURL: temporary, fileType: .mp4) else { return nil }
@@ -178,7 +181,7 @@ enum LockScreenArtwork {
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: Int(size.width),
             AVVideoHeightKey: Int(size.height),
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 2_500_000],
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 100_000 * fps],
         ])
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
@@ -266,8 +269,8 @@ enum LockScreenArtwork {
         let background = CIImage(color: CIColor(red: 16 / 255, green: 16 / 255, blue: 16 / 255)).cropped(to: frame)
         let label = layers.label.transformed(by: place)
         
-        return encode(to: output) { index in
-            let time = Double(index) / Double(fps)
+        return encode(to: output, fps: vinylFPS) { index in
+            let time = Double(index) / Double(vinylFPS)
             let turn = 2 * Double.pi * time / seconds
             // SwiftUI turns clockwise; Core Image's angles run the other way.
             let spin = CGAffineTransform(translationX: -radius, y: -radius)
