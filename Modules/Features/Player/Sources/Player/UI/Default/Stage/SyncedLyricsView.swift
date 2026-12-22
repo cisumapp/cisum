@@ -78,7 +78,7 @@ struct LyricLineView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sung(line.syllables ?? (isActive ? Self.estimatedSyllables(line.text, start: line.timestamp, gap: gapToNext) : nil), fallback: line.text, dimmed: 1)
+            sung(line.syllables ?? Self.estimatedSyllables(line.text, start: line.timestamp, gap: gapToNext), fallback: line.text, dimmed: 1, swells: line.syllables != nil)
                 .font(mainFont)
             // Backing vocals sit under the line, smaller and quieter, as in Apple Music.
             if let background = line.backgroundSyllables, !background.isEmpty {
@@ -93,7 +93,7 @@ struct LyricLineView: View {
         }
         .blur(radius: blurForDistance)
         .scaleEffect(scaleForDistance, anchor: .leading)
-        .shadow(color: isActive ? .primary.opacity(0.3) : .clear, radius: 10, x: 0, y: 0)
+        .shadow(color: isActive ? .primary.opacity(0.15) : .clear, radius: 10, x: 0, y: 0)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .contentShape(Rectangle())
@@ -114,10 +114,16 @@ struct LyricLineView: View {
     }
 
     /// Syllables filling as they are sung on the active line; plain text everywhere else.
+    /// On iOS 18 the same view draws both states, so a line change does not swap views.
     @ViewBuilder
-    private func sung(_ syllables: [LyricSyllable]?, fallback: String, dimmed: Double) -> some View {
+    private func sung(_ syllables: [LyricSyllable]?, fallback: String, dimmed: Double, swells: Bool = true) -> some View {
         // Only the active line runs a per-frame clock, so the sweep never redraws the whole ForEach.
-        if isActive, let syllables, !syllables.isEmpty {
+        if #available(iOS 18.0, macOS 15.0, *), let syllables, !syllables.isEmpty {
+            TimelineView(.animation(paused: !isActive || !playerViewModel.isPlaying)) { _ in
+                KaraokeText(syllables: syllables, time: isActive ? playerViewModel.playbackTime : nil, swells: swells)
+                    .opacity(dimmed * (isActive ? 1.0 : opacityForDistance))
+            }
+        } else if isActive, let syllables, !syllables.isEmpty {
             TimelineView(.animation(paused: !playerViewModel.isPlaying)) { _ in
                 syllablesText(syllables, currentTime: playerViewModel.playbackTime)
                     .opacity(dimmed)
