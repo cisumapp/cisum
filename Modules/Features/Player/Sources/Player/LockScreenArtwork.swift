@@ -34,9 +34,9 @@ enum LockScreenArtwork {
         return url
     }()
 
-    // ponytail: "-v5" in the names, so a change to the look can retire what is kept by bumping it.
+    // ponytail: "-v6" in the names, so a change to the look can retire what is kept by bumping it.
     private static func file(_ name: String) -> URL {
-        directory.appendingPathComponent("\(name)-v5.mp4")
+        directory.appendingPathComponent("\(name)-v6.mp4")
     }
 
     // MARK: Reframing a video
@@ -224,12 +224,13 @@ enum LockScreenArtwork {
         let record, label, shade: CIImage
     }
 
-    /// The record's width against the frame's. The player's is 2.75 times the screen's width, and the
-    /// lock screen shows about 444 of the frame's 720 across, so 2.75 × 444 / 720.
-    private static let diskScale = 1.7
-    /// The record's middle, as a fraction of the frame's height from the top. The player's is 0.77,
-    /// so the record's top edge meets the lock screen's where the player's does.
-    private static let diskCentre = 0.78
+    /// The record's width against the frame's: the player's own (2.75 times the screen's width). The
+    /// lock screen shows the whole width of the frame, so the two numbers are the same.
+    private static let diskScale = 2.75
+    /// The record's middle, as a fraction of the frame's height from the top. It sits below the
+    /// frame, which the lock screen starts about a tenth of the way down, so that the record lands
+    /// where the player's does. Measured from screenshots of both.
+    private static let diskCentre = 1.09
 
     @MainActor
     private static func vinylLayers(cover: UIImage) -> VinylLayers? {
