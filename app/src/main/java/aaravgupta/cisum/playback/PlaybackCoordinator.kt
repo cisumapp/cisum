@@ -8,11 +8,11 @@ import aaravgupta.cisum.service.PlaybackController
 import aaravgupta.cisum.service.toRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,8 +29,9 @@ class PlaybackCoordinator @Inject constructor(
     private val streams: aaravgupta.cisum.service.stream.StreamUrlResolver,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
-    private val expand = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val expandRequests: SharedFlow<Unit> = expand.asSharedFlow()
+    // A channel, so a link that starts the app still opens the player once the UI is there.
+    private val expand = Channel<Unit>(Channel.CONFLATED)
+    val expandRequests: Flow<Unit> = expand.receiveAsFlow()
 
     /** What the player was last given. It moves through this on its own. */
     @Volatile private var queue: List<Track> = emptyList()
@@ -64,7 +65,7 @@ class PlaybackCoordinator @Inject constructor(
      */
     fun play(track: Track, queue: List<Track> = listOf(track), openPlayer: Boolean = true) {
         aaravgupta.cisum.perf.Perf.playRequestedAt = android.os.SystemClock.elapsedRealtime()
-        if (openPlayer) expand.tryEmit(Unit)
+        if (openPlayer) expand.trySend(Unit)
         streams.prefetch(track.id, track.sourceID?.let { track.toRef().toString() })
         this.queue = queue.ifEmpty { listOf(track) }
         repository.setNowPlaying(track)

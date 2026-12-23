@@ -29,12 +29,33 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.cisum"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- cisum share links (iOS's applinks: and cisum://). Artist and album links stay on the web: no app opens them yet.
+                 https opens here only while www.cisum.studio/.well-known/assetlinks.json names this app's signing key. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="www.cisum.studio" />
+                <data android:host="cisum.studio" />
+                <data android:path="/song" />
+                <data android:path="/playlist" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cisum" />
+                <data android:host="song" />
+                <data android:host="playlist" />
             </intent-filter>
         </activity>
 

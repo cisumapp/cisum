@@ -168,6 +168,17 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             restoreState = true
         }
     }
+    LaunchedEffect(Unit) { shell.showLibrary.collect { go(cisumDestination.Library) } }
+    val shared by shell.sharedPlaylist.collectAsStateWithLifecycle()
+    shared?.let { p ->
+        aaravgupta.cisum.ui.components.CisumAlert(
+            if (p.failed) "Couldn't add “${p.title}”" else "Add “${p.title}” to your library?",
+            onDismiss = { shell.sharedPlaylist.value = null },
+            message = if (p.failed) "It may be private, or you may be offline." else p.message,
+            confirm = if (p.failed) "Try Again" else "okayy", cancel = "nvm",
+            onConfirm = { shell.importShared(p) },
+        )
+    }
     val openProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> Unit = {
         when (it) {
             aaravgupta.cisum.ui.components.ProfileMenuAction.Profile -> nav.navigate(cisumDestination.Profile.route)

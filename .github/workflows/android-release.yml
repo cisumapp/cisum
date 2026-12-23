@@ -74,6 +74,8 @@ jobs:
           sed -i '/org.gradle.java.home/d' gradle.properties # local Android Studio JDK path
           ./gradlew assembleRelease -PversionCode="$CODE" -PversionName="$NAME"
           cp app/build/outputs/apk/release/app-release.apk "cisum-android-$CODE.apk"
+          # The fingerprint cisum.studio/.well-known/assetlinks.json must name for share links to open the app.
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "cisum-android-$CODE.apk" | grep SHA-256
           { echo "CODE=$CODE"; echo "NAME=$NAME"; echo "TAG=$TAG"; } >> "$GITHUB_ENV"
 
       - name: Publish the release
