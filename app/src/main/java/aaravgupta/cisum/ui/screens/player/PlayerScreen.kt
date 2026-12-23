@@ -56,12 +56,12 @@ fun PlayerScreen(
                 )
             }
         },
-        stage = { stage(it, viewModel, uiState.isPlaying, position) },
+        stage = { stage(it, viewModel, uiState.nowPlaying, uiState.isPlaying, position) },
     )
 }
 
 @Composable
-private fun stage(mode: NowPlayingMode, viewModel: PlayerViewModel, isPlaying: Boolean, position: androidx.compose.runtime.State<Long>) {
+private fun stage(mode: NowPlayingMode, viewModel: PlayerViewModel, track: aaravgupta.cisum.data.model.Track?, isPlaying: Boolean, position: androidx.compose.runtime.State<Long>) {
             when (mode) {
                 NowPlayingMode.Lyrics -> LyricsView(
                     state = viewModel.lyrics.collectAsStateWithLifecycle().value,
@@ -69,6 +69,7 @@ private fun stage(mode: NowPlayingMode, viewModel: PlayerViewModel, isPlaying: B
                     positionMs = { position.value },
                     isPlaying = isPlaying,
                     onSeek = viewModel::seekTo,
+                    track = track,
                 )
                 NowPlayingMode.Queue -> QueueView(
                     queue = viewModel.queue.collectAsStateWithLifecycle().value,

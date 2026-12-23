@@ -20,6 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import aaravgupta.cisum.data.lyrics.LyricLine
+import aaravgupta.cisum.data.lyrics.LyricPick
+import aaravgupta.cisum.data.model.Track
+import aaravgupta.cisum.ui.theme.Cisum
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Row
 import aaravgupta.cisum.data.lyrics.Lyrics
 import aaravgupta.cisum.data.lyrics.LyricsState
 import aaravgupta.cisum.ui.components.IOSMotion
@@ -79,13 +85,14 @@ fun LyricsView(
     positionMs: () -> Long,
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
+    track: Track?,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier, contentAlignment = Alignment.Center) {
         when (state) {
             LyricsState.Idle -> Unit
             LyricsState.Loading -> LyricsSkeleton()
-            is LyricsState.Synced -> SyncedLyricsView(state.lines, currentIndex, positionMs, isPlaying, onSeek)
+            is LyricsState.Synced -> SyncedLyricsView(state.lines, currentIndex, positionMs, isPlaying, onSeek, track)
             is LyricsState.Plain -> PlainLyricsView(state.text)
             is LyricsState.Unavailable -> Column(
                 Modifier.padding(30.dp),
@@ -117,12 +124,15 @@ private fun SyncedLyricsView(
     positionMs: () -> Long,
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
+    track: Track?,
 ) {
     val scroll = rememberScrollState()
-    // The listener scrolled away: every line stays sharp and the list
-    // stays where they put it, until they tap a line or ask to follow the song again.
+    // The listener scrolled away: every line stays sharp and the list stays where they put it, until they tap a line or ask to follow the song again.
     var isReading by remember(lines) { mutableStateOf(false) }
     val follow = { isReading = false }
+    // The lines picked for a share card. Holding a line starts it.
+    var picked by remember(lines) { mutableStateOf<IntRange?>(null) }
+    var card by remember { mutableStateOf<LyricCardContent?>(null) }
     LaunchedEffect(scroll, lines) {
         scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) isReading = true }
     }
@@ -157,20 +167,43 @@ private fun SyncedLyricsView(
                     positionMs = positionMs,
                     isPlaying = isPlaying,
                     isReading = isReading,
-                    onTap = { onSeek((line.timestamp * 1000).toLong()); follow() },
+                    isPicked = picked?.contains(index),
+                    onTap = {
+                        val run = picked
+                        if (run != null) picked = LyricPick.tapping(index, run) else { onSeek((line.timestamp * 1000).toLong()); follow() }
+                    },
+                    onHold = { isReading = true; picked = index..index },
                     modifier = Modifier.onGloballyPositioned { frames[index] = it.positionInParent().y.toInt() to it.size.height },
                 )
             }
         }
         AnimatedVisibility(isReading, Modifier.align(Alignment.BottomEnd).padding(bottom = 56.dp), enter = fadeIn(), exit = fadeOut()) {
             val press = remember { MutableInteractionSource() }
-            GlassSurface(Modifier.glassPress(press).height(40.dp), CircleShape, tint = Color.White.copy(alpha = 0.14f)) {
+            val run = picked
+            if (run != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val count = run.last - run.first + 1
+                SolidPill("Cancel", Cisum.colors.cardInk, Cisum.colors.cardPaper) { picked = null }
+                SolidPill(if (count == 1) "Share line" else "Share $count lines", Cisum.colors.cardPaper, Cisum.colors.cardInk) {
+                    card = LyricCardContent(lines.slice(run).map { it.text }.filter { it.isNotEmpty() }, track?.title.orEmpty(), track?.artist.orEmpty(), track?.artworkUrl)
+                }
+            } else GlassSurface(Modifier.glassPress(press).height(40.dp), CircleShape, tint = Color.White.copy(alpha = 0.14f)) {
                 Box(Modifier.fillMaxHeight().clickable(press, null, onClick = follow).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                     Text("Follow along", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
             }
         }
     }
+    card?.let { LyricCardSheet(it) { card = null } }
+}
+
+/** Solid, because these sit on picked lines at full brightness, which glass would show through. */
+@Composable
+private fun SolidPill(title: String, fill: Color, ink: Color, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    Box(
+        Modifier.glassPress(press).height(40.dp).background(fill, CircleShape).clickable(press, null, onClick = onClick).padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink) }
 }
 
 // ArtworkNowPlayingView sets `artworkTheme`, and both themes render through it: `.system(size: 32, weight: .bold)`.
@@ -183,17 +216,20 @@ private fun LyricLineView(
     isActive: Boolean,
     distance: Int,
     isReading: Boolean,
+    /** Whether the line is on the share card being made; null while none is. */
+    isPicked: Boolean?,
     positionMs: () -> Long,
     isPlaying: Boolean,
     onTap: () -> Unit,
+    onHold: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spec = IOSMotion.spring<Float>(0.6, 0.75)
     // The artworkTheme values: every other line at 0.3, blur 2.5 per line away, capped at 7.5.
-    val opacity by animateFloatAsState(if (isActive) 1f else if (isReading) 0.75f else 0.3f, spec, label = "opacity")
+    val opacity by animateFloatAsState(if (isPicked != null) (if (isPicked) 1f else 0.3f) else if (isActive) 1f else if (isReading) 0.75f else 0.3f, spec, label = "opacity")
     val blur by animateFloatAsState(if (isReading) 0f else minOf(distance * 2.5f, 7.5f), spec, label = "blur")
     val scale by animateFloatAsState(if (isReading) 1f else listOf(1f, 0.95f, 0.9f, 0.85f)[distance], spec, label = "scale")
-    val glow by animateFloatAsState(if (isActive) 0.3f else 0f, spec, label = "glow")
+    val glow by animateFloatAsState(if (isActive && isPicked == null) 0.3f else 0f, spec, label = "glow")
     val style = lyricStyle.copy(shadow = Shadow(Color.White.copy(alpha = glow), blurRadius = 10f))
 
     Box(
@@ -205,9 +241,9 @@ private fun LyricLineView(
             }
             // Modifier.blur needs RenderEffect (API 31); older devices get opacity and scale only.
             .then(if (Build.VERSION.SDK_INT >= 31 && blur > 0.05f) Modifier.blur(blur.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onTap),
+            .combinedClickable(remember { MutableInteractionSource() }, null, onLongClickLabel = "Share this line", onLongClick = onHold, onClick = onTap),
     ) {
-        if (isActive) {
+        if (isActive && isPicked == null) {
             SungLine(line, gapToNext, positionMs, isPlaying, style)
         } else {
             Text(line.text, style = style, color = Color.White.copy(alpha = opacity))

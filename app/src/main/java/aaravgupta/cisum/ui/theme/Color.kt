@@ -41,6 +41,9 @@ data class CisumColors(
     val separatorLine get() = (if (isDark) Color.White else Color.Black).copy(alpha = 0.1f)
     val accentFill get() = accent
     val onMedia get() = Color.White
+    /** Share cards are pictures: the same in light and dark. */
+    val cardPaper get() = Color(0xFFFDF6E3)
+    val cardInk get() = Color(0xFF101014)
     val onMediaSecondary get() = Color.White.copy(alpha = 0.72f)
 
     // iOS's chrome tokens adapt: ink on the cream page, white in dark (white in both vanished).

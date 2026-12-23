@@ -172,7 +172,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, vm: SearchV
     val cardSongs = if (topArtist != null) s.topArtistSongs else emptyList()
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        SegmentedPicker(available, filter) { filter = it }
+        SegmentedPicker(available, filter, { it.label }) { filter = it }
         // LazyVStack(spacing: 32) inside 20 pt page margins, 12 pt under the chips, 140 pt clear at the bottom.
         LazyColumn(flingBehavior = IOSFling, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 140.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
             when (filter) {
@@ -237,7 +237,7 @@ private fun LibraryRows(songs: List<LibrarySong>, vm: SearchViewModel) {
  * labels white, which cannot be read on the light page; here they take the page's ink.
  */
 @Composable
-private fun SegmentedPicker(options: List<SearchFilter>, selected: SearchFilter, onSelect: (SearchFilter) -> Unit) {
+internal fun <T> SegmentedPicker(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     val c = Cisum.colors
     BoxWithConstraints(
         Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(40.dp)
@@ -250,7 +250,7 @@ private fun SegmentedPicker(options: List<SearchFilter>, selected: SearchFilter,
             options.forEach { o ->
                 Box(Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = null, indication = null) { onSelect(o) }, contentAlignment = Alignment.Center) {
                     // `.minimumScaleFactor(0.8)`: five segments shrink to fit.
-                    Text(o.label, fontSize = if (options.size > 4) 13.sp else 15.sp, fontWeight = if (o == selected) FontWeight.SemiBold else FontWeight.Normal, color = c.primaryText.copy(alpha = if (o == selected) 1f else 0.7f), maxLines = 1, softWrap = false)
+                    Text(label(o), fontSize = if (options.size > 4) 13.sp else 15.sp, fontWeight = if (o == selected) FontWeight.SemiBold else FontWeight.Normal, color = c.primaryText.copy(alpha = if (o == selected) 1f else 0.7f), maxLines = 1, softWrap = false)
                 }
             }
         }
