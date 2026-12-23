@@ -3,36 +3,63 @@ import Foundation
 import FoundationNetworking
 #endif
 import Models
+import SearchCore
 import SpotifySDK
 
-/// `link.*`: cisum share links (`cisum://…`, `https://www.cisum.studio/…`), read by iOS's `CisumLink`.
+/// `link.*`: links opened in cisum or shared to it, read by the `LinkResolver` iOS uses: cisum's own,
+/// and Spotify, YouTube and Apple Music ones.
 ///
-/// - `link.open` (url): `{"kind": "song", "ref": PlayableRef}`, `{"kind": "playlist", "title", "message"}`
-///   to ask about before importing, or `{"kind": "none"}`.
+/// - `link.open` (url, or text with one in it): `{"kind": "song", "ref": PlayableRef}` or
+///   `{"kind": "playlist", "title", "message"}`, to ask about before importing.
 /// - `link.import` (url): cisum's `importSharedPlaylist`; `{"id": playlist}`.
+/// - `link.song` (ref), `link.playlist` (browseId and name) and `link.library` (id): cisum links to
+///   share, `{"url": String}`.
 extension Bridge {
+    static var links: LinkResolver {
+        LinkResolver(music: music, spotify: spotify, playlists: SpotifyPlaylistClient(pathfinder: spotifyReader))
+    }
+
     static func linkCall(_ method: String, _ args: [String: String]) async throws -> String {
-        guard let url = args["url"].flatMap(URL.init(string:)) else { throw Failure("\(method): missing 'url'") }
-        let link = CisumLink.parse(url)
+        func arg(_ k: String) throws -> String {
+            guard let v = args[k], !v.isEmpty else { throw Failure("\(method): missing '\(k)'") }
+            return v
+        }
         switch method {
         case "link.open":
-            switch link {
+            switch try await links.resolve(try arg("url")) {
             case let .song(song):
                 struct Song: Encodable { let kind = "song"; let ref: PlayableRef }
-                return try encode(Song(ref: PlayableRef(
-                    songID: nil, sourceID: song.provider.rawValue, sourceTrackID: song.id, title: song.title,
-                    artist: song.artist, artworkURL: song.artworkURL, durationSeconds: song.durationSeconds)))
+                return try encode(Song(ref: song.playableRef))
             case let .playlist(playlist):
                 return try json(["kind": "playlist", "title": playlist.displayName, "message": message(playlist)])
-            case .artist, .album, nil:
-                return try json(["kind": "none"])
             }
         case "link.import":
-            guard case let .playlist(playlist) = link else { throw Failure("link.import: not a playlist link") }
+            guard case let .playlist(playlist) = try await links.resolve(try arg("url")) else { throw Failure("link.import: not a playlist link") }
             return try json(["id": try await importShared(playlist)])
+        case "link.song":
+            let ref = try JSONDecoder().decode(PlayableRef.self, from: Data(try arg("ref").utf8))
+            guard let provider = MediaProvider(rawValue: ref.sourceID), let url = CisumLink.song(SharedSong(
+                provider: provider, id: ref.sourceTrackID, title: ref.title, artist: ref.artist, album: ref.album,
+                artworkURL: ref.artworkURL, durationSeconds: ref.durationSeconds, isrc: ref.isrc)).webURL()
+            else { throw Failure("link.song: nothing to share") }
+            return try json(["url": url.absoluteString])
+        case "link.playlist":
+            let id = try arg("browseId")
+            return try await share(.imported(provider: .youtubeMusic, sourceID: id.hasPrefix("VL") ? String(id.dropFirst(2)) : id, name: args["name"]))
+        case "link.library":
+            let id = try arg("id"), store = try playlists.get()
+            let playlist = await store.playlistSnapshots().first { $0.playlistID == id }
+            return try await share(.library(
+                title: playlist?.title ?? "Playlist", source: playlist?.sourceProvider, sourceID: playlist?.sourcePlaylistID,
+                owner: nil, tracks: await store.itemSnapshots(for: id)))
         default:
             throw Failure("unknown method '\(method)'")
         }
+    }
+
+    private static func share(_ playlist: SharedPlaylist?) async throws -> String {
+        guard let playlist, let url = await PlaylistShareLink.makeShareURL(for: playlist) else { throw Failure("nothing to share") }
+        return try json(["url": url.absoluteString])
     }
 
     /// RootView.sharedPlaylistMessage on iOS.
@@ -62,14 +89,7 @@ extension Bridge {
 
         case let .embedded(name, _, _, tracks):
             let id = await store.createLocalPlaylist(title: name, source: .shared)
-            for t in tracks {
-                await store.appendItem(SavableTrack(
-                    title: t.title, artist: t.artist, album: t.album, artworkURL: t.artworkURL,
-                    durationSeconds: t.durationSeconds, isExplicit: t.isExplicit, sourceTrackID: t.id,
-                    youtubeID: t.provider == .youtube ? t.id : nil,
-                    youtubeMusicID: t.provider == .youtubeMusic ? t.id : nil,
-                    spotifyID: t.provider == .spotify ? t.id : nil).itemSnapshot(), to: id)
-            }
+            for t in tracks { await store.appendItem(t.itemSnapshot(), to: id) }
             return id
 
         case let .imported(.spotify, id, name):
@@ -86,7 +106,8 @@ extension Bridge {
             return dest
 
         case let .imported(provider, id, name) where provider == .youtube || provider == .youtubeMusic:
-            let songs = try await music.getPlaylist(browseId: id.hasPrefix("VL") ? id : "VL\(id)")
+            let playlist = try await music.getPlaylistDetail(browseId: id.hasPrefix("VL") ? id : "VL\(id)")
+            let songs = playlist.songs
             guard !songs.isEmpty else { throw Failure("link.import: playlist not found") }
             let items = songs.enumerated().map { index, s in
                 PlaylistItemSnapshot(
@@ -96,7 +117,7 @@ extension Bridge {
                     artworkURLString: s.thumbnailURL?.absoluteString, youtubeMusicID: s.videoId, importStatus: .matched)
             }
             return await store.importPlaylist(PlaylistSnapshot(
-                title: name ?? "YouTube Playlist", artworkURLString: items.first?.artworkURLString,
+                title: name ?? playlist.title ?? "YouTube Playlist", artworkURLString: items.first?.artworkURLString,
                 sourceProvider: .youtube, sourcePlaylistID: id), items: items)
 
         case let .imported(provider, _, _):

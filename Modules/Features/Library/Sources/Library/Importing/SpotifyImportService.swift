@@ -44,6 +44,12 @@ public final class SpotifyImportService: ImportService {
         return sdk
     }
 
+    /// Public playlists need no account; Liked Songs does.
+    private func sdk(reading playlistID: String) async throws -> SpotifySDK {
+        if playlistID != Self.likedSongsPlaylistID, await sdkProvider() == nil { return await SpotifySDK(mode: .anonymous) }
+        return try await currentSDK()
+    }
+
     public func listImportablePlaylists(limit: Int) async throws -> [ImportablePlaylistRef] {
         PerfLog.info("SpotifyImportService: listImportablePlaylists(limit: \(limit))")
         let sdk = try await currentSDK()
@@ -88,7 +94,7 @@ public final class SpotifyImportService: ImportService {
 
     public func fetchMetadata(playlistID: String) async throws -> ImportPlaylistMetadata {
         PerfLog.info("SpotifyImportService: fetchMetadata(\(playlistID))")
-        let sdk = try await currentSDK()
+        let sdk = try await sdk(reading: playlistID)
         if playlistID == Self.likedSongsPlaylistID {
             let page = try await sdk.account.likedSongs(limit: 1)
             return ImportPlaylistMetadata(
@@ -111,7 +117,7 @@ public final class SpotifyImportService: ImportService {
 
     public func fetchTrackPage(playlistID: String, cursor _: String?, offset: Int) async throws -> ImportTrackPage {
         PerfLog.info("SpotifyImportService: fetchTrackPage(\(playlistID), offset: \(offset))")
-        let sdk = try await currentSDK()
+        let sdk = try await sdk(reading: playlistID)
 
         // Liked Songs is genuinely paged (cursor = next offset as string).
         if playlistID == Self.likedSongsPlaylistID {

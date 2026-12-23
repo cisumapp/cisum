@@ -19,6 +19,8 @@ public struct PendingSharedPlaylist: Identifiable, Sendable {
 @Observable
 public final class DeepLinkCoordinator {
     public var pendingPlaylist: PendingSharedPlaylist?
+    /// A link could not be read, or its playlist not added.
+    public var showsFailure = false
 
     public init() {}
 

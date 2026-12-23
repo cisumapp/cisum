@@ -391,49 +391,9 @@ struct PlaylistTrackListView: View {
     /// playlists, `.embedded` (tracklist) for local/Saved/Shared playlists. Turned into a short
     /// Universal Link by `PlaylistShareLink` at share time.
     private var sharedPlaylistValue: SharedPlaylist? {
-        if let source = playlist.sourceProvider,
-           let provider = mediaProvider(from: source),
-           let sourceID = playlist.sourcePlaylistID
-        {
-            return .imported(provider: provider, sourceID: sourceID, name: playlist.title)
-        }
-        let songs = tracks.compactMap(sharedSong(for:))
-        guard !songs.isEmpty else { return nil }
-        return .embedded(name: playlist.title, author: playlist.ownerName, sharedBy: nil, tracks: songs)
-    }
-
-    private func mediaProvider(from source: PlaylistSource) -> MediaProvider? {
-        switch source {
-        case .spotify: .spotify
-        case .youtube: .youtube
-        case .youtubeMusic: .youtubeMusic
-        case .appleMusic: .appleMusic
-        case .tidal: .tidal
-        case .qobuz: .qobuz
-        case .local, .shared, .unknown: nil
-        }
-    }
-
-    private func sharedSong(for item: PlaylistItem) -> SharedSong? {
-        let provider: MediaProvider
-        let id: String
-        if let ytMusic = item.youtubeMusicID {
-            provider = .youtubeMusic; id = ytMusic
-        } else if let yt = item.youtubeID {
-            provider = .youtube; id = yt
-        } else if let spotify = item.spotifyID {
-            provider = .spotify; id = spotify
-        } else {
-            return nil
-        }
-        return SharedSong(
-            provider: provider,
-            id: id,
-            title: item.title,
-            artist: item.artistName ?? "",
-            album: item.albumName,
-            artworkURL: item.artworkURLString.flatMap { URL(string: $0) },
-            durationSeconds: item.durationSeconds
+        .library(
+            title: playlist.title, source: playlist.sourceProvider, sourceID: playlist.sourcePlaylistID,
+            owner: playlist.ownerName, tracks: tracks
         )
     }
 

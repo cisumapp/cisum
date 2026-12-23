@@ -19,6 +19,7 @@ let package = Package(
         .package(path: "../Shared/Caching"),
         .package(path: "../Shared/Utilities"),
         .package(path: "../Shared/Catalog"),
+        .package(path: "../Shared/SearchCore"),
 
         .package(path: "../Features/Authentication"),
         .package(path: "../Features/Plugins"),
@@ -46,6 +47,7 @@ let package = Package(
                 .product(name: "Networking", package: "Networking"),
                 .product(name: "Utilities", package: "Utilities"),
                 .product(name: "Catalog", package: "Catalog"),
+                .product(name: "SearchCore", package: "SearchCore"),
                 .product(name: "Caching", package: "Caching"),
 
                 .product(name: "Authentication", package: "Authentication"),

@@ -31,7 +31,7 @@ final class PlayMediaHandler: NSObject, @preconcurrency INPlayMediaIntentHandlin
             return INPlayMediaMediaItemResolutionResult.successes(with: [item])
         }
         if wantsPlaylist { return [.unsupported()] }
-        guard let ref = await IntentBridge.module?.siriSearch(query, limit: 1).first else {
+        guard let ref = await IntentBridge.module?.siriSearch(query, artist: intent.mediaSearch?.artistName, limit: 1).first else {
             return [.unsupported()]
         }
         let item = INMediaItem(identifier: TrackEntity(ref).id, title: ref.title, type: .song, artwork: nil, artist: ref.artist)

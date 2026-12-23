@@ -25,6 +25,10 @@ public final class PlayerPresentationController {
     /// Settable and bindable — `RootView` drives it with `$presentation.isExpanded`.
     public var isExpanded: Bool
 
+    /// Closes a cover presented outside SwiftUI: the page under it does not update while covered, so it
+    /// never sees `isExpanded` change.
+    @ObservationIgnored public var onCollapse: (() -> Void)?
+
     public init(isExpanded: Bool = false) {
         self.isExpanded = isExpanded
     }
@@ -37,6 +41,7 @@ public final class PlayerPresentationController {
     public func collapse() {
         guard isExpanded else { return }
         set(false)
+        onCollapse?()
     }
 
     public func toggle() {

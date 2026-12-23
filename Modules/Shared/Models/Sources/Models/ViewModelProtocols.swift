@@ -29,6 +29,9 @@ public protocol SearchViewModelInterface: AnyObject, Observable {
     var unifiedTopResults: [FederatedSearchItem] { get }
     var youMightLikeResults: [FederatedSearchItem] { get }
 
+    /// A pasted link named a playlist, to ask about before importing.
+    var onSharedPlaylist: ((SharedPlaylist) -> Void)? { get set }
+
     func applySuggestion(_ suggestion: String)
     func recordSuccessfulPlayFromCurrentQuery()
     func resolveExternalStream(for item: FederatedSearchItem) async throws -> ExternalStreamPayload?

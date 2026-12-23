@@ -1,4 +1,5 @@
 import Foundation
+import Utilities
 
 /// Only http(s) artwork is portable — a local `file://` cache path is meaningless on another device.
 private func remoteArtworkOnly(_ url: URL?) -> URL? {
@@ -379,5 +380,54 @@ private extension Data {
         }
         guard let data = Data(base64Encoded: s) else { return nil }
         self = data
+    }
+}
+
+public extension SharedSong {
+    /// The song as a Library row, with its id in its own service's column.
+    func itemSnapshot(sortIndex: Int = 0) -> PlaylistItemSnapshot {
+        PlaylistItemSnapshot(
+            sortIndex: sortIndex, sourceTrackID: id, sourceTrackFingerprint: normalizedRankingText("\(title) \(artist)"),
+            title: title, artistName: artist, albumName: album, isrc: isrc, durationSeconds: durationSeconds,
+            artworkURLString: artworkURL?.absoluteString,
+            youtubeID: provider == .youtube ? id : nil,
+            youtubeMusicID: provider == .youtubeMusic ? id : nil,
+            spotifyID: provider == .spotify ? id : nil,
+            appleMusicID: provider == .appleMusic ? id : nil,
+            isExplicit: isExplicit, importStatus: .matched
+        )
+    }
+
+    /// What plays: the link's provider and id, matched to a stream like any search result.
+    var playableRef: PlayableRef {
+        PlayableRef(
+            songID: nil, sourceID: provider.rawValue, sourceTrackID: id, title: title, artist: artist,
+            artworkURL: artworkURL, durationSeconds: durationSeconds, isrc: isrc, album: album
+        )
+    }
+}
+
+public extension SharedPlaylist {
+    /// A library playlist to share: by its service's id when it was imported, else with its songs.
+    static func library<T: PlaylistTrack>(title: String, source: PlaylistSource?, sourceID: String?, owner: String?, tracks: [T]) -> SharedPlaylist? {
+        // Spotify's Liked Songs has no public id, so its songs travel in the link.
+        if let source, let sourceID, !sourceID.hasPrefix("spotify:collection"), let provider = MediaProvider(rawValue: source.rawValue) {
+            return .imported(provider: provider, sourceID: sourceID, name: title)
+        }
+        let songs = tracks.compactMap { SharedSong(track: $0) }
+        return songs.isEmpty ? nil : .embedded(name: title, author: owner, sharedBy: nil, tracks: songs)
+    }
+}
+
+public extension SharedSong {
+    init?(track: some PlaylistTrack) {
+        let ids: [(MediaProvider, String?)] = [
+            (.youtubeMusic, track.youtubeMusicID), (.youtube, track.youtubeID), (.spotify, track.spotifyID), (.appleMusic, track.appleMusicID),
+        ]
+        guard let (provider, id) = ids.first(where: { $0.1 != nil }), let id else { return nil }
+        self.init(
+            provider: provider, id: id, title: track.title, artist: track.artistName ?? "", album: track.albumName,
+            artworkURL: track.artworkURLString.flatMap { URL(string: $0) }, durationSeconds: track.durationSeconds
+        )
     }
 }

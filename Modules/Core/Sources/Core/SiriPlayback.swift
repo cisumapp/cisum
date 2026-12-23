@@ -9,6 +9,7 @@
 
 import Foundation
 import Models
+import SearchCore
 import Utilities
 import YouTubeSDK
 
@@ -17,13 +18,14 @@ public extension cisumModule {
     /// Songs matching what the user said, best first.
     ///
     /// One YouTube Music request, not the full federated search: Siri waits on this, and the song
-    /// search is the one request that needs no sign-in and has the fastest anonymous path. The
-    /// player resolves the actual stream (cache, then provider ladder) once it is handed the ref.
-    func siriSearch(_ query: String, limit: Int = 8) async -> [PlayableRef] {
+    /// search is the one request that needs no sign-in and has the fastest anonymous path. It is the
+    /// Songs shelf only: the mixed search puts fan uploads ("slowed + reverb") first. The player
+    /// resolves the actual stream (cache, then provider ladder) once it is handed the ref.
+    func siriSearch(_ query: String, artist: String? = nil, limit: Int = 8) async -> [PlayableRef] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return [] }
-        guard let songs = try? await container.providerServices.youtube.music.search(query) else { return [] }
-        return songs.prefix(limit).map { song in
+        guard let songs = try? await container.providerServices.youtube.music.searchSongs(query) else { return [] }
+        return SpokenSearch.ranked(songs, query: query, artist: artist).prefix(limit).map { song in
             PlayableRef(
                 songID: nil,
                 sourceID: "youtube_music",

@@ -12,7 +12,7 @@ extension Bridge {
 
     static func federatedSearch(_ query: String) async throws -> String {
         let results = await FederatedSearch(
-            music: music, youtube: youtube, spotify: SpotifySearchClient(pathfinder: spotify)
+            music: music, youtube: youtube, spotify: SpotifySearchClient(pathfinder: spotify), links: links
         ).search(query)
         let songs = results.topResults
         let artists = SearchSelection.artists(query: query, songs: songs, spotify: results.spotifyArtists, youtube: results.youtubeArtists)
@@ -24,7 +24,8 @@ extension Bridge {
             youMightLike: results.youMightLike.map(SearchRow.init),
             topArtist: topArtist.map(SearchRow.init),
             topArtistSongs: topArtist.map { SearchSelection.songs(by: $0, in: songs).prefix(4).map(SearchRow.init) } ?? [],
-            errorMessage: results.errorMessage
+            errorMessage: results.errorMessage,
+            opensPlaylist: results.sharedPlaylist != nil
         ))
     }
 
@@ -33,6 +34,8 @@ extension Bridge {
         let topArtist: SearchRow?
         let topArtistSongs: [SearchRow]
         let errorMessage: String?
+        /// The query is a playlist's link: `link.open` asks about it.
+        let opensPlaylist: Bool
     }
 
     /// One result, flattened: `kind` is song, artist or playlist; songs carry the `PlayableRef`

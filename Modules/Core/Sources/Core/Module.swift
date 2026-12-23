@@ -14,6 +14,7 @@ import Playlists
 import Plugins
 import Profile
 import Search
+import SearchCore
 import SwiftData
 import SwiftUI
 import Utilities
@@ -77,11 +78,10 @@ public final class cisumModule {
     }
 
     public func handleIncomingURL(_ url: URL) {
-        // Share links: cisum://<entity> (custom scheme) or https://cisum.studio/<entity> (Universal
-        // Link). Falls through to the plugin-manifest path for `cisum://manifest?url=…` and any
-        // non-deep-link URL (both parse to nil here).
-        if let link = CisumLink.parse(url) {
-            handleCisumDeepLink(link)
+        // cisum's own links and music services' ones (a link shared to cisum arrives as
+        // `cisum://open?url=…`). Anything else, like `cisum://manifest?url=…`, is a plugin manifest.
+        if url.host == "open" || MusicLink.opens(url.absoluteString) {
+            Task { await openLink(url.absoluteString) }
             return
         }
 
@@ -94,38 +94,29 @@ public final class cisumModule {
         }
     }
 
-    private func handleCisumDeepLink(_ link: CisumLink) {
-        switch link {
-        case let .song(song):
-            playSharedSong(song)
-        case let .playlist(playlist):
-            deepLinkCoordinator.present(playlist)
-        case .artist, .album:
-            // Phase B: needs remote hydration.
-            PerfLog.info("Received shared artist/album link (Phase B)")
+    private func openLink(_ link: String) async {
+        do {
+            switch try await LinkResolver.app(youtube: YouTube.shared).resolve(link) {
+            case let .song(song):
+                container.playbackServices.playbackCommands.load(song.playableRef, preserveQueue: false)
+                container.appServices.playerPresentationController.expand()
+            case let .playlist(playlist):
+                await closePlayer()
+                deepLinkCoordinator.present(playlist)
+            }
+        } catch {
+            PerfLog.warning("Link did not open: \(error.localizedDescription)")
+            await closePlayer()
+            deepLinkCoordinator.showsFailure = true
         }
     }
 
-    private func playSharedSong(_ song: SharedSong) {
-        let commands = container.playbackServices.playbackCommands
-        let presentation = container.appServices.playerPresentationController
-
-        // Every provider is handled the same way now. A shared link carries a provider and an id,
-        // which is exactly a PlayableRef — so there is no per-provider branch, and no rebuilding a
-        // SpotifySearchTrack and a FederatedSearchItem just to construct a resolver closure.
-        // A provider cisum has never seen still works, provided the user has a plugin for it.
-        let ref = PlayableRef(
-            songID: nil,
-            sourceID: song.provider.rawValue,
-            sourceTrackID: song.id,
-            title: song.title,
-            artist: song.artist,
-            artworkURL: song.artworkURL,
-            durationSeconds: song.durationSeconds
-        )
-
-        commands.load(ref, preserveQueue: false)
-        presentation.expand()
+    /// The link alerts belong to the page under the full-screen player, which cannot show them while covered.
+    private func closePlayer() async {
+        let player = container.appServices.playerPresentationController
+        guard player.isExpanded else { return }
+        player.collapse()
+        try? await Task.sleep(for: .seconds(0.7))
     }
 
     /// Imports a shared playlist (from a `cisum://playlist` link) and returns its local id, or nil on
@@ -459,6 +450,10 @@ public final class cisumModule {
         container.playbackServices.player.motionArtwork = motionArtworkStore.source
 
         // Initialize Features
+        container.searchServices.searchViewModel.onSharedPlaylist = { [deepLinkCoordinator] in
+            deepLinkCoordinator.present($0)
+        }
+
         self.home = HomeModule(youtube: youtube, spotify: {
             #if canImport(SpotifySDK)
             SpotifySessionCoordinator.shared.sdk?.auth ?? .anonymous

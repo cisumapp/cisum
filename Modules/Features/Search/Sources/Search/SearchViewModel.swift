@@ -76,6 +76,9 @@ public class SearchViewModel: SearchViewModelInterface {
     public var youtubeArtistResults: [FederatedSearchItem] = []
     public var youtubePlaylistResults: [FederatedSearchItem] = []
 
+    /// A pasted link named a playlist: ask about adding it.
+    @ObservationIgnored public var onSharedPlaylist: ((SharedPlaylist) -> Void)?
+
     // Internal
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
@@ -122,12 +125,16 @@ public class SearchViewModel: SearchViewModelInterface {
             return
         }
 
-        suggestionTask = Task {
-            try? await Task.sleep(for: .seconds(0.4))
-            if Task.isCancelled {
-                return
+        if MusicLink.opens(searchText) {
+            suggestions = []
+        } else {
+            suggestionTask = Task {
+                try? await Task.sleep(for: .seconds(0.4))
+                if Task.isCancelled {
+                    return
+                }
+                await fetchSuggestionsForCurrentQuery()
             }
-            await fetchSuggestionsForCurrentQuery()
         }
 
         searchTask = Task {
@@ -164,6 +171,11 @@ public class SearchViewModel: SearchViewModelInterface {
         clearSpotifySections()
         unifiedTopResults = []
         youMightLikeResults = []
+
+        if MusicLink.opens(query) {
+            await openLink(query)
+            return
+        }
 
         let effectiveVideoQuery = effectiveSearchQuery(for: query, scope: Models.SearchScope.video)
 
@@ -252,6 +264,25 @@ public class SearchViewModel: SearchViewModelInterface {
         state = .success
         lastCompletedQuery = query
         triggerHapticFeedback()
+    }
+
+    /// A pasted link: the song itself as the one result, or a playlist to ask about.
+    private func openLink(_ query: String) async {
+        let result: Result<ResolvedLink, Error>
+        do { result = try await .success(LinkResolver.app(youtube: youtube).resolve(query)) } catch { result = .failure(error) }
+        guard !Task.isCancelled, query == searchText.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        switch result {
+        case let .success(.song(song)):
+            unifiedTopResults = [SearchItems.shared(song)]
+            state = .success
+            lastCompletedQuery = query
+            triggerHapticFeedback()
+        case let .success(.playlist(playlist)):
+            searchText = ""
+            onSharedPlaylist?(playlist)
+        case .failure:
+            state = .error("Couldn't open that link.")
+        }
     }
 
     public func triggerHapticFeedback() {

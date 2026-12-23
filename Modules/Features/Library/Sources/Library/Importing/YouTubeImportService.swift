@@ -97,7 +97,7 @@ public final class YouTubeImportService: ImportService {
         return []
     }
 
-    private func fetchFromMain(playlistID: String, maxPages: Int = 12) async throws -> [IncomingTrack]? {
+    private func fetchFromMain(playlistID: String, maxPages: Int = 50) async throws -> [IncomingTrack]? {
         let firstPage: YouTubeContinuation<YouTubeVideo>
         do {
             firstPage = try await youtube.main.getPlaylist(id: playlistID)
@@ -127,7 +127,7 @@ public final class YouTubeImportService: ImportService {
         var pages = 0
         while let t = token, !t.isEmpty, pages < maxPages {
             pages += 1
-            let page = try await youtube.main.getPlaylist(id: playlistID)
+            let page = try await youtube.main.getPlaylist(id: playlistID, continuation: t)
             ingest(page.items)
             token = page.continuationToken
         }

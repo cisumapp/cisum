@@ -1,13 +1,15 @@
 import Foundation
-import Models
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Builds a shareable Universal Link for a playlist. Provider/custom playlists are shortened via the
 /// backend (`POST /api/share`) so the link is tiny; if that fails, falls back to the self-contained
 /// (long, embedded) https link so sharing never hard-fails.
-enum PlaylistShareLink {
+public enum PlaylistShareLink {
     private struct ShareIDResponse: Decodable { let id: String }
 
-    static func makeShareURL(for playlist: SharedPlaylist) async -> URL? {
+    public static func makeShareURL(for playlist: SharedPlaylist) async -> URL? {
         guard let payload = SharedPlaylistPayload(playlist) else {
             // Already shortened, or nothing to shorten — use the direct link.
             return CisumLink.playlist(playlist).webURL()

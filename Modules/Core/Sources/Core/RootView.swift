@@ -62,7 +62,6 @@ public struct RootView: View {
         #if os(iOS)
         @Bindable var presentation = container.appServices.playerPresentationController
         @Bindable var nav = navigationState
-        @Bindable var deepLink = cisum.deepLinkCoordinator
 
         // iOS 26: replicate the reference project pattern exactly — source + cover in
         // the NON-GENERIC RootView body, with @Namespace owned locally and modifiers
@@ -225,30 +224,7 @@ public struct RootView: View {
         .background {
             spotifyBackgroundRefresh
         }
-        .alert(
-            deepLink.pendingPlaylist.map { "Add “\($0.playlist.displayName)” to your library?" } ?? "",
-            isPresented: Binding(
-                get: { deepLink.pendingPlaylist != nil },
-                set: {
-                    if !$0 {
-                        deepLink.pendingPlaylist = nil
-                    }
-                }
-            ),
-            presenting: deepLink.pendingPlaylist
-        ) { pending in
-            Button("nvm", role: .cancel) {}
-            Button("okayy") {
-                Task {
-                    if await cisum.importSharedPlaylist(pending.playlist) != nil {
-                        // Land in the Library (under "Shared"), not a pushed detail.
-                        cisum.router.navigate(to: .library)
-                    }
-                }
-            }
-        } message: { pending in
-            Text(sharedPlaylistMessage(pending.playlist))
-        }
+        .modifier(LinkAlerts(cisum: cisum))
         .task {
             await updateChecker.check()
         }
@@ -309,6 +285,7 @@ public struct RootView: View {
         // view) rather than the window, which is why earlier attempts with `.container` had
         // no effect. This matches how the Ora browser does it.
         .ignoresSafeArea(.all)
+        .modifier(LinkAlerts(cisum: cisum))
         #endif
     }
 
@@ -742,23 +719,6 @@ public struct RootView: View {
 
     #endif
 
-    private func sharedPlaylistMessage(_ playlist: SharedPlaylist) -> String {
-        switch playlist {
-        case let .embedded(_, author, sharedBy, tracks):
-            var parts = ["\(tracks.count) \(tracks.count == 1 ? "song" : "songs")"]
-            if let sharedBy, !sharedBy.isEmpty {
-                parts.append("shared by \(sharedBy)")
-            } else if let author, !author.isEmpty {
-                parts.append("by \(author)")
-            }
-            return parts.joined(separator: " · ")
-        case .imported:
-            return "Imported playlist"
-        case .shortened:
-            return "Shared playlist"
-        }
-    }
-
     @ViewBuilder
     private var spotifyBackgroundRefresh: some View {
         #if canImport(SpotifySDK)
@@ -1007,15 +967,20 @@ private struct ZoomCoverBridge: View {
         if #available(iOS 26.0, *) {
             Color.clear
                 .onChange(of: presentation.isExpanded) { _, expanded in
-                    if expanded, !isCoverPresented { isCoverPresented = true }
+                    if isCoverPresented != expanded { isCoverPresented = expanded }
                 }
                 .onChange(of: isCoverPresented) { _, presented in
-                    if !presented { presentation.collapse() }
+                    // Both ways, so `collapse()` also closes a player opened from the island.
+                    if presented { presentation.expand() } else { presentation.collapse() }
                     guard AccessoryZoom.isNeeded else { return }
                     let zoom = (uikitZoom as? AccessoryZoomPresenter) ?? AccessoryZoomPresenter()
                     uikitZoom = zoom
                     if presented {
-                        zoom.present(player()) { isCoverPresented = false }
+                        presentation.onCollapse = { zoom.dismiss() }
+                        zoom.present(player()) {
+                            presentation.onCollapse = nil
+                            isCoverPresented = false
+                        }
                     } else {
                         zoom.dismiss()
                     }

@@ -308,25 +308,9 @@ public actor PlaylistLibraryStore: PlaylistStoring {
     public func importEmbeddedPlaylist(name: String, tracks: [SharedSong]) -> String {
         let id = createLocalPlaylist(title: name, source: .shared)
         for song in tracks {
-            appendItem(embeddedSnapshot(for: song), to: id)
+            appendItem(song.itemSnapshot(), to: id)
         }
         return id
-    }
-
-    private func embeddedSnapshot(for song: SharedSong) -> PlaylistItemSnapshot {
-        PlaylistItemSnapshot(
-            sortIndex: 0,
-            sourceTrackFingerprint: normalizedRankingText("\(song.title) \(song.artist)"),
-            title: song.title,
-            artistName: song.artist,
-            albumName: song.album,
-            durationSeconds: song.durationSeconds,
-            artworkURLString: song.artworkURL?.absoluteString,
-            youtubeID: song.provider == .youtube ? song.id : nil,
-            youtubeMusicID: song.provider == .youtubeMusic ? song.id : nil,
-            spotifyID: song.provider == .spotify ? song.id : nil,
-            importStatus: .matched
-        )
     }
 
     /// Appends a single item to the end of a playlist, deduped by fingerprint. No reindex needed.

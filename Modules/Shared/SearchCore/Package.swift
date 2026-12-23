@@ -16,6 +16,7 @@ let package = Package(
     dependencies: [
         .package(path: "../Models"),
         .package(path: "../Utilities"),
+        .package(path: "../../Features/PlaybackCore"),
         .package(path: "../../../Packages/StreamingKit/YouTubeSDK"),
         .package(path: "../../../Packages/StreamingKit/iTunesKit"),
         .package(path: "../../../Packages/StreamingKit/SpotifySDK"),
@@ -26,6 +27,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Models", package: "Models"),
                 .product(name: "Utilities", package: "Utilities"),
+                .product(name: "PlaybackCore", package: "PlaybackCore"),
                 .product(name: "YouTubeSDK", package: "YouTubeSDK"),
                 .product(name: "iTunesKit", package: "iTunesKit"),
                 .product(name: "SpotifySDK", package: "SpotifySDK"),

@@ -7,33 +7,22 @@
 //
 
 #if os(iOS) || os(macOS)
+import Aesthetics
 import Models
 import SwiftUI
 
 struct SyncedLyricsView: View {
+    static let edgePadding: CGFloat = 180
+    static let lineSpacing: CGFloat = 28
+
     @Environment(PlayerViewModel.self) private var playerViewModel
+    /// The listener scrolled away to read: every line stays sharp and the list stays where they put
+    /// it, until they tap a line or ask to follow the song again.
+    @State private var isReading = false
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 28) {
-                    ForEach(playerViewModel.syncedLyricsLines.indices, id: \.self) { index in
-                        let line = playerViewModel.syncedLyricsLines[index]
-                        let active = isLineActive(line)
-                        LyricLineView(
-                            line: line,
-                            gapToNext: playerViewModel.syncedLyricsLines.indices.contains(index + 1)
-                                ? playerViewModel.syncedLyricsLines[index + 1].timestamp - line.timestamp : 0,
-                            isActive: active,
-                            // Capped where the styling stops changing, so a line change re-renders
-                            // the few lines around it rather than every line of the song.
-                            distance: min(distanceToActiveLine(index), 3)
-                        )
-                        .id(line.id)
-                    }
-                }
-                .padding(.vertical, 180)
-            }
+            lines(proxy)
             .mask {
                 LinearGradient(
                     stops: [
@@ -46,13 +35,68 @@ struct SyncedLyricsView: View {
                     endPoint: .bottom
                 )
             }
-            .onChange(of: playerViewModel.currentSyncedLyricIndex) { _, newValue in
-                if let index = newValue, playerViewModel.syncedLyricsLines.indices.contains(index) {
-                    withAnimation(.spring(response: 0.6, dampingFraction: 0.8, blendDuration: 0)) {
-                        proxy.scrollTo(playerViewModel.syncedLyricsLines[index].id, anchor: .center)
+            .overlay(alignment: .bottomTrailing) {
+                if isReading {
+                    Button { follow(proxy) } label: {
+                        GlassPill(height: 40, padding: 18, font: .subheadline.weight(.semibold), foreground: .white, clear: true) {
+                            Text("Follow along")
+                        }
                     }
+                    .buttonStyle(MediaPressStyle())
+                    .padding(.bottom, 56)
+                    .transition(.opacity)
                 }
             }
+            .animation(.easeOut(duration: 0.2), value: isReading)
+        }
+        .onChange(of: playerViewModel.syncedLyricsLines.first?.id) {
+            isReading = false
+        }
+    }
+
+    private func lines(_ proxy: ScrollViewProxy) -> some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: Self.lineSpacing) {
+                ForEach(playerViewModel.syncedLyricsLines.indices, id: \.self) { index in
+                    let line = playerViewModel.syncedLyricsLines[index]
+                    LyricLineView(
+                        line: line,
+                        gapToNext: playerViewModel.syncedLyricsLines.indices.contains(index + 1)
+                            ? playerViewModel.syncedLyricsLines[index + 1].timestamp - line.timestamp : 0,
+                        isActive: isLineActive(line),
+                        // Capped where the styling stops changing, so a line change re-renders
+                        // the few lines around it rather than every line of the song.
+                        distance: min(distanceToActiveLine(index), 3),
+                        isReading: isReading
+                    )
+                    .contentShape(Rectangle())
+                    .onTapGesture { seek(to: line, proxy) }
+                    .accessibilityAction { seek(to: line, proxy) }
+                    .id(line.id)
+                }
+            }
+            .padding(.vertical, Self.edgePadding)
+        }
+        .modifier(OnUserScroll { isReading = true })
+        .onChange(of: playerViewModel.currentSyncedLyricIndex) {
+            if !isReading { scrollToCurrentLine(proxy) }
+        }
+    }
+
+    private func seek(to line: TimedLyricLine, _ proxy: ScrollViewProxy) {
+        playerViewModel.seek(to: line.timestamp)
+        follow(proxy)
+    }
+
+    private func follow(_ proxy: ScrollViewProxy) {
+        isReading = false
+        scrollToCurrentLine(proxy)
+    }
+
+    private func scrollToCurrentLine(_ proxy: ScrollViewProxy) {
+        guard let index = playerViewModel.currentSyncedLyricIndex, playerViewModel.syncedLyricsLines.indices.contains(index) else { return }
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.8, blendDuration: 0)) {
+            proxy.scrollTo(playerViewModel.syncedLyricsLines[index].id, anchor: .center)
         }
     }
 
@@ -67,12 +111,29 @@ struct SyncedLyricsView: View {
     }
 }
 
+/// Runs when a finger (or trackpad) scrolls, not when the list scrolls itself.
+private struct OnUserScroll: ViewModifier {
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            content.onScrollPhaseChange { _, phase in
+                if phase == .interacting { action() }
+            }
+        } else {
+            content.simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in action() })
+        }
+    }
+}
+
 struct LyricLineView: View {
     let line: TimedLyricLine
     /// Seconds to the next line, 0 for the last; bounds the sweep of a line with no word timing.
     var gapToNext: TimeInterval = 0
     let isActive: Bool
     let distance: Int
+    /// Sharp, still and full size, for reading along by hand.
+    var isReading = false
     @Environment(PlayerViewModel.self) private var playerViewModel
     @Environment(\.artworkTheme) private var artwork
 
@@ -96,10 +157,7 @@ struct LyricLineView: View {
         .shadow(color: isActive ? .primary.opacity(0.15) : .clear, radius: 10, x: 0, y: 0)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            playerViewModel.seek(to: line.timestamp)
-        }
+        .animation(.easeOut(duration: 0.2), value: isReading)
         .animation(.spring(response: 0.6, dampingFraction: 0.75), value: isActive)
         .animation(.spring(response: 0.6, dampingFraction: 0.75), value: distance)
     }
@@ -176,6 +234,7 @@ struct LyricLineView: View {
     }
 
     private var opacityForDistance: Double {
+        if isReading { return 0.75 }
         if artwork { return 0.3 }
         return switch distance {
         case 0: 1.0
@@ -186,6 +245,7 @@ struct LyricLineView: View {
     }
 
     private var blurForDistance: CGFloat {
+        if isReading { return 0 }
         // Figma: the lines around the active one are soft, not just dim.
         if artwork { return min(CGFloat(distance) * 2.5, 7.5) }
         return switch distance {
@@ -197,7 +257,8 @@ struct LyricLineView: View {
     }
 
     private var scaleForDistance: CGFloat {
-        switch distance {
+        if isReading { return 1 }
+        return switch distance {
         case 0: 1.0
         case 1: 0.95
         case 2: 0.9
