@@ -53,18 +53,17 @@ extension Bridge {
             }
             return try json(rows)
         case "library.tracks":
-            guard let account = SpotifySession.account(), let auth = SpotifySession.auth() else { throw Failure("spotify: not connected") }
             let id = try { guard let v = args["id"], !v.isEmpty else { throw Failure("spotify.library.tracks: missing 'id'") }; return v }()
             var tracks: [SpotifyTrack] = []
             if id == likedSongsID {
+                guard let account = SpotifySession.account() else { throw Failure("spotify: not connected") }
                 while true {
                     let page = try await account.likedSongs(offset: tracks.count, limit: 100)
                     tracks += page.items.map(\.track)
                     if page.items.isEmpty || tracks.count >= (page.totalCount ?? tracks.count) { break }
                 }
             } else {
-                let playlists = SpotifyPlaylistClient(pathfinder: SpotifyPathfinderClient(auth: auth))
-                tracks = try await playlists.detailsWithAllTracks(id: id).tracks?.items ?? []
+                tracks = try await SpotifyPlaylistClient(pathfinder: spotifyReader).detailsWithAllTracks(id: id).tracks?.items ?? []
             }
             return try json(tracks.map { t -> [String: Any] in
                 var row: [String: Any] = ["id": t.id, "title": t.name, "durationMs": t.durationMS, "explicit": t.isExplicit ?? false]
@@ -98,6 +97,9 @@ extension Bridge {
             throw Failure("unknown method 'spotify.\(method)'")
         }
     }
+
+    /// The connected account, or an anonymous session, which can still read public playlists.
+    static var spotifyReader: SpotifyPathfinderClient { SpotifySession.auth().map { SpotifyPathfinderClient(auth: $0) } ?? spotify }
 
     /// iOS's SpotifyImportService.likedSongsPlaylistID.
     static let likedSongsID = "spotify:collection:tracks"

@@ -124,6 +124,8 @@ public enum Bridge {
             return try await catalogCall(m, args)
         case let m where m.hasPrefix("library."):
             return try await libraryCall(m, args)
+        case let m where m.hasPrefix("link."):
+            return try await linkCall(m, args)
         case let m where m.hasPrefix("home."):
             return try await homeCall(String(m.dropFirst("home.".count)), args)
 
