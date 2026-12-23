@@ -52,6 +52,8 @@ class HomeViewModel @Inject constructor(
     )
 
     data class UiState(
+        val moreLikeTitle: String? = null,
+        val moreLike: List<Entry> = emptyList(),
         val topSongs: List<Entry> = emptyList(),
         val trending: List<Entry> = emptyList(),
         val items: List<Entry> = emptyList(),
@@ -67,11 +69,14 @@ class HomeViewModel @Inject constructor(
     private var loadMoreJob: Job? = null
 
     init {
-        send("load")
+        viewModelScope.launch { send("load").join(); send("freshen") }
         viewModelScope.launch {
             settings.settings.map { it.regionOverride }.distinctUntilChanged().drop(1).collect { refresh() }
         }
     }
+
+    /** HomeView's `.task` on coming back: Swift rebuilds the feed if the user has played something new. */
+    fun freshen() { if (!state.value.isLoading) send("freshen") }
 
     fun refresh() {
         state.value = state.value.copy(isLoading = true, errorMessage = null)
@@ -107,6 +112,8 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun parse(o: JSONObject) = UiState(
+        moreLikeTitle = o.str("moreLikeTitle"),
+        moreLike = o.entries("moreLike"),
         topSongs = o.entries("topSongs"),
         trending = o.entries("trending"),
         items = o.entries("items"),

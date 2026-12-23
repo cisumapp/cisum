@@ -77,9 +77,12 @@ fun PlaylistCard(
     actions: TrackActions,
     /** Null where the card has no way in to the Library, as on an artist's page. */
     onAddToLibrary: ((List<Track>) -> Unit)? = null,
+    /** The cover as wide as a TrackCard's sleeve, for a page that shows both. */
+    songSized: Boolean = false,
     loadTracks: suspend () -> List<Track>,
 ) {
-    val s = layoutScale()
+    val coverScale = if (songSized) 138f / 175f else 1f
+    val s = layoutScale() * coverScale
     val bg = rememberPalette(artworkUrl)?.background ?: Color.Black
     // Made when the card is, as `Models.Playlist(...)` is on iOS: the expanded cover shows it.
     val createdAt = remember { Date() }
@@ -87,7 +90,7 @@ fun PlaylistCard(
         CardOpenTransition(
             Modifier.size((175 * s).dp),
             backgroundColor = bg,
-            hero = { expanded -> PlaylistCover(expanded, title, createdAt, artworkUrl, bg) },
+            hero = { expanded -> PlaylistCover(expanded, title, createdAt, artworkUrl, bg, scale = coverScale) },
         ) { _ -> PlaylistTrackList(bg, browseId, title, actions, onAddToLibrary, loadTracks) }
     }
 }
@@ -98,20 +101,20 @@ fun PlaylistCard(
  * and date sit bottom-left. Changes ride `playerExpandAnimation` (spring 0.5, 0.8).
  */
 @Composable
-fun PlaylistCover(expanded: Boolean, title: String, createdAt: Date, artworkUrl: String?, background: Color, showAllImages: Boolean = true, inks: PageInk = PageInk(background)) {
+fun PlaylistCover(expanded: Boolean, title: String, createdAt: Date, artworkUrl: String?, background: Color, showAllImages: Boolean = true, inks: PageInk = PageInk(background), scale: Float = 1f) {
     val collapsed by animateFloatAsState(if (expanded) 0f else 1f, IOSMotion.spring(0.5, 0.8), label = "playlistCover")
     Box(Modifier.fillMaxSize()) {
         if (showAllImages) {
-            FanCard(background.copy(alpha = 0.9f), 30f, -25f, 5f, 0.5f, collapsed)
-            FanCard(background.copy(alpha = 0.7f), -30f, 0f, -15f, 0.3f, collapsed)
-            FanCard(background.copy(alpha = 0.5f), 30f, 25f, 15f, 0.5f, collapsed)
+            FanCard(background.copy(alpha = 0.9f), 30f * scale, -25f * scale, 5f, 0.5f, collapsed)
+            FanCard(background.copy(alpha = 0.7f), -30f * scale, 0f, -15f, 0.3f, collapsed)
+            FanCard(background.copy(alpha = 0.5f), 30f * scale, 25f * scale, 15f, 0.5f, collapsed)
         }
         Box(Modifier.fillMaxSize().background(background).background(Color.Black.copy(alpha = 0.1f * collapsed)))
         ArtworkImage(artworkUrl, Modifier.fillMaxSize())
         AnimatedVisibility(!expanded, Modifier.align(Alignment.Center), enter = fadeIn(IOSMotion.spring(0.5, 0.8)), exit = fadeOut(IOSMotion.spring(0.5, 0.8))) {
             // A paper label stuck on the cover: ink on white in both modes.
             Text(
-                title, style = IOSFont.subheadline, fontWeight = FontWeight.SemiBold, color = Cisum.colors.textOnAccent,
+                title, style = if (scale < 1f) IOSFont.caption else IOSFont.subheadline, fontWeight = FontWeight.SemiBold, color = Cisum.colors.textOnAccent,
                 modifier = Modifier.background(Color.White).padding(4.dp),
             )
         }

@@ -69,6 +69,11 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { library.create(name)?.let(then) }
     }
 
+    /** Saves a playlist that is not in the Library, its tracks in order. */
+    fun addToLibrary(title: String, tracks: List<Track>) = viewModelScope.launch {
+        library.create(title)?.let { id -> tracks.forEach { library.add(it, id) } }
+    }
+
     fun delete(playlistID: String) = viewModelScope.launch { library.delete(playlistID) }
     fun rename(playlistID: String, title: String) = viewModelScope.launch { library.rename(playlistID, title.trim()) }
     fun remove(song: LibrarySong, playlistID: String, then: () -> Unit = {}) =
