@@ -43,6 +43,19 @@ public struct CatalogAlbum: Identifiable, Sendable, Hashable, Codable {
     /// Opens the album's tracks on YouTube Music.
     public var youtubeBrowseID: String?
     public var itunesCollectionID: Int?
+
+    public init(
+        title: String, artist: String? = nil, year: String? = nil, genre: String? = nil,
+        artworkURL: URL? = nil, youtubeBrowseID: String? = nil, itunesCollectionID: Int? = nil
+    ) {
+        self.title = title
+        self.artist = artist
+        self.year = year
+        self.genre = genre
+        self.artworkURL = artworkURL
+        self.youtubeBrowseID = youtubeBrowseID
+        self.itunesCollectionID = itunesCollectionID
+    }
 }
 
 public struct CatalogPlaylist: Identifiable, Sendable, Hashable, Codable {

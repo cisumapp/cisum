@@ -25,17 +25,21 @@ public struct AlbumCard: View {
     @Query private var songs: [Song]
     /// Set for an album that is not in the library: its tracks load when the card opens.
     let remote: RemoteAlbum?
+    /// The closed cover against its usual 175 points.
+    let coverScale: CGFloat
 
     public init(album: Album) {
         self.album = album
         self.remote = nil
+        self.coverScale = 1
         let albumID = album.albumID
         _songs = Query(filter: #Predicate<Song> { $0.albumID == albumID })
     }
 
     /// An album that is not in the library. It looks and opens like a saved one; its tracks are
     /// loaded the first time it opens.
-    public init(remote: RemoteAlbum) {
+    /// `songSized` makes the cover as wide as a `TrackCard`'s sleeve, for a page that shows both.
+    public init(remote: RemoteAlbum, songSized: Bool = false) {
         // Unsaved: SwiftData models work as plain values until they are inserted.
         let album = Album(
             albumID: "remote:\(remote.sourceID)",
@@ -47,6 +51,7 @@ public struct AlbumCard: View {
         )
         self.album = album
         self.remote = remote
+        self.coverScale = songSized ? 138 / 175 : 1
         let albumID = album.albumID
         _songs = Query(filter: #Predicate<Song> { $0.albumID == albumID })
     }
@@ -57,7 +62,7 @@ public struct AlbumCard: View {
         #elseif os(macOS)
         let screenWidth = NSScreen.main?.frame.width ?? 0
         #endif
-        let scale = ResponsiveLayout.scaleFactor(forScreenWidth: screenWidth)
+        let scale = ResponsiveLayout.scaleFactor(forScreenWidth: screenWidth) * coverScale
 
         VStack {
             CardOpenTransition(backgroundColor: viewModel.backgroundColor) { isCardExpanded, _ in

@@ -1,4 +1,5 @@
 import Aesthetics
+import Albums
 import Catalog
 import HomeCore
 import Library
@@ -20,6 +21,7 @@ public struct HomeView: View {
     @Environment(\.playbackCommands) private var playbackCommands
     @Environment(\.searchViewModel) private var searchViewModel
     @Environment(\.catalog) private var catalog
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.importDownloadManager) private var importDownloadManager
     @Environment(PlayerPresentationController.self) private var playerPresentationController
 
@@ -123,21 +125,8 @@ public struct HomeView: View {
                 HorizontalTrackSection(title: "Trending", items: viewModel.trendingWithDisplay, onPlay: playItem)
             }
 
-            if !viewModel.playlists.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Playlists")
-                        .font(.title2.bold())
-                        .padding(.horizontal, ResponsiveLayout.pageMargin())
-
-                    // No margin: each card carries its own, for the covers fanned behind it.
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .top, spacing: 10) {
-                            ForEach(viewModel.playlists) { playlistCard($0) }
-                        }
-                    }
-                    .scrollClipDisabled()
-                }
-            }
+            cardShelf("Playlists", viewModel.playlists, card: playlistCard)
+            cardShelf("Albums", viewModel.albums, card: albumCard)
 
             // Vertical generic recommendations
             if !recommended.isEmpty {
@@ -232,6 +221,39 @@ public struct HomeView: View {
     private var recommended: [HomeFeedItemWithDisplay] { viewModel.recommended }
     #endif
 
+    @ViewBuilder
+    private func cardShelf(_ title: String, _ items: [HomeFeedItemWithDisplay], card: @escaping (HomeFeedItemWithDisplay) -> some View) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title)
+                    .font(.title2.bold())
+                    .padding(.horizontal, ResponsiveLayout.pageMargin())
+
+                // No margin: each card carries its own, for the covers fanned behind a playlist's.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 10) {
+                        ForEach(items) { card($0) }
+                    }
+                }
+                .scrollClipDisabled()
+            }
+        }
+    }
+
+    /// Opens in place like an artist page's albums.
+    @ViewBuilder
+    private func albumCard(_ wrapped: HomeFeedItemWithDisplay) -> some View {
+        if let album = wrapped.item.album {
+            AlbumCard(remote: RemoteAlbum(
+                title: wrapped.display.title, artist: album.artist, year: album.year,
+                artworkURL: album.thumbnailURL, sourceID: album.id,
+                loadTracks: { [catalog] in
+                    await catalog?.albumTracks(CatalogAlbum(title: album.title, artworkURL: album.thumbnailURL, youtubeBrowseID: album.id)) ?? []
+                }
+            ), songSized: true)
+        }
+    }
+
     /// Opens in place like Search's: the tracks load then, and nothing is saved unless asked.
     @ViewBuilder
     private func playlistCard(_ wrapped: HomeFeedItemWithDisplay) -> some View {
@@ -312,10 +334,10 @@ public struct HomeView: View {
                 preserveQueue: false
             )
             playerPresentationController.expand()
-        case let .musicAlbum(album):
-            router.navigate(to: .album(id: album.id))
         case let .musicArtist(artist):
-            router.navigate(to: .artist(id: artist.id))
+            // The page reads a saved artist, so it is added the first time, as from Search.
+            let saved = Artist.findOrInsert(youtubeBrowseID: artist.id, name: artist.name, artworkURL: artist.thumbnailURL, in: modelContext)
+            router.navigate(to: .artist(id: saved.artistID))
         default:
             break
         }

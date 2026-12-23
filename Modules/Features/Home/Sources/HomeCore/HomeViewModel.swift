@@ -180,14 +180,16 @@ public final class HomeViewModel {
         self.picks = ListenerPicks(youtube: youtube)
     }
 
-    /// The feed's playlists, which have their own card and shelf, and everything else.
+    /// The feed's playlists and albums, which have their own cards and shelves, and everything else.
     public private(set) var playlists: [HomeFeedItemWithDisplay] = []
+    public private(set) var albums: [HomeFeedItemWithDisplay] = []
     public private(set) var recommended: [HomeFeedItemWithDisplay] = []
 
     private func updateDisplayItems() {
         displayItems = items.map { .init(item: $0, display: $0.displayItem()) }
         playlists = displayItems.filter { $0.item.playlistID != nil }
-        recommended = displayItems.filter { $0.item.playlistID == nil }
+        albums = displayItems.filter { $0.item.album != nil }
+        recommended = displayItems.filter { $0.item.playlistID == nil && $0.item.album == nil }
     }
 
     public func loadIfNeeded() async {
@@ -683,6 +685,10 @@ extension HomeFeedItem {
         case let .main(.playlist(playlist)): playlist.id
         default: nil
         }
+    }
+
+    public var album: YouTubeMusicAlbum? {
+        if case let .musicAlbum(album) = self { album } else { nil }
     }
 
     public func displayItem() -> HomeFeedDisplayItem {
