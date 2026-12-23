@@ -77,7 +77,7 @@ struct SongActionButtons: View {
                 }
                 .menuActionDismissBehavior(.disabled)
 
-                if let sharedSong = SharedSong(savable: savableTrack), let shareURL = CisumLink.song(sharedSong).webURL() {
+                if let shareURL = playerViewModel.currentSongLink {
                     ShareLink(item: shareURL) {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }

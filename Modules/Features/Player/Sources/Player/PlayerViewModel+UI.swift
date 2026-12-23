@@ -34,6 +34,11 @@ public extension PlayerViewModel {
         nowPlaying.artworkURL
     }
 
+    /// The playing song as a cisum.studio link.
+    var currentSongLink: URL? {
+        nowPlaying.ref.flatMap(SharedSong.init(ref:)).flatMap { CisumLink.song($0).webURL() }
+    }
+
     var currentAccentColor: Color {
         nowPlaying.accentColor
     }

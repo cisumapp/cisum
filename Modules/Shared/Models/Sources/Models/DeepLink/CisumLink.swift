@@ -43,6 +43,15 @@ public struct SharedSong: Codable, Equatable, Sendable {
 }
 
 public extension SharedSong {
+    /// The song from whichever service is really playing it. Nil when no one else could open it, such as a local file.
+    init?(ref: PlayableRef) {
+        guard let provider = MediaProvider(rawValue: ref.sourceID), provider != .local else { return nil }
+        self.init(
+            provider: provider, id: ref.sourceTrackID, title: ref.title, artist: ref.artist, album: ref.album,
+            artworkURL: ref.artworkURL, durationSeconds: ref.durationSeconds, isrc: ref.isrc
+        )
+    }
+
     /// Builds a shareable song from a neutral `SavableTrack`, choosing the provider from whichever
     /// provider id is present. Returns nil if the track has no shareable provider id.
     init?(savable: SavableTrack) {

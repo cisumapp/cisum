@@ -219,7 +219,7 @@ public struct PlayerBar: View {
     /// (shuffle and repeat).
     private var moreMenu: some View {
         Menu {
-            if let sharedSong = SharedSong(savable: savableTrack), let shareURL = CisumLink.song(sharedSong).webURL() {
+            if let shareURL = playerViewModel.currentSongLink {
                 ShareLink(item: shareURL) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }

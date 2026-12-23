@@ -38,9 +38,7 @@ extension Bridge {
             return try json(["id": try await importShared(playlist)])
         case "link.song":
             let ref = try JSONDecoder().decode(PlayableRef.self, from: Data(try arg("ref").utf8))
-            guard let provider = MediaProvider(rawValue: ref.sourceID), let url = CisumLink.song(SharedSong(
-                provider: provider, id: ref.sourceTrackID, title: ref.title, artist: ref.artist, album: ref.album,
-                artworkURL: ref.artworkURL, durationSeconds: ref.durationSeconds, isrc: ref.isrc)).webURL()
+            guard let song = SharedSong(ref: ref), let url = CisumLink.song(song).webURL()
             else { throw Failure("link.song: nothing to share") }
             return try json(["url": url.absoluteString])
         case "link.playlist":

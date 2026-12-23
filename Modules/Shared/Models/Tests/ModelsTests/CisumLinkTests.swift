@@ -17,6 +17,16 @@ final class CisumLinkTests: XCTestCase {
         roundTrip(.song(SharedSong(provider: .youtube, id: "v", title: "T", artist: "")))
     }
 
+    func testPlayingSongKeepsItsOwnService() {
+        func provider(_ sourceID: String) -> MediaProvider? {
+            SharedSong(ref: PlayableRef(songID: nil, sourceID: sourceID, sourceTrackID: "x", title: "T", artist: "A"))?.provider
+        }
+        XCTAssertEqual(provider("spotify"), .spotify)
+        XCTAssertEqual(provider("youtube_music"), .youtubeMusic)
+        XCTAssertNil(provider("local"))
+        XCTAssertNil(provider("url"))
+    }
+
     func testShortenedPlaylistRoundTrips() {
         roundTrip(.playlist(.shortened(id: "aB3xQ", name: "love", author: "aarav")))
         roundTrip(.playlist(.shortened(id: "z9", name: nil, author: nil)))

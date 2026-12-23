@@ -95,7 +95,8 @@ struct SyncedLyricsView: View {
             lines: playerViewModel.syncedLyricsLines[picked].map(\.text).filter { !$0.isEmpty },
             title: playerViewModel.currentTitle,
             artist: playerViewModel.currentArtist,
-            artworkURL: playerViewModel.currentImageURL
+            artworkURL: playerViewModel.currentImageURL,
+            link: playerViewModel.currentSongLink
         )
     }
 

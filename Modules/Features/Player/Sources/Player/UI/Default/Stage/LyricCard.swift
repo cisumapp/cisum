@@ -15,6 +15,8 @@ struct LyricCardContent: Identifiable {
     let title: String
     let artist: String
     let artworkURL: URL?
+    /// The song on cisum.studio, for whoever sees the card.
+    let link: URL?
 }
 #endif
 
@@ -124,44 +126,64 @@ struct LyricCardSheet: View {
     @State private var file: URL?
 
     var body: some View {
-        VStack(spacing: 20) {
-            Picker("Format", selection: $format) {
-                ForEach(Format.allCases, id: \.self) { Text($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 220)
+        ScrollView {
+            VStack(spacing: 20) {
+                Picker("Format", selection: $format) {
+                    ForEach(Format.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 220)
 
-            picture
-                .clipShape(.rect(cornerRadius: format == .story ? 24 : 0, style: .continuous))
-                .scaleEffect(format == .story ? 0.78 : 1)
-                .frame(width: 312, height: 500)
-                .animation(.easeOut(duration: 0.2), value: color)
+                picture
+                    .clipShape(.rect(cornerRadius: format == .story ? 24 : 0, style: .continuous))
+                    .scaleEffect(format == .story ? 0.64 : 1)
+                    .frame(width: 312, height: 412)
+                    .animation(.easeOut(duration: 0.2), value: color)
 
-            HStack(spacing: 14) {
-                ForEach(colors.indices, id: \.self) { index in
-                    Button { color = colors[index] } label: {
-                        Circle()
-                            .fill(colors[index])
-                            .overlay { Circle().strokeBorder(.separatorLine, lineWidth: 1) }
-                            .frame(width: 34, height: 34)
-                            .padding(4)
-                            .overlay { Circle().strokeBorder(.textPrimary, lineWidth: 2).opacity(color == colors[index] ? 1 : 0) }
+                HStack(spacing: 14) {
+                    ForEach(colors.indices, id: \.self) { index in
+                        Button { color = colors[index] } label: {
+                            Circle()
+                                .fill(colors[index])
+                                .overlay { Circle().strokeBorder(.separatorLine, lineWidth: 1) }
+                                .frame(width: 34, height: 34)
+                                .padding(4)
+                                .overlay { Circle().strokeBorder(.textPrimary, lineWidth: 2).opacity(color == colors[index] ? 1 : 0) }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Colour \(index + 1)")
+                        .accessibilityAddTraits(color == colors[index] ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Colour \(index + 1)")
-                    .accessibilityAddTraits(color == colors[index] ? .isSelected : [])
                 }
-            }
 
-            if let file {
-                ShareLink(item: file, preview: SharePreview("\(content.title) • \(content.artist)", image: Image(uiImage: artwork ?? UIImage()))) {
-                    Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                if let file, InstagramStory.isAvailable {
+                    VStack(spacing: 8) {
+                        Button {
+                            guard let picture = try? Data(contentsOf: file) else { return }
+                            InstagramStory.share(picture, fillsStory: format == .story, color: color, link: content.link)
+                        } label: {
+                            Text("Instagram Story").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cisumProminent)
+                        if content.link != nil {
+                            Text("The song's link is copied too: paste it in a Link sticker so people can open it in cisum.")
+                                .font(.footnote)
+                                .foregroundStyle(.textSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
                 }
-                .buttonStyle(.cisumProminent)
+                if let file {
+                    ShareLink(item: file, preview: SharePreview("\(content.title) • \(content.artist)", image: Image(uiImage: artwork ?? UIImage()))) {
+                        Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(InstagramStory.isAvailable ? CisumButtonStyle.cisumSecondary : .cisumProminent)
+                }
             }
+            .padding(24)
+            .frame(maxWidth: .infinity)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollBounceBehavior(.basedOnSize)
         .background(.surfaceBackground)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

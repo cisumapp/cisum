@@ -30,6 +30,10 @@
 	</array>
 	<key>NSSiriUsageDescription</key>
 	<string>cisum uses Siri to play the songs you ask for.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>instagram-stories</string>
+	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>cisum saves the lyric cards you make to your photos.</string>
 	<key>NSMotionUsageDescription</key>
