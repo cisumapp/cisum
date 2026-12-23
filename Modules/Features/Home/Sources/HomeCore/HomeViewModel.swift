@@ -8,7 +8,9 @@ import Utilities
 //
 
 import Foundation
+import Models
 import Observation
+import PlaybackCore
 import SpotifySDK
 import YouTubeSDK
 
@@ -28,13 +30,18 @@ private final class HomeFeedCache: Codable, Sendable {
     // 3: the charts SDK now names artists and reads song/video charts from chart playlists, so feeds
     // cached with "Unknown / N subscribers" rows are dropped instead of shown for up to six hours.
     // 5: Spotify's Home songs join the feed.
-    private static let currentVersion = 5
+    // 6: picks from the user's own plays lead it.
+    private static let currentVersion = 6
 
     /// Chart region the feed was built for; a cache from another region is not reused. Nil in older caches.
     let region: String?
 
     /// Whether the feed was fetched with a YouTube sign-in, so signing in (or out) does not keep showing the old feed for six hours.
     let signedIn: Bool
+
+    /// "More Like …", and the newest play the picks were made from; nil without any plays.
+    let moreLike: HomeShelf?
+    let taste: String?
 
     private static let cacheFileURL: URL = {
         let manager = FileManager.default
@@ -58,9 +65,11 @@ private final class HomeFeedCache: Codable, Sendable {
         #endif
     }()
 
-    init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date, region: String? = resolvedMusicRegionCode(), signedIn: Bool = OAuthTokenStorage.load() != nil) {
+    init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date, moreLike: HomeShelf?, taste: String?, region: String? = resolvedMusicRegionCode(), signedIn: Bool = OAuthTokenStorage.load() != nil) {
         self.region = region
         self.signedIn = signedIn
+        self.moreLike = moreLike
+        self.taste = taste
         self.topSongs = topSongs
         self.trending = trending
         self.items = items
@@ -100,11 +109,18 @@ public final class HomeViewModel {
         static let threshold = 8
         static let maxPages = 4
         static let cooldown: TimeInterval = 0.35
+        /// Stands for "more from the user's own plays" where a page of YouTube's feed has its token.
+        static let listenerToken = "listener"
     }
 
     private let youtube: YouTube
     /// The signed-in Spotify session, or `.anonymous`.
     private let spotify: @MainActor () -> SpotifyAuthService
+    /// What the user played in cisum, newest first.
+    private let recentPlays: @MainActor () async -> [PlayableRef]
+    private let picks: ListenerPicks
+    /// The newest play the feed was built from; nil when it was built without any.
+    private var taste: String?
     private var continuationToken: String?
     private var loadedContinuationPages = 0
     private var seenItemKeys = Set<String>()
@@ -129,6 +145,13 @@ public final class HomeViewModel {
         }
     }
 
+    public private(set) var moreLike: HomeShelf? {
+        didSet {
+            moreLikeWithDisplay = (moreLike?.items ?? []).map { .init(item: $0, display: $0.displayItem()) }
+        }
+    }
+
+    public private(set) var moreLikeWithDisplay: [HomeFeedItemWithDisplay] = []
     public private(set) var topSongsWithDisplay: [HomeFeedItemWithDisplay] = []
     public private(set) var trendingWithDisplay: [HomeFeedItemWithDisplay] = []
     public private(set) var displayItems: [HomeFeedItemWithDisplay] = []
@@ -146,18 +169,42 @@ public final class HomeViewModel {
         continuationToken != nil && loadedContinuationPages < Pagination.maxPages
     }
 
-    public init(youtube: YouTube, spotify: @escaping @MainActor () -> SpotifyAuthService = { .anonymous }) {
+    public init(
+        youtube: YouTube,
+        spotify: @escaping @MainActor () -> SpotifyAuthService = { .anonymous },
+        recentPlays: @escaping @MainActor () async -> [PlayableRef] = { [] }
+    ) {
         self.youtube = youtube
         self.spotify = spotify
+        self.recentPlays = recentPlays
+        self.picks = ListenerPicks(youtube: youtube)
     }
+
+    /// The feed's playlists, which have their own card and shelf, and everything else.
+    public private(set) var playlists: [HomeFeedItemWithDisplay] = []
+    public private(set) var recommended: [HomeFeedItemWithDisplay] = []
 
     private func updateDisplayItems() {
         displayItems = items.map { .init(item: $0, display: $0.displayItem()) }
+        playlists = displayItems.filter { $0.item.playlistID != nil }
+        recommended = displayItems.filter { $0.item.playlistID == nil }
     }
 
     public func loadIfNeeded() async {
         guard !didLoadInitialFeed else { return }
         await loadInitialFeed(force: false)
+    }
+
+    /// Rebuilds the feed in place once the user has played something new: right away if it was built
+    /// without any plays, otherwise at most every half hour, so it does not move while in use.
+    public func freshen() async {
+        guard didLoadInitialFeed, !isLoading, !isLoadingMore,
+              taste == nil || Date().timeIntervalSince(feedFetchedAt) > 1800,
+              let newest = await recentPlays().first.map(PlaybackQueue.songKey), newest != taste, !isLoading
+        else { return }
+        isLoading = true
+        defer { isLoading = false }
+        await buildFeed()
     }
 
     public func refresh() async {
@@ -207,6 +254,8 @@ public final class HomeViewModel {
            cache.region == resolvedMusicRegionCode(),
            cache.signedIn == (OAuthTokenStorage.load() != nil)
         {
+            moreLike = cache.moreLike
+            taste = cache.taste
             topSongs = cache.topSongs
             trending = cache.trending
             items = cache.items
@@ -228,6 +277,7 @@ public final class HomeViewModel {
             seenItemKeys.removeAll(keepingCapacity: true)
             topSongs.removeAll(keepingCapacity: true)
             trending.removeAll(keepingCapacity: true)
+            moreLike = nil
             HomeFeedCache.clear()
         }
 
@@ -235,7 +285,10 @@ public final class HomeViewModel {
             isLoading = false
             didLoadInitialFeed = true
         }
+        await buildFeed()
+    }
 
+    private func buildFeed() async {
         // A stored token reaches the clients asynchronously at launch; without this the first feed can go out signed out.
         _ = await youtube.ensureAccessToken()
 
@@ -247,6 +300,9 @@ public final class HomeViewModel {
         async let topSongsResult = fetchTopSongs()
         async let trendingResult = fetchTrending()
         async let spotifyResult = fetchSpotifyHome()
+        let plays = await recentPlays()
+        picks.restart()
+        async let listenerResult = picks.nextPage(plays: plays, leadsWithShelf: true)
 
         switch await musicSectionsResult {
         case let .success(musicSections):
@@ -294,6 +350,22 @@ public final class HomeViewModel {
         } else {
             trendingItems = Self.alternate(trendingItems, spotifyTracks)
         }
+        // What they play leads. An account's own feed is theirs too and takes turns with it. Without the
+        // account that service only has the region's, kept for people who have not played anything yet.
+        let listener = await listenerResult
+        if let listener {
+            let youtubeSignedIn = OAuthTokenStorage.load() != nil
+            let accounts = youtubeSignedIn ? mergedItems : spotifySignedIn ? spotifyTracks : []
+            mergedItems = Self.alternate(Self.alternate(listener.songs, listener.playlists), accounts)
+            if !youtubeSignedIn { continuationToken = Pagination.listenerToken }
+        }
+
+        // Offline while showing a feed: keep it.
+        if mergedItems.isEmpty, !items.isEmpty { return }
+
+        moreLike = listener?.like
+        taste = listener == nil ? nil : plays.first.map(PlaybackQueue.songKey)
+        loadedContinuationPages = 0
         trending = trendingItems
 
         let hasItems = mergeItems(mergedItems, replacing: true)
@@ -317,7 +389,9 @@ public final class HomeViewModel {
             continuationToken: continuationToken,
             loadedContinuationPages: loadedContinuationPages,
             seenItemKeys: seenItemKeys,
-            timestamp: feedFetchedAt
+            timestamp: feedFetchedAt,
+            moreLike: moreLike,
+            taste: taste
         ).save()
     }
 
@@ -395,11 +469,19 @@ public final class HomeViewModel {
         defer { isLoadingMore = false }
 
         do {
-            let continuation = try await youtube.main.getHome()
-            continuationToken = continuation.continuationToken
+            let incoming: [HomeFeedItem]
+            if token == Pagination.listenerToken {
+                let page = await picks.nextPage(plays: recentPlays(), leadsWithShelf: false)
+                incoming = Self.alternate(page?.songs ?? [], page?.playlists ?? [])
+                if page == nil { continuationToken = nil }
+            } else {
+                let continuation = try await youtube.main.getHome()
+                continuationToken = continuation.continuationToken
+                incoming = mapMainItems(continuation.items)
+            }
             loadedContinuationPages += 1
 
-            let appended = mergeItems(mapMainItems(continuation.items), replacing: false)
+            let appended = mergeItems(incoming, replacing: false)
             if !appended, continuationToken == nil {
                 footerMessage = "You're all caught up."
             }
@@ -415,7 +497,9 @@ public final class HomeViewModel {
                 continuationToken: continuationToken,
                 loadedContinuationPages: loadedContinuationPages,
                 seenItemKeys: seenItemKeys,
-                timestamp: feedFetchedAt
+                timestamp: feedFetchedAt,
+                moreLike: moreLike,
+                taste: taste
             ).save()
         } catch {
             PerfLog.warning("Home: load more failed: \(error.localizedDescription)")
@@ -592,6 +676,15 @@ public struct HomeFeedItemWithDisplay: Identifiable, Equatable, Sendable {
 }
 
 extension HomeFeedItem {
+    /// YouTube's id for a playlist; nil for everything else.
+    public var playlistID: String? {
+        switch self {
+        case let .musicPlaylist(playlist): playlist.id
+        case let .main(.playlist(playlist)): playlist.id
+        default: nil
+        }
+    }
+
     public func displayItem() -> HomeFeedDisplayItem {
         let title: String
         let subtitle: String

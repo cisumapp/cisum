@@ -1,7 +1,10 @@
 import Aesthetics
+import Catalog
 import HomeCore
+import Library
 import Models
 import Player
+import Playlists
 import Rechords
 import SpotifySDK
 import SwiftData
@@ -16,6 +19,8 @@ public struct HomeView: View {
 
     @Environment(\.playbackCommands) private var playbackCommands
     @Environment(\.searchViewModel) private var searchViewModel
+    @Environment(\.catalog) private var catalog
+    @Environment(\.importDownloadManager) private var importDownloadManager
     @Environment(PlayerPresentationController.self) private var playerPresentationController
 
     /// Capped: only the newest 15 distinct tracks are shown, and an unbounded query re-read every
@@ -93,8 +98,8 @@ public struct HomeView: View {
             }
 
             #if os(macOS)
-            if viewModel.displayItems.count > Self.topPickCount {
-                MacTopPicks(items: Array(viewModel.displayItems.prefix(Self.topPickCount)), onPlay: playItem)
+            if viewModel.recommended.count > Self.topPickCount {
+                MacTopPicks(items: Array(viewModel.recommended.prefix(Self.topPickCount)), onPlay: playItem)
             }
             #endif
 
@@ -106,6 +111,10 @@ public struct HomeView: View {
                 HorizontalTrackSection(title: "Jump Back In", items: uniqueHistoryItemsWithDisplay, onPlay: playItem)
             }
 
+            if let moreLike = viewModel.moreLike {
+                HorizontalTrackSection(title: moreLike.title, items: viewModel.moreLikeWithDisplay, onPlay: playItem)
+            }
+
             if !viewModel.topSongsWithDisplay.isEmpty {
                 HorizontalTrackSection(title: "Top Songs", items: viewModel.topSongsWithDisplay, onPlay: playItem)
             }
@@ -114,8 +123,24 @@ public struct HomeView: View {
                 HorizontalTrackSection(title: "Trending", items: viewModel.trendingWithDisplay, onPlay: playItem)
             }
 
+            if !viewModel.playlists.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Playlists")
+                        .font(.title2.bold())
+                        .padding(.horizontal, ResponsiveLayout.pageMargin())
+
+                    // No margin: each card carries its own, for the covers fanned behind it.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 10) {
+                            ForEach(viewModel.playlists) { playlistCard($0) }
+                        }
+                    }
+                    .scrollClipDisabled()
+                }
+            }
+
             // Vertical generic recommendations
-            if !viewModel.items.isEmpty {
+            if !recommended.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Recommended for You")
                         .font(.title2.bold())
@@ -137,7 +162,9 @@ public struct HomeView: View {
                             }
                             .buttonStyle(.cisumPlain)
                             .onAppear {
-                                viewModel.loadMoreIfNeeded(currentItem: wrapped.item)
+                                // The last card stands for the end of the feed, which may be playlists shown above.
+                                let isLast = wrapped.id == recommended.last?.id
+                                viewModel.loadMoreIfNeeded(currentItem: isLast ? viewModel.items.last ?? wrapped.item : wrapped.item)
                             }
                         }
                     }
@@ -178,6 +205,7 @@ public struct HomeView: View {
         .task {
             updateUniqueHistoryItems()
             await viewModel.loadIfNeeded()
+            await viewModel.freshen()
         }
         // The newest entry, not the count: the count stops changing once the query is at its cap.
         .onChange(of: regionOverride) {
@@ -198,11 +226,32 @@ public struct HomeView: View {
     /// The first few recommendations lead the page as big cards; the grid below holds the rest.
     private static let topPickCount = 3
     private var recommended: [HomeFeedItemWithDisplay] {
-        viewModel.displayItems.count > Self.topPickCount ? Array(viewModel.displayItems.dropFirst(Self.topPickCount)) : viewModel.displayItems
+        viewModel.recommended.count > Self.topPickCount ? Array(viewModel.recommended.dropFirst(Self.topPickCount)) : viewModel.recommended
     }
     #else
-    private var recommended: [HomeFeedItemWithDisplay] { viewModel.displayItems }
+    private var recommended: [HomeFeedItemWithDisplay] { viewModel.recommended }
     #endif
+
+    /// Opens in place like Search's: the tracks load then, and nothing is saved unless asked.
+    @ViewBuilder
+    private func playlistCard(_ wrapped: HomeFeedItemWithDisplay) -> some View {
+        if let id = wrapped.item.playlistID {
+            let title = wrapped.display.title
+            PlaylistCard(remote: RemotePlaylist(
+                title: title, owner: wrapped.display.subtitle, artworkURL: wrapped.display.artworkURL,
+                source: .youtubeMusic, sourceID: id,
+                loadTracks: { [catalog] in
+                    await (catalog?.playlistTracks(youtubeBrowseID: id) ?? []).map(\.incoming)
+                },
+                onAddToLibrary: { [importDownloadManager, router] in
+                    let ref = ImportablePlaylistRef(id: id, title: title)
+                    if let saved = await importDownloadManager?.importAndWait(provider: .youtube, playlistRef: ref) {
+                        router.navigate(to: .playlist(id: saved))
+                    }
+                }
+            ), songSized: true)
+        }
+    }
 
     private func playItem(_ item: HomeFeedItem) {
         switch item {
@@ -263,10 +312,6 @@ public struct HomeView: View {
                 preserveQueue: false
             )
             playerPresentationController.expand()
-        case let .musicPlaylist(playlist):
-            router.navigate(to: .playlist(id: playlist.id))
-        case let .main(.playlist(playlist)):
-            router.navigate(to: .playlist(id: playlist.id))
         case let .musicAlbum(album):
             router.navigate(to: .album(id: album.id))
         case let .musicArtist(artist):
@@ -288,6 +333,7 @@ private struct HorizontalTrackSection: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.title2.bold())
+                .lineLimit(1)
                 .padding(.horizontal, ResponsiveLayout.pageMargin())
 
             ScrollView(.horizontal, showsIndicators: false) {

@@ -61,5 +61,14 @@ let package = Package(
             ]
         ),
         .executableTarget(name: "cisum-probe", dependencies: ["BridgeCore"]),
+        // Here because Home's own package has UI, which `swift test` cannot build (Kingfisher).
+        .testTarget(
+            name: "HomeCoreTests",
+            dependencies: [
+                .product(name: "HomeCore", package: "Home"),
+                .product(name: "Models", package: "Models"),
+                .product(name: "PlaybackCore", package: "PlaybackCore"),
+            ]
+        ),
     ]
 )

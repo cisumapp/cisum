@@ -460,7 +460,7 @@ public final class cisumModule {
             #else
             .anonymous
             #endif
-        })
+        }, recentPlays: { [store = container.playbackServices.listeningHistoryStore] in await store.recentPlays() })
         self.discover = DiscoverModule()
         self.library = LibraryModule()
 

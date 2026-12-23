@@ -23,19 +23,23 @@ public struct PlaylistCard: View {
     public let playlist: Models.Playlist
     /// Set for a playlist that is not in the library: its tracks load when the card opens.
     let remote: RemotePlaylist?
+    /// The closed cover against its usual 175 points.
+    let coverScale: CGFloat
 
     @State var showAllImages: Bool = true
 
     public init(playlist: Models.Playlist, showAllImages: Bool = true) {
         self.playlist = playlist
         self.remote = nil
+        self.coverScale = 1
         self.showAllImages = showAllImages
     }
 
     /// A playlist that is not in the library, from any provider. It looks and opens like a
     /// saved one; its tracks are loaded the first time it opens, and nothing is saved unless the
     /// user picks Add to Library.
-    public init(remote: RemotePlaylist) {
+    /// `songSized` makes the cover as wide as a `TrackCard`'s sleeve, for a page that shows both.
+    public init(remote: RemotePlaylist, songSized: Bool = false) {
         // Unsaved: SwiftData models work as plain values until they are inserted.
         self.playlist = Models.Playlist(
             playlistID: "remote:\(remote.source.rawValue):\(remote.sourceID)",
@@ -47,6 +51,7 @@ public struct PlaylistCard: View {
             sourcePlaylistID: remote.sourceID
         )
         self.remote = remote
+        self.coverScale = songSized ? 138 / 175 : 1
         self.showAllImages = true
     }
 
@@ -56,12 +61,12 @@ public struct PlaylistCard: View {
         #elseif os(macOS)
         let screenWidth = NSScreen.main?.frame.width ?? 0
         #endif
-        let scale = ResponsiveLayout.scaleFactor(forScreenWidth: screenWidth)
+        let scale = ResponsiveLayout.scaleFactor(forScreenWidth: screenWidth) * coverScale
 
         VStack {
             CardOpenTransition(backgroundColor: viewModel.backgroundColor) { isCardExpanded, _ in
                 VStack {
-                    PlaylistCover(isCardExpanded: isCardExpanded, viewModel: viewModel, playlist: playlist, showAllImages: $showAllImages)
+                    PlaylistCover(isCardExpanded: isCardExpanded, viewModel: viewModel, playlist: playlist, showAllImages: $showAllImages, scale: coverScale)
                 }
             } content: { _, _ in
                 PlaylistTrackListView(playlist: playlist, remote: remote)

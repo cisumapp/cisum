@@ -9,7 +9,16 @@ import YouTubeSDK
 /// Every op awaits its work and replies with the whole state, so Kotlin needs no push channel:
 /// `home.loadMore` waits for the page the view model started.
 extension Bridge {
-    @MainActor static let home = HomeViewModel(youtube: .shared, spotify: { SpotifySession.auth() ?? .anonymous })
+    @MainActor static let home = makeHome()
+
+    // A function, as `makeStation`: the compiler rejects an actor call inside a main-actor default value.
+    @MainActor private static func makeHome() -> HomeViewModel {
+        HomeViewModel(
+            youtube: .shared,
+            spotify: { SpotifySession.auth() ?? .anonymous },
+            recentPlays: { (try? await listeningHistory.get().recentPlays(limit: 200, minimumSeconds: 30)) ?? [] }
+        )
+    }
 
     /// What a row needs to be drawn and tapped. `play` is set for songs and videos; other kinds
     /// open by `kind` and `id` (album, artist, playlist, channel, shelf). A Spotify song's `play`
@@ -66,6 +75,8 @@ extension Bridge {
     }
 
     struct HomeState: Encodable {
+        let moreLikeTitle: String?
+        let moreLike: [HomeEntry]
         let topSongs: [HomeEntry]
         let trending: [HomeEntry]
         let items: [HomeEntry]
@@ -84,6 +95,7 @@ extension Bridge {
         let vm = home
         switch op {
         case "load": await vm.loadIfNeeded()
+        case "freshen": await vm.freshen()
         case "refresh": await vm.refresh()
         case "loadMore":
             guard let key = args["key"], let item = vm.items.first(where: { $0.stableKey == key }) else {
@@ -94,6 +106,8 @@ extension Bridge {
         default: throw Failure("unknown method 'home.\(op)'")
         }
         return HomeState(
+            moreLikeTitle: vm.moreLike?.title,
+            moreLike: vm.moreLikeWithDisplay.map(HomeEntry.init),
             topSongs: vm.topSongsWithDisplay.map(HomeEntry.init),
             trending: vm.trendingWithDisplay.map(HomeEntry.init),
             items: vm.displayItems.map(HomeEntry.init),

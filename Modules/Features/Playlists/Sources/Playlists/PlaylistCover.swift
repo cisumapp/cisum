@@ -18,12 +18,15 @@ public struct PlaylistCover: View {
     @Bindable public var viewModel: PlaylistViewModel
     public let playlist: Playlist
     @Binding var showAllImages: Bool
+    /// Shrinks the fan and label along with a smaller cover.
+    let scale: CGFloat
 
-    public init(isCardExpanded: Bool, viewModel: PlaylistViewModel, playlist: Playlist, showAllImages: Binding<Bool>) {
+    public init(isCardExpanded: Bool, viewModel: PlaylistViewModel, playlist: Playlist, showAllImages: Binding<Bool>, scale: CGFloat = 1) {
         self.isCardExpanded = isCardExpanded
         self.viewModel = viewModel
         self.playlist = playlist
         self._showAllImages = showAllImages
+        self.scale = scale
     }
 
     public var body: some View {
@@ -33,7 +36,7 @@ public struct PlaylistCover: View {
                 // instead of primary red/blue/green.
                 Rectangle()
                     .foregroundStyle(viewModel.backgroundColor.opacity(0.9))
-                    .offset(x: 30, y: -25)
+                    .offset(x: 30 * scale, y: -25 * scale)
                     .rotationEffect(.degrees(5))
                     .scaleEffect(0.8)
                     .opacity(isCardExpanded ? 0 : 1)
@@ -42,7 +45,7 @@ public struct PlaylistCover: View {
 
                 Rectangle()
                     .foregroundStyle(viewModel.backgroundColor.opacity(0.7))
-                    .offset(x: -30, y: 0)
+                    .offset(x: -30 * scale, y: 0)
                     .rotationEffect(.degrees(-15))
                     .scaleEffect(0.8)
                     .opacity(isCardExpanded ? 0 : 1)
@@ -51,7 +54,7 @@ public struct PlaylistCover: View {
 
                 Rectangle()
                     .foregroundStyle(viewModel.backgroundColor.opacity(0.5))
-                    .offset(x: 30, y: 25)
+                    .offset(x: 30 * scale, y: 25 * scale)
                     .rotationEffect(.degrees(15))
                     .scaleEffect(0.8)
                     .opacity(isCardExpanded ? 0 : 1)
@@ -83,7 +86,7 @@ public struct PlaylistCover: View {
                     // opacity on white was 1.9:1).
                     .background(.white)
 //                    .fontWidth(.expanded)
-                    .font(.subheadline)
+                    .font(scale < 1 ? .caption : .subheadline)
                     .fontWeight(.semibold)
             }
 
