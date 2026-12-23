@@ -19,6 +19,9 @@ struct SyncedLyricsView: View {
     /// The listener scrolled away to read: every line stays sharp and the list stays where they put
     /// it, until they tap a line or ask to follow the song again.
     @State private var isReading = false
+    /// The lines picked for a share card. Holding a line starts it.
+    @State private var picked: ClosedRange<Int>?
+    @State private var card: LyricCardContent?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -37,12 +40,18 @@ struct SyncedLyricsView: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if isReading {
-                    Button { follow(proxy) } label: {
-                        GlassPill(height: 40, padding: 18, font: .subheadline.weight(.semibold), foreground: .white, clear: true) {
-                            Text("Follow along")
+                    HStack(spacing: 10) {
+                        #if os(iOS)
+                        if let picked {
+                            solidPill("Cancel", fill: .cardInk, ink: .cardPaper) { self.picked = nil }
+                            solidPill("Share \(picked.count == 1 ? "line" : "\(picked.count) lines")", fill: .cardPaper, ink: .cardInk) { card = content(picked) }
+                        } else {
+                            pill("Follow along") { follow(proxy) }
                         }
+                        #else
+                        pill("Follow along") { follow(proxy) }
+                        #endif
                     }
-                    .buttonStyle(MediaPressStyle())
                     .padding(.bottom, 56)
                     .transition(.opacity)
                 }
@@ -51,7 +60,43 @@ struct SyncedLyricsView: View {
         }
         .onChange(of: playerViewModel.syncedLyricsLines.first?.id) {
             isReading = false
+            picked = nil
         }
+        #if os(iOS)
+        .sensoryFeedback(.selection, trigger: picked)
+        .sheet(item: $card) { LyricCardSheet(content: $0) }
+        #endif
+    }
+
+    private func pill(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            GlassPill(height: 40, padding: 18, font: .subheadline.weight(.semibold), foreground: .white, clear: true) {
+                Text(title)
+            }
+        }
+        .buttonStyle(MediaPressStyle())
+    }
+
+    /// Solid, because these sit on picked lines at full brightness, which glass would show through.
+    private func solidPill(_ title: String, fill: Color, ink: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(ink)
+                .padding(.horizontal, 18)
+                .frame(height: 40)
+                .background(fill, in: .capsule)
+        }
+        .buttonStyle(MediaPressStyle())
+    }
+
+    private func content(_ picked: ClosedRange<Int>) -> LyricCardContent {
+        LyricCardContent(
+            lines: playerViewModel.syncedLyricsLines[picked].map(\.text).filter { !$0.isEmpty },
+            title: playerViewModel.currentTitle,
+            artist: playerViewModel.currentArtist,
+            artworkURL: playerViewModel.currentImageURL
+        )
     }
 
     private func lines(_ proxy: ScrollViewProxy) -> some View {
@@ -67,10 +112,20 @@ struct SyncedLyricsView: View {
                         // Capped where the styling stops changing, so a line change re-renders
                         // the few lines around it rather than every line of the song.
                         distance: min(distanceToActiveLine(index), 3),
-                        isReading: isReading
+                        isReading: isReading,
+                        isPicked: picked?.contains(index)
                     )
                     .contentShape(Rectangle())
-                    .onTapGesture { seek(to: line, proxy) }
+                    .onTapGesture {
+                        if let run = picked { picked = LyricPick.tapping(index, in: run) } else { seek(to: line, proxy) }
+                    }
+                    #if os(iOS)
+                    .onLongPressGesture(minimumDuration: 0.35) {
+                        isReading = true
+                        picked = index ... index
+                    }
+                    .accessibilityAction(named: "Share this line") { card = content(index ... index) }
+                    #endif
                     .accessibilityAction { seek(to: line, proxy) }
                     .id(line.id)
                 }
@@ -134,6 +189,8 @@ struct LyricLineView: View {
     let distance: Int
     /// Sharp, still and full size, for reading along by hand.
     var isReading = false
+    /// Whether the line is on the share card being made; nil while none is.
+    var isPicked: Bool?
     @Environment(PlayerViewModel.self) private var playerViewModel
     @Environment(\.artworkTheme) private var artwork
 
@@ -149,7 +206,7 @@ struct LyricLineView: View {
             ForEach([line.romanization, line.translation].compactMap(\.self), id: \.self) { extra in
                 Text(extra)
                     .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary.opacity(0.6 * (isActive ? 1.0 : opacityForDistance)))
+                    .foregroundStyle(.primary.opacity(0.6 * lineOpacity))
             }
         }
         .blur(radius: blurForDistance)
@@ -158,6 +215,7 @@ struct LyricLineView: View {
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .animation(.easeOut(duration: 0.2), value: isReading)
+        .animation(.easeOut(duration: 0.2), value: isPicked)
         .animation(.spring(response: 0.6, dampingFraction: 0.75), value: isActive)
         .animation(.spring(response: 0.6, dampingFraction: 0.75), value: distance)
     }
@@ -178,8 +236,8 @@ struct LyricLineView: View {
         // Only the active line runs a per-frame clock, so the sweep never redraws the whole ForEach.
         if #available(iOS 18.0, macOS 15.0, *), let syllables, !syllables.isEmpty {
             TimelineView(.animation(paused: !isActive || !playerViewModel.isPlaying)) { _ in
-                KaraokeText(syllables: syllables, time: isActive ? playerViewModel.playbackTime : nil, swells: swells)
-                    .opacity(dimmed * (isActive ? 1.0 : opacityForDistance))
+                KaraokeText(syllables: syllables, time: isActive && isPicked == nil ? playerViewModel.playbackTime : nil, swells: swells)
+                    .opacity(dimmed * lineOpacity)
             }
         } else if isActive, let syllables, !syllables.isEmpty {
             TimelineView(.animation(paused: !playerViewModel.isPlaying)) { _ in
@@ -188,7 +246,7 @@ struct LyricLineView: View {
             }
         } else {
             Text(fallback)
-                .foregroundStyle(.primary.opacity(dimmed * (isActive ? 1.0 : opacityForDistance)))
+                .foregroundStyle(.primary.opacity(dimmed * lineOpacity))
         }
     }
 
@@ -233,7 +291,12 @@ struct LyricLineView: View {
         }
     }
 
+    private var lineOpacity: Double {
+        isActive && isPicked == nil ? 1 : opacityForDistance
+    }
+
     private var opacityForDistance: Double {
+        if let isPicked { return isPicked ? 1 : 0.3 }
         if isReading { return 0.75 }
         if artwork { return 0.3 }
         return switch distance {

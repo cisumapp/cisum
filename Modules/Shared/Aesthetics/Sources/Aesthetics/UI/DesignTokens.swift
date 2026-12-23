@@ -98,11 +98,23 @@ public extension ShapeStyle where Self == Color {
     static var onMediaSecondary: Color {
         .white.opacity(0.72)
     }
+
+    // MARK: Share cards (a picture, so the same in light and dark)
+
+    static var cardPaper: Color {
+        .cisumCardPaper
+    }
+
+    static var cardInk: Color {
+        .cisumCardInk
+    }
 }
 
 extension Color {
     static let cisumTertiaryText = Color.cisumAdaptive(light: "#7D776D", dark: "#8F897F")
     static let cisumInk = Color(hex: "#151515")
+    static let cisumCardPaper = Color(hex: "#FDF6E3")
+    static let cisumCardInk = Color(hex: "#101014")
     /// The brand yellow, darkened in light mode: `cisumYellow` there is 2.8:1 on the page.
     static let cisumWarning = Color.cisumAdaptive(light: "#9A4F00", dark: "#FFB45E")
     static let cisumLink = Color.cisumAdaptive(light: "#7A5C00", dark: "#E6B84B")
