@@ -1,8 +1,15 @@
 package aaravgupta.cisum.ui.screens.player
 
+import aaravgupta.cisum.ui.components.FeedbackOn
+import aaravgupta.cisum.ui.components.SymbolReplace
+import aaravgupta.cisum.service.PlaybackModeStyle
+import aaravgupta.cisum.service.PlaybackMode
+import aaravgupta.cisum.ui.components.NameAlert
+import aaravgupta.cisum.ui.components.CisumSheet
+import aaravgupta.cisum.ui.components.CisumMenuItem
+import aaravgupta.cisum.ui.components.CisumMenu
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.data.repository.LibraryPlaylist
-import aaravgupta.cisum.ui.components.FormScreen
 import aaravgupta.cisum.ui.components.FormSection
 import aaravgupta.cisum.ui.components.FormRow
 import aaravgupta.cisum.ui.components.ToolbarButton
@@ -15,25 +22,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.rememberModalBottomSheetState
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +40,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * SongActionButtons.swift: Save (star / star.fill, impact haptic), Add to Playlist (when
- * [showsPlaylistButton]) and the more menu (Share, Add to Playlist), shared by the player themes.
- * ponytail: the menu's playback-mode and Equalizer items are not here (the transport row has the
- * mode; Equalizer lives in Settings).
+ * [showsPlaylistButton]) and the more menu (playback mode, Share, Add to Playlist, Equalizer).
  */
 /** What the song actions read and do, from PlayerViewModel. */
 class SongActions(
@@ -60,6 +49,8 @@ class SongActions(
     val onToggleSaved: () -> Unit = {},
     val onAddToPlaylist: (playlistID: String) -> Unit = {},
     val onCreateAndAdd: (name: String) -> Unit = {},
+    val mode: PlaybackMode = PlaybackMode.Off,
+    val onCycleMode: () -> Unit = {},
 )
 
 @Composable
@@ -71,83 +62,77 @@ fun SongActionButtons(
     tint: Color = Color.White,
 ) {
     val isSaved = actions.isSaved
-    val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     var sheet by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var equalizer by remember { mutableStateOf(false) }
     val enabled = track != null
     val alpha = if (enabled) 1f else 0.4f
 
-    Crossfade(isSaved, label = "saved") { saved ->
+    FeedbackOn(isSaved, HapticFeedbackType.ContextClick)
+    SymbolReplace(if (isSaved) CisumIcons.StarFill else CisumIcons.Star) { star ->
         Icon(
-            if (saved) Icons.Filled.Star else Icons.Outlined.StarOutline,
-            if (saved) "Remove from Library" else "Save to Library",
+            star, if (isSaved) "Remove from Library" else "Save to Library",
             tint = tint.copy(alpha = alpha),
-            modifier = Modifier.size(24.dp).clickable(enabled = enabled) {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                actions.onToggleSaved()
-            },
+            modifier = Modifier.size(22.dp).clickable(enabled = enabled, onClick = actions.onToggleSaved),
         )
     }
     if (showsPlaylistButton) {
         Spacer(Modifier.width(spacing))
-        Icon(Icons.Filled.MusicNote, "Add to Playlist", tint = tint.copy(alpha = alpha), modifier = Modifier.size(24.dp).clickable(enabled = enabled) { sheet = true })
+        Icon(CisumIcons.Note, "Add to Playlist", tint = tint.copy(alpha = alpha), modifier = Modifier.size(22.dp).clickable(enabled = enabled) { sheet = true })
     }
     Spacer(Modifier.width(spacing))
     Box {
-        Icon(Icons.Filled.MoreHoriz, "More", tint = tint, modifier = Modifier.size(24.dp).clickable { menu = true })
-        DropdownMenu(menu, onDismissRequest = { menu = false }) {
-            if (track != null) DropdownMenuItem(
-                text = { Text("Share") }, leadingIcon = { Icon(Icons.Filled.Share, null) },
-                onClick = {
+        Icon(CisumIcons.Ellipsis, "More", tint = tint, modifier = Modifier.size(22.dp).clickable { menu = true })
+        CisumMenu(menu, { menu = false }) {
+            // Cycles off, shuffle, repeat queue, repeat one; the menu stays open to be tapped again.
+            CisumMenuItem(PlaybackModeStyle.title(actions.mode), actions.mode.icon, onClick = actions.onCycleMode)
+            if (track != null) {
+                CisumMenuItem("Share", CisumIcons.Share) {
                     menu = false
                     val url = "https://music.youtube.com/watch?v=${track.id}"
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null))
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("Add to Playlist") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
-                enabled = enabled, onClick = { menu = false; sheet = true },
-            )
+                }
+                CisumMenuItem("Add to Playlist", CisumIcons.ListPlus) { menu = false; sheet = true }
+            }
+            CisumMenuItem("Equalizer", CisumIcons.Sliders) { menu = false; equalizer = true }
         }
     }
+    if (equalizer) CisumSheet("Equalizer", { equalizer = false }, height = 500.dp) { aaravgupta.cisum.ui.screens.settings.EqualizerControls() }
     if (sheet) AddToPlaylistSheet(actions.localPlaylists, onDismiss = { sheet = false }, onAdd = { actions.onAddToPlaylist(it); sheet = false }, onCreate = { actions.onCreateAndAdd(it); sheet = false })
 }
 
+/** `PlaybackModeStyle.icon`. */
+private val PlaybackMode.icon
+    get() = when (this) {
+        PlaybackMode.Off -> CisumIcons.ArrowRight
+        PlaybackMode.Shuffle -> CisumIcons.Shuffle
+        PlaybackMode.RepeatAll -> CisumIcons.Repeat
+        PlaybackMode.RepeatOne -> CisumIcons.RepeatOne
+    }
+
 /** AddToPlaylistSheet.swift: New Playlist, then the user's own playlists; medium detent. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddToPlaylistSheet(playlists: List<LibraryPlaylist>, onDismiss: () -> Unit, onAdd: (String) -> Unit, onCreate: (String) -> Unit) {
     var creating by remember { mutableStateOf(false) }
     val c = Cisum.colors
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(), containerColor = c.surfaceBackground) {
-        FormScreen("Add to Playlist", onBack = null, leading = { ToolbarButton("Close", onClick = onDismiss) }) {
-            FormSection {
-                FormRow(separator = false, onClick = { creating = true }) {
-                    Icon(Icons.Filled.AddCircle, null, tint = c.textLink, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text("New Playlist", style = IOSFont.body, color = c.textLink)
-                }
+    CisumSheet("Add to Playlist", onDismiss, leading = { ToolbarButton("Close", onClick = onDismiss) }, height = 420.dp) {
+        FormSection {
+            FormRow(separator = false, onClick = { creating = true }) {
+                Icon(CisumIcons.PlusCircle, null, tint = c.textLink, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("New Playlist", style = IOSFont.body, color = c.textLink)
             }
-            if (playlists.isNotEmpty()) FormSection(header = "Your Playlists") {
-                playlists.forEachIndexed { i, p ->
-                    FormRow(separator = i > 0, onClick = { onAdd(p.id) }) {
-                        Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = c.textLink, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text(p.title, style = IOSFont.body, color = c.textLink)
-                    }
+        }
+        if (playlists.isNotEmpty()) FormSection(header = "Your Playlists") {
+            playlists.forEachIndexed { i, p ->
+                FormRow(separator = i > 0, onClick = { onAdd(p.id) }) {
+                    Icon(CisumIcons.NoteList, null, tint = c.textLink, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(p.title, style = IOSFont.body, color = c.textLink)
                 }
             }
         }
     }
-    if (creating) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { creating = false },
-            title = { Text("New Playlist") },
-            text = { TextField(name, { name = it }, placeholder = { Text("Name") }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { creating = false; if (name.isNotBlank()) onCreate(name.trim()) }) { Text("Create") } },
-            dismissButton = { TextButton(onClick = { creating = false }) { Text("Cancel") } },
-        )
-    }
+    if (creating) NameAlert("New Playlist", "Create", onDismiss = { creating = false }) { creating = false; onCreate(it) }
 }

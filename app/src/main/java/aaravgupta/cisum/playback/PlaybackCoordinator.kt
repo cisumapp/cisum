@@ -73,4 +73,11 @@ class PlaybackCoordinator @Inject constructor(
             controller.playTracks(queue.ifEmpty { listOf(track) }, track.id)
         }
     }
+
+    /** PlayerViewModel.playNext / addToQueue: with nothing playing, both just play the song. */
+    fun enqueue(track: Track, next: Boolean) {
+        if (controller.queue.value.currentIndex < 0) return play(track)
+        queue = queue + track
+        scope.launch(Dispatchers.Main) { controller.enqueue(track, next) }
+    }
 }

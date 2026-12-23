@@ -1,5 +1,6 @@
 package aaravgupta.cisum.update
 
+import aaravgupta.cisum.ui.components.CisumAlert
 import aaravgupta.cisum.BuildConfig
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -7,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -91,20 +92,17 @@ fun UpdatePrompt() {
     var downloading by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { update = runCatching { Updater.check() }.getOrNull() }
     val u = update ?: return
-    AlertDialog(
-        onDismissRequest = { if (!downloading) update = null },
-        title = { Text("Update available") },
-        text = { Text(if (downloading) "Downloading ${u.name}…" else "${u.name} is ready to install.") },
-        confirmButton = {
-            TextButton(enabled = !downloading, onClick = {
-                downloading = true
-                scope.launch {
-                    runCatching { Updater.install(context, u) }
-                    downloading = false
-                    update = null
-                }
-            }) { Text("Update") }
+    CisumAlert(
+        "Update Available", { if (!downloading) update = null },
+        message = if (downloading) "Downloading ${u.name}…" else "A new version of cisum is available.",
+        confirm = "Download", cancel = "Later", confirmEnabled = !downloading,
+        onConfirm = {
+            downloading = true
+            scope.launch {
+                runCatching { Updater.install(context, u) }
+                downloading = false
+                update = null
+            }
         },
-        dismissButton = { TextButton(enabled = !downloading, onClick = { update = null }) { Text("Later") } },
     )
 }

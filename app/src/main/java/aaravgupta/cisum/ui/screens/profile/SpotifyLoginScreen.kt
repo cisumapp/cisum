@@ -1,5 +1,6 @@
 package aaravgupta.cisum.ui.screens.profile
 
+import aaravgupta.cisum.ui.components.ActivityIndicator
 import aaravgupta.cisum.data.remote.spotify.SpotifySession
 import aaravgupta.cisum.ui.components.ToolbarButton
 import aaravgupta.cisum.ui.theme.Cisum
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,7 +107,7 @@ fun SpotifyLoginScreen(onDone: () -> Unit, viewModel: SpotifyLoginViewModel = hi
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    CircularProgressIndicator(color = Color(0xFF1ED760))
+                    ActivityIndicator(Color(0xFF1ED760))
                     Text("Preparing Spotify session…", style = IOSFont.body, color = c.textSecondary)
                 }
             }

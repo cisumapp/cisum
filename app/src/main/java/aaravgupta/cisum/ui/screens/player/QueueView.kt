@@ -1,5 +1,7 @@
 package aaravgupta.cisum.ui.screens.player
 
+import aaravgupta.cisum.ui.components.IOSFling
+import aaravgupta.cisum.ui.theme.sf
 import aaravgupta.cisum.service.PlaybackMode
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.service.QueueState
@@ -22,17 +24,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,7 +54,7 @@ import androidx.media3.common.Player
 import kotlin.math.roundToInt
 
 /**
- * Stage/NowPlayingQueueView.swift (Vinyl theme sizes), after Apple Music's Playing Next: History
+ * Stage/NowPlayingQueueView.swift (the `artworkTheme` sizes, which both player themes use), after Apple Music's Playing Next: History
  * above, then what is coming, with shuffle and repeat as pill toggles. Opens scrolled to Playing
  * Next; scroll up for the past. What Autoplay (the shared StationMixer) added gets its own section.
  */
@@ -80,9 +77,9 @@ fun QueueView(
     val playingNextItem = if (history.isEmpty()) 0 else history.size + 1
     val list = rememberLazyListState(initialFirstVisibleItemIndex = playingNextItem)
 
-    LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 32.dp)) {
+    LazyColumn(flingBehavior = IOSFling, modifier = modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 32.dp)) {
         if (history.isNotEmpty()) {
-            item(key = "history") { SectionHeader("History") }
+            item(key = "history") { SectionHeader("History:") }
             itemsIndexed(history, key = { i, t -> "h$i-${t.id}" }) { i, track ->
                 QueueRow(track, isPlayed = true, modifier = Modifier.clickable { onPlay(i) })
             }
@@ -90,22 +87,22 @@ fun QueueView(
         item(key = "playing-next") {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Playing Next", style = IOSFont.headline, color = Color.White)
+                    Text("Playing Next:", style = queueHeading, color = Color.White.copy(alpha = 0.5f))
                     if (next.isEmpty() && queue.autoplay) Text("Autoplay continues below", style = IOSFont.caption, color = Color.White.copy(alpha = 0.6f))
                 }
-                QueueToggle(Icons.Default.Shuffle, queue.mode == PlaybackMode.Shuffle, "Shuffle", onShuffle)
+                QueueToggle(CisumIcons.Shuffle, queue.mode == PlaybackMode.Shuffle, "Shuffle", onShuffle)
                 QueueToggle(
-                    if (queue.mode == PlaybackMode.RepeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                    if (queue.mode == PlaybackMode.RepeatOne) CisumIcons.RepeatOne else CisumIcons.Repeat,
                     queue.mode.isRepeat, "Repeat", onRepeat,
                 )
-                QueueToggle(Icons.Default.AllInclusive, queue.autoplay, "Autoplay", onAutoplay)
+                QueueToggle(CisumIcons.Infinity, queue.autoplay, "Autoplay", onAutoplay)
             }
         }
         upcomingRows(next, onPlay, onMove, onRemove)
         if (auto.isNotEmpty()) {
             item(key = "autoplay") {
                 Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Autoplay", style = IOSFont.headline, color = Color.White)
+                    Text("Autoplay:", style = queueHeading, color = Color.White.copy(alpha = 0.5f))
                     Text("Mixed from this station and your music", style = IOSFont.caption, color = Color.White.copy(alpha = 0.6f))
                 }
             }
@@ -130,10 +127,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.upcomingRows(
     )
 }
 
+private val queueHeading = sf(14f, FontWeight.SemiBold)
+
 @Composable
 private fun SectionHeader(title: String) {
     Text(
-        title, style = IOSFont.headline, color = Color.White,
+        title, style = queueHeading, color = Color.White.copy(alpha = 0.5f),
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp).padding(vertical = 6.dp),
     )
 }
@@ -202,18 +201,18 @@ private fun QueueRow(
         modifier
             .fillMaxWidth()
             .graphicsLayer { alpha = if (isPlayed) 0.5f else 1f }
-            .padding(horizontal = 4.dp, vertical = 6.dp)
+            .padding(horizontal = 4.dp, vertical = 8.dp)
             .onSizeChanged { onSize(it.height) },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ArtworkImage(track.artworkUrl, Modifier.size(44.dp), RoundedCornerShape(6.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(track.title, style = IOSFont.subheadline, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, style = IOSFont.caption, color = Color.White.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ArtworkImage(track.artworkUrl, Modifier.size(48.dp), RoundedCornerShape(6.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(track.title, style = sf(16f, FontWeight.Medium), color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, style = sf(14f, FontWeight.Medium), color = Color.White.copy(alpha = 0.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (handle != null) {
-            Icon(Icons.Default.DragHandle, "Reorder", tint = Color.White.copy(alpha = 0.45f), modifier = handle.size(24.dp))
+            Icon(CisumIcons.Lines, "Reorder", tint = Color.White.copy(alpha = 0.45f), modifier = handle.size(24.dp).padding(2.5.dp))
         }
     }
 }
@@ -222,14 +221,13 @@ private fun QueueRow(
 @Composable
 private fun QueueToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, isOn: Boolean, label: String, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Box(
-        Modifier
-            .size(width = 44.dp, height = 30.dp)
-            .clip(CircleShape)
-            .background(if (isOn) Color.White else Color.White.copy(alpha = 0.14f))
-            .clickable { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, label, tint = if (isOn) Color.Black else Color.White, modifier = Modifier.size(17.dp))
+    val content = @Composable {
+        Box(
+            Modifier.fillMaxSize().clip(CircleShape).clickable { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onClick() },
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, label, tint = if (isOn) Color.Black else Color.White, modifier = Modifier.size(19.dp)) }
     }
+    val size = Modifier.size(width = 44.dp, height = 30.dp)
+    if (isOn) Box(size.background(Color.White, CircleShape)) { content() }
+    else aaravgupta.cisum.ui.components.GlassSurface(size, CircleShape, tint = Color.White.copy(alpha = 0.14f)) { content() }
 }

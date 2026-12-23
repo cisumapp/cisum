@@ -1,5 +1,9 @@
 package aaravgupta.cisum.ui.theme
 
+import aaravgupta.cisum.ui.components.RubberBandFactory
+import aaravgupta.cisum.ui.components.PlainPress
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -33,6 +37,9 @@ fun cisumTheme(
         outline = c.secondaryText.copy(alpha = 0.3f),
     )
     CompositionLocalProvider(LocalCisumColors provides c) {
-        MaterialTheme(colorScheme = scheme, typography = Typography, content = content)
+        MaterialTheme(colorScheme = scheme, typography = Typography) {
+            // Inside MaterialTheme, which sets its ripple and stretch.
+            CompositionLocalProvider(LocalIndication provides PlainPress, LocalOverscrollFactory provides RubberBandFactory, content = content)
+        }
     }
 }

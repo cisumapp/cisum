@@ -40,6 +40,7 @@ data class LibraryPlaylist(
     val source: String,
     val itemCount: Int,
     val importedAt: Double,
+    val sourceID: String? = null,
 )
 
 data class LibraryState(
@@ -77,6 +78,7 @@ class LibraryRepository @Inject constructor(@ApplicationScope private val scope:
                         source = p.optString("sourceProvider", "unknown"),
                         itemCount = p.optInt("itemCount"),
                         importedAt = p.optDouble("importedAt", 0.0),
+                        sourceID = p.optString("sourcePlaylistID").ifEmpty { null },
                     )
                 },
                 songs = o.getJSONArray("songs").songs(),

@@ -1,5 +1,6 @@
 package aaravgupta.cisum.ui.screens.player
 
+import kotlin.math.roundToInt
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.domain.repository.MusicRepository
 import aaravgupta.cisum.service.PlaybackController
@@ -33,9 +34,8 @@ data class PlayerUiState(
     val canSkipNext: Boolean = false,
     val canSkipPrevious: Boolean = false,
     val isExplicit: Boolean = false,
-    val streamingServiceName: String = "",
-    val audioQualityLabel: String = "",
-    val audioCodecLabel: String = "",
+    /** `ActiveStreamDiagnostic.summary`: "YouTube Music · audio/mp4 · mp4a.40.2 · 130 kbps". */
+    val streamLabel: String = "",
     val isConnected: Boolean = false,
     val playbackError: String? = null
 )
@@ -75,8 +75,6 @@ class PlayerViewModel @Inject constructor(
             .coerceAtLeast(0L)
             .coerceAtMost(resolvedDuration.takeIf { it > 0L } ?: Long.MAX_VALUE)
 
-        val streamDetails = nowPlaying.toStreamDetails()
-
         PlayerUiState(
             nowPlaying = nowPlaying,
             isPlaying = playbackState.isPlaying,
@@ -86,9 +84,12 @@ class PlayerViewModel @Inject constructor(
             canSkipNext = playbackState.hasNext,
             canSkipPrevious = playbackState.hasPrevious,
             isExplicit = nowPlaying?.isExplicit == true || nowPlaying.isLikelyExplicit(),
-            streamingServiceName = streamDetails.serviceName,
-            audioQualityLabel = streamDetails.qualityLabel,
-            audioCodecLabel = streamDetails.codecLabel,
+            streamLabel = when {
+                playbackState.errorMessage != null -> "Stream unavailable"
+                nowPlaying?.sourceName != null -> nowPlaying.streamSummary()
+                playbackState.isPlaying || playbackState.isBuffering -> "Resolving stream…"
+                else -> ""
+            },
             isConnected = playbackState.isConnected,
             playbackError = playbackState.errorMessage
         )
@@ -166,7 +167,7 @@ class PlayerViewModel @Inject constructor(
     fun cyclePlaybackMode() = playbackController.cyclePlaybackMode()
 
     fun togglePlayback() {
-        playbackController.togglePlayPause()
+        playbackController.togglePlayPause(uiState.value.nowPlaying)
     }
 
     fun skipToNext() {
@@ -186,57 +187,12 @@ class PlayerViewModel @Inject constructor(
     }
 }
 
-private data class StreamDetails(
-    val serviceName: String,
-    val qualityLabel: String,
-    val codecLabel: String
-)
-
-private fun Track?.toStreamDetails(): StreamDetails {
-    if (this == null) {
-        return StreamDetails(
-            serviceName = "Unknown Service",
-            qualityLabel = "Unknown",
-            codecLabel = "Unknown"
-        )
-    }
-
-    // Resolution knows exactly what is playing; the URL guesses below are the fallback.
-    if (sourceName != null) {
-        return StreamDetails(serviceName = sourceName, qualityLabel = mimeType.orEmpty(), codecLabel = codec.orEmpty())
-    }
-
-    val normalizedUrl = streamUrl.lowercase()
-    val serviceName = when {
-        id.startsWith("itunes-") -> "Apple Music"
-        id.startsWith("tidal-") -> "TIDAL"
-        id.startsWith("yt-") || normalizedUrl.contains("youtube") || normalizedUrl.contains("googlevideo") -> "YouTube Music"
-        normalizedUrl.contains("tidal") -> "TIDAL"
-        normalizedUrl.contains("apple") || normalizedUrl.contains("itunes") -> "Apple Music"
-        else -> "Streaming"
-    }
-
-    val qualityLabel = when {
-        normalizedUrl.endsWith(".m3u8") || normalizedUrl.contains("m3u8") -> "Adaptive"
-        id.startsWith("itunes-") -> "Preview"
-        normalizedUrl.contains("flac") || normalizedUrl.contains("lossless") -> "Lossless"
-        else -> "High"
-    }
-
-    val codecLabel = when {
-        normalizedUrl.contains("aac") -> "AAC"
-        normalizedUrl.contains("opus") -> "Opus"
-        normalizedUrl.contains("mp3") -> "MP3"
-        normalizedUrl.contains("flac") -> "FLAC"
-        normalizedUrl.contains("m3u8") -> "HLS"
-        else -> "Audio"
-    }
-
-    return StreamDetails(
-        serviceName = serviceName,
-        qualityLabel = qualityLabel,
-        codecLabel = codecLabel
-    )
+private fun Track.streamSummary(): String {
+    // googlevideo URLs carry the file's length and duration, which is its average bitrate.
+    fun number(key: String) = Regex("[?&]$key=([0-9.]+)").find(streamUrl)?.groupValues?.get(1)?.toDoubleOrNull()
+    val seconds = number("dur")?.takeIf { it > 0 }
+    val kbps = number("clen")?.let { bytes -> seconds?.let { (bytes * 8 / it / 1000).roundToInt() } }
+    return listOfNotNull(sourceName, mimeType?.takeIf { it.isNotBlank() }, codec?.takeIf { it.isNotBlank() }, kbps?.let { "$it kbps" }).joinToString(" · ")
 }
 
 private fun Track?.isLikelyExplicit(): Boolean {

@@ -31,7 +31,13 @@ class ShellViewModel @Inject constructor(
         }
     }
 
-    fun togglePlayPause() = controller.togglePlayPause()
+    /** iOS's `playbackCommands` environment, for the track rows' menus. */
+    val commands = object : aaravgupta.cisum.ui.components.PlaybackCommands {
+        override fun playNext(track: aaravgupta.cisum.data.model.Track) = playback.enqueue(track, next = true)
+        override fun addToQueue(track: aaravgupta.cisum.data.model.Track) = playback.enqueue(track, next = false)
+    }
+
+    fun togglePlayPause() = controller.togglePlayPause(repository.nowPlaying.value)
     fun skipToNext() = controller.skipToNext()
     fun skipToPrevious() = controller.skipToPrevious()
 }

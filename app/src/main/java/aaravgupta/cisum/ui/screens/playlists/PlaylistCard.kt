@@ -1,12 +1,21 @@
 package aaravgupta.cisum.ui.screens.playlists
 
+import aaravgupta.cisum.ui.theme.CisumIcons
+import aaravgupta.cisum.ui.components.CisumMenuItem
+import aaravgupta.cisum.ui.components.CisumMenu
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import android.content.Intent
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.ui.components.ArtworkImage
 import aaravgupta.cisum.ui.components.CardOpenTransition
 import aaravgupta.cisum.ui.components.DetailHeroBlends
 import aaravgupta.cisum.ui.components.DetailPlayShuffleRow
 import aaravgupta.cisum.ui.components.IOSMotion
-import aaravgupta.cisum.ui.components.ImageColorExtractor
+import aaravgupta.cisum.ui.components.PageInk
 import aaravgupta.cisum.ui.components.TrackActions
 import aaravgupta.cisum.ui.components.TrackListSkeleton
 import aaravgupta.cisum.ui.components.TrackMenuRow
@@ -27,11 +36,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,7 +70,11 @@ import kotlin.math.sin
 fun PlaylistCard(
     title: String,
     artworkUrl: String?,
+    /** Its YouTube Music id, which its link is made from. */
+    browseId: String,
     actions: TrackActions,
+    /** Null where the card has no way in to the Library, as on an artist's page. */
+    onAddToLibrary: ((List<Track>) -> Unit)? = null,
     loadTracks: suspend () -> List<Track>,
 ) {
     val s = layoutScale()
@@ -72,7 +86,7 @@ fun PlaylistCard(
             Modifier.size((175 * s).dp),
             backgroundColor = bg,
             hero = { expanded -> PlaylistCover(expanded, title, createdAt, artworkUrl, bg) },
-        ) { _ -> PlaylistTrackList(bg, actions, loadTracks) }
+        ) { _ -> PlaylistTrackList(bg, browseId, actions, onAddToLibrary, loadTracks) }
     }
 }
 
@@ -82,7 +96,7 @@ fun PlaylistCard(
  * and date sit bottom-left. Changes ride `playerExpandAnimation` (spring 0.5, 0.8).
  */
 @Composable
-fun PlaylistCover(expanded: Boolean, title: String, createdAt: Date, artworkUrl: String?, background: Color, showAllImages: Boolean = true) {
+fun PlaylistCover(expanded: Boolean, title: String, createdAt: Date, artworkUrl: String?, background: Color, showAllImages: Boolean = true, inks: PageInk = PageInk(background)) {
     val collapsed by animateFloatAsState(if (expanded) 0f else 1f, IOSMotion.spring(0.5, 0.8), label = "playlistCover")
     Box(Modifier.fillMaxSize()) {
         if (showAllImages) {
@@ -100,14 +114,13 @@ fun PlaylistCover(expanded: Boolean, title: String, createdAt: Date, artworkUrl:
             )
         }
         AnimatedVisibility(expanded, Modifier.fillMaxSize(), enter = fadeIn(IOSMotion.spring(0.5, 0.8)), exit = fadeOut(IOSMotion.spring(0.5, 0.8))) {
-            val ink = ImageColorExtractor.w3cTextColor(background)
             Box(Modifier.fillMaxSize()) {
                 DetailHeroBlends(background)
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text(title, style = IOSFont.title, fontWeight = FontWeight.Bold, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = IOSFont.title, fontWeight = FontWeight.Bold, color = inks.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     // `Date.formatted()`: numeric date with a four-digit year and the short time, in the device's locale.
                     val pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "yyyyMdjmm")
-                    Text(SimpleDateFormat(pattern, Locale.getDefault()).format(createdAt), fontWeight = FontWeight.SemiBold, style = IOSFont.body, color = ink.copy(alpha = 0.7f))
+                    Text(SimpleDateFormat(pattern, Locale.getDefault()).format(createdAt), fontWeight = FontWeight.SemiBold, style = IOSFont.body, color = inks.secondary)
                 }
             }
         }
@@ -134,15 +147,14 @@ private fun FanCard(color: Color, x: Float, y: Float, degrees: Float, dim: Float
  * PlaylistTrackListView, not as a detail page: at least 1900 tall so the cover can scroll, the
  * list 16 in. Skeleton (8 rows) until the tracks arrive, crossfaded in (easeOut 0.3); then the
  * song count, Play / Shuffle, and the rows with dividers, inked for the palette background.
- *
- * ponytail: no "…" menu in the header (Share and Add to Library need playlist links and import on Android).
  */
 @Composable
-private fun PlaylistTrackList(bg: Color, actions: TrackActions, loadTracks: suspend () -> List<Track>) {
+private fun PlaylistTrackList(bg: Color, browseId: String, actions: TrackActions, onAddToLibrary: ((List<Track>) -> Unit)?, loadTracks: suspend () -> List<Track>) {
     var tracks by remember { mutableStateOf<List<Track>?>(null) }
     LaunchedEffect(Unit) { tracks = runCatching { loadTracks() }.getOrDefault(emptyList()) }
-    val ink = ImageColorExtractor.w3cTextColor(bg)
-    val secondary = ink.copy(alpha = 0.6f)
+    val inks = PageInk(bg)
+    val ink = inks.primary
+    val secondary = inks.secondary
     Box(Modifier.fillMaxWidth().heightIn(min = 1900.dp)) {
         Crossfade(tracks, Modifier.padding(16.dp), animationSpec = IOSMotion.easeOut(0.3), label = "playlistTracks") { list ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -151,19 +163,38 @@ private fun PlaylistTrackList(bg: Color, actions: TrackActions, loadTracks: susp
                     list.isEmpty() -> Text("No tracks found", color = secondary, modifier = Modifier.padding(16.dp))
                     else -> {
                         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${list.size} ${if (list.size == 1) "song" else "songs"}", style = IOSFont.subheadline, fontWeight = FontWeight.Medium, color = secondary)
                                 Spacer(Modifier.weight(1f))
+                                RemotePlaylistMenu(secondary, browseId, onAddToLibrary?.let { add -> { add(list) } })
                             }
-                            DetailPlayShuffleRow(play = { actions.play(list, 0) }, shuffle = { actions.play(list.shuffled(), 0) })
+                            DetailPlayShuffleRow(bg, play = { actions.play(list, 0) }, shuffle = { actions.play(list.shuffled(), 0) })
                         }
                         list.forEachIndexed { i, t ->
                             TrackMenuRow(t, actions, subtitle = t.artist, primary = ink, secondary = secondary) { actions.play(list, i) }
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = secondary.copy(alpha = 0.3f))
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp), 0.5.dp, ink.copy(alpha = 0.1f))
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** The header's "…": Share, and Add to Library where the card offers it. */
+@Composable
+private fun RemotePlaylistMenu(tint: Color, browseId: String, onAdd: (() -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable { open = true }, contentAlignment = Alignment.Center) {
+        Icon(CisumIcons.Ellipsis, "More", tint = tint, modifier = Modifier.size(20.dp))
+        CisumMenu(open, { open = false }) {
+            CisumMenuItem("Share", CisumIcons.Share) {
+                open = false
+                val url = "https://music.youtube.com/playlist?list=${browseId.removePrefix("VL")}"
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null))
+            }
+            if (onAdd != null) CisumMenuItem("Add to Library", CisumIcons.Plus) { open = false; onAdd() }
         }
     }
 }

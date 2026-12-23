@@ -1,5 +1,15 @@
 package aaravgupta.cisum.ui.screens.album
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import aaravgupta.cisum.ui.components.TrackListSkeleton
+import aaravgupta.cisum.ui.components.PageInk
+import aaravgupta.cisum.ui.components.LocalPlaybackCommands
+import aaravgupta.cisum.ui.components.DetailPlayShuffleRow
+import aaravgupta.cisum.ui.components.CisumMenuItem
+import aaravgupta.cisum.ui.components.CisumMenu
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.data.remote.swift.SwiftCatalog
 import aaravgupta.cisum.data.remote.swift.CatalogPages
@@ -26,13 +36,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Explicit
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Shuffle
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -122,67 +129,47 @@ class AlbumViewModel @Inject constructor(
 
 internal fun String.albumKey() = replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "").trim().lowercase()
 
-/** AlbumView.swift: palette page, cover hero, Play (160×48) and Shuffle (48) buttons, numbered rows. */
+/** AlbumView.swift: the cover as the hero, Play and Shuffle, then numbered rows. */
 @Composable
-fun AlbumScreen(onOpen: (String) -> Unit = {}, vm: AlbumViewModel = hiltViewModel()) {
+fun AlbumScreen(onBack: () -> Unit, vm: AlbumViewModel = hiltViewModel()) {
     val tracks by vm.tracks.collectAsStateWithLifecycle()
     val palette = rememberPalette(vm.artworkUrl)
     val bg = palette?.background ?: Color.Black
-    val title = palette?.title ?: Color.White
-    val songs = palette?.songs ?: Color.White.copy(alpha = 0.7f)
-    val ink = title.safeTextColor(bg)
+    val ink = PageInk(bg, palette)
 
     BoxWithConstraints {
-        PaletteScrollView(palette, heroHeight = maxWidth, hero = { AlbumCover(vm.title, vm.artist, vm.artworkUrl, bg, title, songs) }) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                Box(Modifier.size(160.dp, 48.dp).background(ink, CircleShape).clickable { vm.play(0) }, contentAlignment = Alignment.Center) {
-                    Text("Play", style = IOSFont.body, fontWeight = FontWeight.Bold, color = bg)
-                }
-                Box(Modifier.size(48.dp).background(ink.copy(alpha = 0.15f), CircleShape).clickable { vm.play(0, shuffled = true) }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Shuffle, "Shuffle", tint = ink)
-                }
-            }
+        PaletteScrollView(palette, heroHeight = maxWidth, onBack = onBack, hero = { AlbumCover(true, vm.title, null, vm.artworkUrl, bg, ink) }) {
+            DetailPlayShuffleRow(bg, Modifier.padding(24.dp), play = { vm.play(0) }, shuffle = { vm.play(0, shuffled = true) })
             val list = tracks
-            if (list == null) repeat(6) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SkeletonBox(Modifier.size(width = 220.dp, height = 18.dp), cornerRadius = 6.dp, onMedia = true)
-                }
-            } else if (list.isEmpty()) {
-                Text("No songs found for this album.", style = IOSFont.subheadline, color = songs, modifier = Modifier.padding(16.dp))
-            } else list.forEachIndexed { i, t ->
-                AlbumTrackRow(i, t, title, songs) { vm.play(i) }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = songs.copy(alpha = 0.2f))
+            if (list == null) TrackListSkeleton(8, Modifier.padding(horizontal = 16.dp))
+            else if (list.isEmpty()) Text("No tracks found", style = IOSFont.body, color = ink.secondary, modifier = Modifier.padding(32.dp))
+            else list.forEachIndexed { i, t ->
+                AlbumTrackRow(i, t, ink) { vm.play(i) }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), 0.5.dp, ink.primary.copy(alpha = 0.1f))
             }
         }
     }
 }
 
-/** AlbumCover.swift, expanded: cover 50 dp from the top, fades to the page colour at both ends, title and year bottom-left. */
 @Composable
-private fun AlbumCover(name: String, artist: String, art: String?, bg: Color, title: Color, sub: Color) {
-    val fade = listOf(bg, bg.copy(alpha = 0.2f), Color.Transparent, Color.Transparent, Color.Transparent, Color.Transparent, Color.Transparent)
-    Box(Modifier.fillMaxSize().background(bg)) {
-        ArtworkImage(art?.replace(Regex("=w\\d+-h\\d+"), "=w800-h800"), Modifier.fillMaxSize().padding(top = 50.dp))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(fade.reversed())))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(fade)))
-        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-            Text(name, style = IOSFont.title, fontWeight = FontWeight.Bold, color = title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (artist.isNotEmpty()) Text(artist, style = IOSFont.body, fontWeight = FontWeight.SemiBold, color = sub)
-        }
-    }
-}
-
-@Composable
-private fun AlbumTrackRow(index: Int, t: Track, primary: Color, secondary: Color, onPlay: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("${index + 1}", style = IOSFont.caption, fontWeight = FontWeight.SemiBold, color = secondary, modifier = Modifier.width(24.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(t.title, style = IOSFont.body, fontWeight = FontWeight.SemiBold, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(t.artist, style = IOSFont.caption, fontWeight = FontWeight.SemiBold, color = secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (t.isExplicit) Icon(Icons.Default.Explicit, "Explicit", tint = secondary, modifier = Modifier.size(20.dp))
+private fun AlbumTrackRow(index: Int, t: Track, ink: PageInk, onPlay: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val commands = LocalPlaybackCommands.current
+    Row(Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null, onClick = onPlay).padding(16.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("${index + 1}", style = IOSFont.caption, fontWeight = FontWeight.SemiBold, color = ink.secondary, modifier = Modifier.width(24.dp))
         Spacer(Modifier.width(8.dp))
-        // iOS's menu has one placeholder item ("Download") with no action; nothing to port yet.
-        Icon(Icons.Default.MoreHoriz, null, tint = secondary, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(t.title, style = IOSFont.body, fontWeight = FontWeight.SemiBold, color = ink.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.artist, style = IOSFont.caption, fontWeight = FontWeight.SemiBold, color = ink.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (t.isExplicit) Icon(CisumIcons.Explicit, "Explicit", tint = ink.secondary, modifier = Modifier.padding(start = 8.dp).size(20.dp))
+        // iOS's menu here is a placeholder ("Download", no action); this one is the other rows' menu.
+        Box(Modifier.size(44.dp).clickable(remember { MutableInteractionSource() }, null) { menu = true }, contentAlignment = Alignment.Center) {
+            Icon(CisumIcons.Ellipsis, "More", tint = ink.secondary, modifier = Modifier.size(24.dp))
+            CisumMenu(menu, { menu = false }) {
+                CisumMenuItem("Play Next", CisumIcons.PlayNext) { menu = false; commands?.playNext(t) }
+                CisumMenuItem("Add to Queue", CisumIcons.PlayLast) { menu = false; commands?.addToQueue(t) }
+            }
+        }
     }
 }

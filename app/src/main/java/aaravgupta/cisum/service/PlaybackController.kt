@@ -158,9 +158,12 @@ class PlaybackController(
         }
     }
 
-    fun togglePlayPause() {
+    /** [restored]: the last song, shown after a relaunch with nothing loaded yet; play starts it. */
+    fun togglePlayPause(restored: Track? = null) {
         withController { controller ->
-            if (controller.isPlaying) {
+            if (controller.mediaItemCount == 0 && restored != null) {
+                playTracks(listOf(restored), restored.id)
+            } else if (controller.isPlaying) {
                 controller.pause()
             } else {
                 controller.play()
@@ -204,6 +207,16 @@ class PlaybackController(
     fun playQueueEntry(index: Int) = queueOp("jump", "index" to index) { c, _ ->
         c.seekTo(index, 0L)
         c.play()
+    }
+
+    /** Adds [track] after the current entry ([next]) or at the end. */
+    fun enqueue(track: Track, next: Boolean) {
+        tracksById[track.id] = track
+        queueOp("append", "refs" to listOf(track).toRefs()) { c, st ->
+            mirrorAroundCurrent(c, st)
+            // Swift's `insertNext`, spelt with the ops the bridge has.
+            if (next) queueOp("move", "from" to st.tracks.lastIndex, "to" to st.currentIndex + 1, apply = ::mirrorAroundCurrent)
+        }
     }
 
     /** Moves an entry so it ends up at [to], as Compose's reorder reports it. */

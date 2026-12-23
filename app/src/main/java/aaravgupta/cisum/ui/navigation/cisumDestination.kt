@@ -2,13 +2,7 @@ package aaravgupta.cisum.ui.navigation
 
 import aaravgupta.cisum.R
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayCircleFilled
-import androidx.compose.material.icons.filled.Search
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class cisumDestination(
@@ -19,37 +13,37 @@ sealed class cisumDestination(
     data object Home : cisumDestination(
         route = "home",
         labelRes = R.string.tab_home,
-        icon = Icons.Default.Home
+        icon = CisumIcons.House
     )
 
     data object Search : cisumDestination(
         route = "search",
         labelRes = R.string.tab_search,
-        icon = Icons.Default.Search
+        icon = CisumIcons.Search
     )
 
     data object Discover : cisumDestination(
         route = "discover",
         labelRes = R.string.tab_discover,
-        icon = Icons.Default.AutoAwesome
+        icon = CisumIcons.Star
     )
 
     data object Library : cisumDestination(
         route = "library",
         labelRes = R.string.tab_library,
-        icon = Icons.Default.LibraryMusic
+        icon = CisumIcons.NoteList
     )
 
     data object Profile : cisumDestination(
         route = "profile",
         labelRes = R.string.tab_profile,
-        icon = Icons.Default.Person
+        icon = CisumIcons.Person
     )
 
     data object Player : cisumDestination(
         route = "player",
         labelRes = R.string.tab_now_playing,
-        icon = Icons.Default.PlayCircleFilled
+        icon = CisumIcons.Play
     )
 }
 

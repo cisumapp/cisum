@@ -86,7 +86,7 @@ private fun Modifier.cisumGlass(backdrop: LayerBackdrop, shape: Shape, dark: Boo
     val glassShape = shape as? androidx.compose.foundation.shape.CornerBasedShape
         ?: androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)
     val wash = tint ?: if (clear) Color.White.copy(alpha = 0.08f)
-        else (if (dark) Color(0xFF121212) else Color(0xFFFAFAFA)).copy(alpha = 0.4f)
+        else if (dark) Color(0xFF121212).copy(alpha = 0.4f) else Color(0xFFFFFEEA).copy(alpha = 0.62f)
     return drawBackdrop(
         backdrop = backdrop,
         shape = { glassShape },
@@ -99,8 +99,8 @@ private fun Modifier.cisumGlass(backdrop: LayerBackdrop, shape: Shape, dark: Boo
                 depthEffect = true,
             )
         },
-        highlight = { Highlight.Default },
-        shadow = { Shadow.Default },
+        highlight = { if (dark) Highlight.Default else Highlight.Default.copy(alpha = 0.55f) },
+        shadow = { if (dark) Shadow.Default else Shadow(radius = 28.dp, offset = androidx.compose.ui.unit.DpOffset(0.dp, 8.dp), color = Color.Black.copy(alpha = 0.09f)) },
         onDrawSurface = { drawRect(wash) },
     )
 }

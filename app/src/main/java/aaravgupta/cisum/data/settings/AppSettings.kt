@@ -76,6 +76,9 @@ enum class EqualizerPreset(val title: String, val gains: List<Float>) {
     }
 }
 
+/** An artist the user follows (`Artist.followedAt` on iOS). */
+data class FollowedArtist(val name: String, val browseId: String?, val photoUrl: String?)
+
 data class Settings(
     val appearance: Appearance = Appearance.standard,
     // PrefetchSettings defaults.
@@ -88,11 +91,24 @@ data class Settings(
     val transitionMode: TransitionMode = TransitionMode.Off,
     val crossfadeSeconds: Double = 0.0,
     val spatializeStereo: Boolean = false,
+    val volumeHoldSkips: Boolean = false,
+    val volumeUpSkipsForward: Boolean = true,
+    val volumeHoldLocksVolume: Boolean = true,
+    /** Seconds. */
+    val volumeHoldThreshold: Double = 0.6,
+    val volumeHoldRepeat: Double = 0.5,
+    val volumeHoldRelease: Double = 0.35,
     val equalizerEnabled: Boolean = false,
     val equalizerGains: List<Float> = EqualizerPreset.Flat.gains,
     /** Search history, newest first (SearchHistoryStore; recency only, no play-count ranking). */
     val recentSearches: List<String> = emptyList(),
-)
+    /** Discover's "Change Region"; empty follows the device. */
+    val regionOverride: String = "",
+    val followedArtists: List<FollowedArtist> = emptyList(),
+) {
+    /** iOS's `resolvedMusicRegionCode()`. */
+    val regionCode get() = regionOverride.ifEmpty { java.util.Locale.getDefault().country.takeIf { it.length == 2 } ?: "ZZ" }
+}
 
 /** Every setting iOS keeps in UserDefaults, in one DataStore. */
 @Singleton
@@ -113,8 +129,16 @@ class AppSettings @Inject constructor(@ApplicationContext private val context: C
         val transition = stringPreferencesKey("player.transitionMode")
         val crossfade = doublePreferencesKey("player.crossfadeSeconds")
         val spatial = booleanPreferencesKey("player.spatialStereo")
+        val holdSkips = booleanPreferencesKey("player.volumeHold.skipEnabled")
+        val holdUpForward = booleanPreferencesKey("player.volumeHold.upSkipsForward")
+        val holdLocks = booleanPreferencesKey("player.volumeHold.restoreVolume")
+        val holdThreshold = doublePreferencesKey("player.volumeHold.threshold")
+        val holdRepeat = doublePreferencesKey("player.volumeHold.repeatInterval")
+        val holdRelease = doublePreferencesKey("player.volumeHold.releaseTimeout")
         val eqOn = booleanPreferencesKey("player.equalizer.enabled")
         val eqGains = stringPreferencesKey("player.equalizer.gains")
+        val region = stringPreferencesKey("musicRegionOverride")
+        val followed = stringPreferencesKey("library.followedArtists")
         val recent = stringPreferencesKey("search.history")
     }
 
@@ -135,9 +159,19 @@ class AppSettings @Inject constructor(@ApplicationContext private val context: C
             ?: if ((this[K.crossfade] ?: 0.0) > 0) TransitionMode.Crossfade else TransitionMode.Off,
         crossfadeSeconds = this[K.crossfade] ?: 0.0,
         spatializeStereo = this[K.spatial] ?: false,
+        volumeHoldSkips = this[K.holdSkips] ?: false,
+        volumeUpSkipsForward = this[K.holdUpForward] ?: true,
+        volumeHoldLocksVolume = this[K.holdLocks] ?: true,
+        volumeHoldThreshold = this[K.holdThreshold] ?: 0.6,
+        volumeHoldRepeat = this[K.holdRepeat] ?: 0.5,
+        volumeHoldRelease = this[K.holdRelease] ?: 0.35,
         equalizerEnabled = this[K.eqOn] ?: false,
         equalizerGains = this[K.eqGains]?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 10 }
             ?: EqualizerPreset.Flat.gains,
+        regionOverride = this[K.region].orEmpty(),
+        followedArtists = this[K.followed]?.let { org.json.JSONArray(it) }?.let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }.map { FollowedArtist(it.getString("name"), it.optString("id").ifEmpty { null }, it.optString("photo").ifEmpty { null }) }
+        }.orEmpty(),
         recentSearches = this[K.recent]?.split('')?.filter { it.isNotEmpty() }.orEmpty(),
     )
 
@@ -161,8 +195,16 @@ class AppSettings @Inject constructor(@ApplicationContext private val context: C
             p[K.transition] = s.transitionMode.raw
             p[K.crossfade] = s.crossfadeSeconds
             p[K.spatial] = s.spatializeStereo
+            p[K.holdSkips] = s.volumeHoldSkips
+            p[K.holdUpForward] = s.volumeUpSkipsForward
+            p[K.holdLocks] = s.volumeHoldLocksVolume
+            p[K.holdThreshold] = s.volumeHoldThreshold
+            p[K.holdRepeat] = s.volumeHoldRepeat
+            p[K.holdRelease] = s.volumeHoldRelease
             p[K.eqOn] = s.equalizerEnabled
             p[K.eqGains] = s.equalizerGains.joinToString(",")
+            p[K.region] = s.regionOverride
+            p[K.followed] = org.json.JSONArray(s.followedArtists.map { org.json.JSONObject(mapOf("name" to it.name, "id" to it.browseId.orEmpty(), "photo" to it.photoUrl.orEmpty())) }).toString()
             p[K.recent] = s.recentSearches.joinToString("")
         }
     }

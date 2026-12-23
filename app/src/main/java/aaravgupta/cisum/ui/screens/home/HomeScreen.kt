@@ -1,5 +1,16 @@
 package aaravgupta.cisum.ui.screens.home
 
+import aaravgupta.cisum.ui.components.IOSFling
+import aaravgupta.cisum.ui.components.Refreshable
+import aaravgupta.cisum.ui.components.LoadingView
+import aaravgupta.cisum.ui.components.ContentUnavailable
+import aaravgupta.cisum.ui.components.CisumButton
+import aaravgupta.cisum.ui.theme.CisumIcons
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.ui.components.HorizontalTrackSection
 import aaravgupta.cisum.ui.theme.IOSFont
@@ -16,7 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,45 +58,45 @@ fun HomeScreen(onProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> 
     // "Artist • Album", or "• Single" when there is no album, as HomeFeedItem.displayItem() does.
     val subtitle = { t: Track -> "${t.artist} • ${t.album ?: "Single"}" }
 
-    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-        isRefreshing = ui.isLoading && ui.items.isNotEmpty(),
-        onRefresh = viewModel::refresh,
-    ) {
-    NavigationBarView(title = "Home", onProfile = onProfile) {
-        item { Spacer(Modifier.height(16.dp)) }
-        ui.errorMessage?.let { msg -> if (ui.items.isEmpty()) item { StatusMessage("Unable to Load Home\n$msg") } }
-
-        if (jumpBackIn.isNotEmpty()) item {
-            HorizontalTrackSection("Jump Back In", jumpBackIn, subtitle) { viewModel.play(it, jumpBackIn) }
-            Spacer(Modifier.height(24.dp))
-        }
-        if (ui.topSongs.isNotEmpty()) item {
-            EntrySection("Top Songs", ui.topSongs, open)
-            Spacer(Modifier.height(24.dp))
-        }
-        if (ui.trending.isNotEmpty()) item {
-            EntrySection("Trending", ui.trending, open)
-            Spacer(Modifier.height(24.dp))
-        }
-        if (ui.items.isNotEmpty()) {
-            item { Column { SectionTitle("Recommended for You"); Spacer(Modifier.height(12.dp)) } }
-            // LazyVGrid(.adaptive(minimum: 160)): two cards a row on a phone.
-            items(ui.items.chunked(2), key = { row -> row.first().key }) { row ->
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { e ->
-                        LaunchedEffect(e.key) { viewModel.onItemAppear(e) }
-                        TrackCard(e.title, e.subtitle, e.artworkUrl, e.duration) { open(e) }
+    // SwiftUI's LazyVStack(spacing: 24): every block but the first has it above.
+    var first = true
+    fun gap() = if (first) { first = false; 16.dp } else 24.dp
+    Refreshable(ui.isLoading && ui.items.isNotEmpty(), viewModel::refresh) {
+        NavigationBarView(title = "Home", onProfile = onProfile) {
+            if (jumpBackIn.isNotEmpty()) {
+                val top = gap()
+                item { Box(Modifier.padding(top = top)) { HorizontalTrackSection("Jump Back In", jumpBackIn, subtitle) { viewModel.play(it, jumpBackIn) } } }
+            }
+            if (ui.topSongs.isNotEmpty()) { val top = gap(); item { EntrySection("Top Songs", ui.topSongs, top, open) } }
+            if (ui.trending.isNotEmpty()) { val top = gap(); item { EntrySection("Trending", ui.trending, top, open) } }
+            ui.errorMessage?.let { message ->
+                if (ui.items.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                        ContentUnavailable("Unable to Load Home", CisumIcons.WifiWarning, message, Modifier.fillMaxWidth())
+                        CisumButton("Retry", viewModel::refresh)
                     }
                 }
             }
+            if (ui.items.isNotEmpty()) {
+                val top = gap()
+                item { Box(Modifier.padding(top = top, bottom = 12.dp)) { SectionTitle("Recommended for You") } }
+                // LazyVGrid(.adaptive(minimum: 160)): two cards a row on a phone, each centred in its column.
+                items(ui.items.chunked(2), key = { row -> row.first().key }) { row ->
+                    Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { e ->
+                            LaunchedEffect(e.key) { viewModel.onItemAppear(e) }
+                            Box(Modifier.weight(1f).wrapContentWidth(unbounded = true)) { TrackCard(e.title, e.subtitle, e.artworkUrl, e.duration, e.isExplicit) { open(e) } }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            // Below the sections, as on iOS, so the feed arriving doesn't push them down.
+            if (ui.isLoading && ui.items.isEmpty()) { val top = gap(); item { LoadingView("Loading Home Feed...", Modifier.padding(top = top)) } }
+            if (ui.isLoadingMore) item { LoadingView("Loading More...", Modifier.padding(top = 12.dp)) }
+            ui.footerMessage?.let { if (ui.items.isNotEmpty()) item { StatusMessage(it) } }
         }
-        // Below the sections, as on iOS, so the feed arriving doesn't push them down.
-        if (ui.isLoading && ui.items.isEmpty()) item { StatusMessage("Loading Home Feed...") }
-        if (ui.isLoadingMore) item { StatusMessage("Loading More...") }
-        ui.footerMessage?.let { if (ui.items.isNotEmpty()) item { StatusMessage(it) } }
-        item { Spacer(Modifier.height(120.dp)) }
     }
-}
 }
 
 @Composable
@@ -94,11 +105,11 @@ private fun SectionTitle(title: String) =
 
 /** HorizontalTrackSection over display items: the titles and subtitles Swift normalised. */
 @Composable
-private fun EntrySection(title: String, entries: List<HomeViewModel.Entry>, onPlay: (HomeViewModel.Entry) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun EntrySection(title: String, entries: List<HomeViewModel.Entry>, top: Dp, onPlay: (HomeViewModel.Entry) -> Unit) {
+    Column(Modifier.padding(top = top), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle(title)
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(entries, key = { it.key }) { e -> TrackCard(e.title, e.subtitle, e.artworkUrl, e.duration) { onPlay(e) } }
+        LazyRow(flingBehavior = IOSFling, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(entries, key = { it.key }) { e -> TrackCard(e.title, e.subtitle, e.artworkUrl, e.duration, e.isExplicit) { onPlay(e) } }
         }
     }
 }

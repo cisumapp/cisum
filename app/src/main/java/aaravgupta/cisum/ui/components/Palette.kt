@@ -163,6 +163,14 @@ object ImageColorExtractor {
 fun Color.safeTextColor(background: Color): Color =
     if (ImageColorExtractor.meetsW3CContrast(this, background)) this else ImageColorExtractor.w3cTextColor(background)
 
+/** `.legibleForeground` for text on [background]: the palette's inks where they read on it, else the brand's. */
+class PageInk(background: Color, palette: ImageColorPalette? = null) {
+    private val brand = if (ImageColorExtractor.perceivedBrightness(background) > 125) Color(0xFF151515) else Color(0xFFF7F4EC)
+    val primary = palette?.title?.safeTextColor(background) ?: brand
+    val secondary = palette?.songs?.safeTextColor(background)?.copy(alpha = 0.8f) ?: brand.copy(alpha = 0.7f)
+    val accent = palette?.dominant?.safeTextColor(background) ?: brand
+}
+
 /** The palette for [url] in the app's current scheme (iOS resolves its dynamic colours per trait), or null while it loads. */
 @Composable
 fun rememberPalette(url: String?, isDark: Boolean = aaravgupta.cisum.ui.theme.Cisum.colors.isDark): ImageColorPalette? {

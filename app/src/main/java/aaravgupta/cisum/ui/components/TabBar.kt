@@ -1,5 +1,7 @@
 package aaravgupta.cisum.ui.components
 
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.unit.sp
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.service.PlaybackStateSnapshot
 import aaravgupta.cisum.ui.theme.Cisum
@@ -48,16 +50,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,7 +84,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-class TabItem(val title: String, val icon: ImageVector)
+class TabItem(val title: String, val icon: ImageVector, val size: androidx.compose.ui.unit.Dp = 27.dp)
 
 /**
  * iOS's glass capsule for the bar, its circles and the mini player (see `Modifier.glass`).
@@ -126,7 +121,6 @@ fun TabBar(
     barVisible: Boolean = true,
 ) {
     val c = Cisum.colors
-    val s = layoutScale()
     val keyboard = searching && WindowInsets.isImeVisible
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val spring = tabSpring<androidx.compose.ui.unit.Dp>()
@@ -139,8 +133,8 @@ fun TabBar(
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 },
         ) {
-            val inset by animateDpAsState(if (searching) 28.dp else 21.dp, spring, label = "accessoryInset")
-            val gap by animateDpAsState(if (searching) 18.dp else 8.dp, spring, label = "accessoryGap")
+            val inset by animateDpAsState(21.dp, spring, label = "accessoryInset")
+            val gap by animateDpAsState(8.dp, spring, label = "accessoryGap")
             // With the bar hidden the accessory drops to the screen's edge (AccessoryOffsets' hidden state).
             val drop by animateDpAsState(
                 if (barVisible || searching) 0.dp else max(21.dp, navBottom + 8.dp),
@@ -160,21 +154,19 @@ fun TabBar(
             Modifier
                 .fillMaxWidth()
                 // iOS sits the bar 21 pt off the screen's edge; Android keeps it clear of the nav bar.
-                .padding(bottom = if (keyboard) 10.dp * s else max(21.dp, navBottom + 8.dp))
+                .padding(bottom = if (keyboard) 8.dp else max(21.dp, navBottom + 8.dp))
         ) {
-            val hPad by animateDpAsState(
-                when { keyboard -> 10.dp * s; searching -> 25.dp * s; else -> 21.dp * s }, spring, label = "hPad",
-            )
+            // The native iOS 26 bar's own sizes, which do not grow with the screen: 21 in from the
+            // sides, 62 tall, the Search circle 8 from the pill; 48 tall and 8 in with the keyboard up.
+            val hPad by animateDpAsState(when { keyboard -> 8.dp; searching -> 28.dp; else -> 21.dp }, spring, label = "hPad")
             val width = maxWidth - hPad * 2
-            val item = (width / tabs.size).coerceIn(60.dp * s, 90.dp * s)
-            val full = 62.dp * s // 56 plus the 3 pt padding round the pill and the button
-            val small = 45.dp * s
-            val tabsW by animateDpAsState(
-                when { keyboard -> 0.dp; searching -> small; else -> item * tabs.size + 6.dp * s }, spring, label = "tabsW",
-            )
-            val gap1 by animateDpAsState(if (keyboard) 0.dp else 12.dp, spring, label = "gap")
+            val full = 62.dp
+            val small = 48.dp
+            val pill = maxWidth - 42.dp - full - 8.dp
+            val tabsW by animateDpAsState(when { keyboard -> 0.dp; searching -> small; else -> pill }, spring, label = "tabsW")
+            val gap1 by animateDpAsState(when { keyboard -> 0.dp; searching -> 12.dp; else -> 8.dp }, spring, label = "gap")
             val height by animateDpAsState(if (searching) small else full, spring, label = "height")
-            val closeW by animateDpAsState(if (keyboard) small + 12.dp else 0.dp, spring, label = "closeW")
+            val closeW by animateDpAsState(when { keyboard -> small + 8.dp; searching -> small + 12.dp; else -> 0.dp }, spring, label = "closeW")
             val searchW by animateDpAsState(
                 if (searching) width - tabsW - gap1 - closeW else full, spring, label = "searchW",
             )
@@ -187,22 +179,22 @@ fun TabBar(
                             if (collapsed) {
                                 val tab = tabs[lastSelected]
                                 Box(Modifier.fillMaxSize().clickable(onClick = onCloseSearch), contentAlignment = Alignment.Center) {
-                                    Icon(tab.icon, tab.title, tint = c.textPrimary, modifier = Modifier.size(26.dp))
+                                    Icon(tab.icon, tab.title, tint = c.textPrimary, modifier = Modifier.size(29.dp))
                                 }
                             } else {
-                                TabPill(tabs, selected, item, 56.dp * s, onSelect)
+                                TabPill(tabs, selected, pill, onSelect)
                             }
                         }
                     }
                 }
                 Spacer(Modifier.width(gap1))
-                SearchField(searching, searchW, height, s, query, onQueryChange, onSubmit, onSearch)
+                SearchField(searching, searchW, height, query, onQueryChange, onSubmit, onSearch)
                 if (closeW > 0.5.dp) {
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width((closeW - small).coerceAtLeast(0.dp)))
                     val focus = LocalFocusManager.current
                     BarSurface(Modifier.size(height).clickable { focus.clearFocus(); onCloseSearch() }) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Close, "Close", tint = c.textPrimary, modifier = Modifier.size(26.dp))
+                            Icon(CisumIcons.Close, "Close", tint = c.textPrimary, modifier = Modifier.size(21.dp))
                         }
                     }
                 }
@@ -222,7 +214,10 @@ internal fun <T> tabSpring() = IOSMotion.smooth<T>(0.35, 0.185)
  * springs to the tab it is over. At rest it is a faint capsule: white 10% dark, black 7.5% light.
  */
 @Composable
-private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.ui.unit.Dp, itemH: androidx.compose.ui.unit.Dp, onSelect: (Int) -> Unit) {
+private fun TabPill(tabs: List<TabItem>, selected: Int, width: androidx.compose.ui.unit.Dp, onSelect: (Int) -> Unit) {
+    // Neighbouring tabs overlap by 6, so the lens is that much wider than the pitch; 4 round it all.
+    val item = (width - 14.dp) / tabs.size
+    val itemH = 54.dp
     val c = Cisum.colors
     val density = LocalDensity.current
     val px = with(density) { item.toPx() }
@@ -237,7 +232,7 @@ private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.u
 
     Box(
         Modifier
-            .padding(3.dp)
+            .padding(horizontal = 7.dp, vertical = 4.dp)
             .pointerInput(tabs.size, px) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -273,8 +268,8 @@ private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.u
     ) {
         Box(
             Modifier
-                .offset { IntOffset(lens.value.roundToInt(), 0) }
-                .size(item, itemH)
+                .offset { IntOffset((lens.value - 3.dp.toPx()).roundToInt(), 0) }
+                .requiredSize(item + 6.dp, itemH)
                 .graphicsLayer {
                     val stretch = 1f + 0.2f * squash.value
                     scaleX = lift * stretch
@@ -296,12 +291,15 @@ private fun TabPill(tabs: List<TabItem>, selected: Int, item: androidx.compose.u
                 Column(
                     Modifier.size(item, itemH).graphicsLayer { scaleX = magnify; scaleY = magnify },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 ) {
-                    // Tokens, as Aesthetics: the selection is marked by the lens, not an accent.
-                    val tint = if (i == selected) c.textPrimary else c.textSecondary
-                    Icon(tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
-                    Text(tab.title, style = IOSFont.caption2, color = tint, maxLines = 1)
+                    // Both symbols keep the page's ink; the selected label goes grey inside the lens.
+                    Box(Modifier.padding(top = 7.dp).height(27.dp), contentAlignment = Alignment.Center) {
+                        Icon(tab.icon, null, tint = c.textPrimary, modifier = Modifier.size(tab.size))
+                    }
+                    Text(
+                        tab.title, fontSize = 10.sp, fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (i == selected) c.systemGray else c.textPrimary, maxLines = 1, modifier = Modifier.padding(top = 1.dp),
+                    )
                 }
             }
         }
@@ -314,7 +312,6 @@ private fun SearchField(
     searching: Boolean,
     width: androidx.compose.ui.unit.Dp,
     height: androidx.compose.ui.unit.Dp,
-    s: Float,
     query: String,
     onQueryChange: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -327,17 +324,17 @@ private fun SearchField(
     LaunchedEffect(searching) { if (searching) runCatching { focus.requestFocus() } }
     BarSurface(Modifier.width(width).height(height).then(if (searching) Modifier else Modifier.clickable(onClick = onSearch))) {
         Row(
-            Modifier.fillMaxSize().padding(horizontal = if (searching) 15.dp * s else 0.dp),
+            Modifier.fillMaxSize().padding(horizontal = if (searching) 14.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (searching) Arrangement.Start else Arrangement.Center,
         ) {
             Icon(
-                Icons.Filled.Search, "Search",
-                tint = if (searching) c.textTertiary else c.textPrimary,
-                modifier = Modifier.size(if (searching) 20.dp else 26.dp),
+                CisumIcons.Search, "Search",
+                tint = if (searching) c.systemSecondary else c.textPrimary,
+                modifier = Modifier.size(if (searching) 19.dp else 24.dp),
             )
             if (searching) {
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text("Search music", style = IOSFont.body, color = c.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicTextField(
@@ -351,7 +348,7 @@ private fun SearchField(
                     )
                 }
                 if (query.isNotEmpty()) {
-                    Icon(Icons.Filled.Cancel, "Clear", tint = c.textTertiary, modifier = Modifier.size(20.dp).clickable { onQueryChange("") })
+                    Icon(CisumIcons.CloseCircle, "Clear text", tint = c.systemSecondary, modifier = Modifier.size(19.dp).clickable { onQueryChange("") })
                 }
             }
         }
@@ -364,7 +361,8 @@ private fun SearchField(
  */
 @Composable
 fun MiniPlayer(
-    track: Track, playback: PlaybackStateSnapshot, onPrevious: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit, onExpand: () -> Unit,
+    /** Null until something has played: the bar still shows, empty, as on iOS. */
+    track: Track?, playback: PlaybackStateSnapshot, onPrevious: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit, onExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = Cisum.colors
@@ -389,25 +387,25 @@ fun MiniPlayer(
             }
     ) {
         Row(Modifier.fillMaxSize().padding(start = 6.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ArtworkImage(track.artworkUrl, Modifier.size(38.dp), CircleShape)
-            Text(track.title, style = IOSFont.body, fontWeight = FontWeight.SemiBold, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (track != null) ArtworkImage(track.artworkUrl, Modifier.size(38.dp), CircleShape)
+            Text(track?.title.orEmpty(), style = IOSFont.body, fontWeight = FontWeight.SemiBold, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                MiniButton(Icons.Filled.FastRewind, "Previous", playback.hasPrevious, onPrevious)
-                MiniButton(if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playback.isPlaying) "Pause" else "Play", true, onToggle)
-                MiniButton(Icons.Filled.FastForward, "Next", playback.hasNext, onNext)
+                MiniButton(CisumIcons.Backward, "Previous", playback.hasPrevious, onPrevious, 32.dp)
+                MiniButton(if (playback.isPlaying) CisumIcons.Pause else CisumIcons.Play, if (playback.isPlaying) "Pause" else "Play", true, onToggle)
+                MiniButton(CisumIcons.Forward, "Next", playback.hasNext, onNext, 32.dp)
             }
         }
     }
 }
 
 @Composable
-private fun MiniButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun MiniButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 22.dp) {
     Box(
         Modifier.size(44.dp).graphicsLayer { alpha = if (enabled) 1f else 0.35f }
             .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, tint = Cisum.colors.textPrimary, modifier = Modifier.size(26.dp))
+        Icon(icon, label, tint = Cisum.colors.textPrimary, modifier = Modifier.size(size))
     }
 }
 

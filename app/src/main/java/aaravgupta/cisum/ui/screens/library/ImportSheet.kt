@@ -1,5 +1,8 @@
 package aaravgupta.cisum.ui.screens.library
 
+import aaravgupta.cisum.ui.components.CisumSheet
+import aaravgupta.cisum.ui.components.CisumAlert
+import aaravgupta.cisum.ui.components.ActivityIndicator
 import aaravgupta.cisum.data.remote.spotify.SpotifySession
 import aaravgupta.cisum.data.repository.LibraryRepository
 import aaravgupta.cisum.di.ApplicationScope
@@ -20,17 +23,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.outlined.Circle
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -103,51 +102,41 @@ class ImportViewModel @Inject constructor(
 fun ImportSheet(onDismiss: () -> Unit, vm: ImportViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val c = Cisum.colors
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceBackground) {
-        FormScreen(
-            if (state.browsing) "Spotify" else "Import",
-            onBack = null,
-            leading = { ToolbarButton("Cancel", onClick = onDismiss) },
-            trailing = if (state.browsing) ({
-                ToolbarButton("Import ${state.selected.size}", enabled = state.selected.isNotEmpty(), bold = true) { vm.importSelected(); onDismiss() }
-            }) else null,
-        ) {
-            if (!state.browsing) FormSection(header = "Choose a source") {
-                FormRow(separator = false, onClick = vm::startSpotify) {
-                    Icon(Icons.Filled.MusicNote, null, tint = c.textLink, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text("Spotify", style = IOSFont.body, color = c.textLink)
-                }
-            } else if (state.loading) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = c.textLink)
-            } else if (state.playlists.isEmpty()) {
-                Text("No playlists", style = IOSFont.body, color = c.textSecondary, modifier = Modifier.fillMaxWidth().padding(40.dp))
-            } else FormSection {
-                state.playlists.forEachIndexed { i, p ->
-                    val on = p.id in state.selected
-                    FormRow(separator = i > 0, onClick = { vm.toggle(p.id) }, separatorInset = 76.dp) {
-                        if (p.artworkUrl != null) ArtworkImage(p.artworkUrl, Modifier.size(48.dp), RoundedCornerShape(6.dp))
-                        else Box(Modifier.size(48.dp).background(c.chromeStrong, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                            Icon(if (p.id == "spotify:collection:tracks") Icons.Filled.Favorite else Icons.Filled.MusicNote, null, tint = c.textSecondary)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(p.title, style = IOSFont.body, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            p.owner?.let { Text(it, style = IOSFont.caption, color = c.textSecondary, maxLines = 1) }
-                        }
-                        p.trackCount?.let { Text("$it", style = IOSFont.caption, color = c.textSecondary, modifier = Modifier.padding(horizontal = 8.dp)) }
-                        Icon(if (on) Icons.Filled.CheckCircle else Icons.Outlined.Circle, null, tint = if (on) c.textLink else c.textTertiary, modifier = Modifier.size(22.dp))
+    CisumSheet(
+        if (state.browsing) "Spotify" else "Import", onDismiss,
+        leading = { ToolbarButton("Cancel", onClick = onDismiss) },
+        trailing = if (state.browsing) ({
+            ToolbarButton("Import ${state.selected.size}", enabled = state.selected.isNotEmpty(), bold = true) { vm.importSelected(); onDismiss() }
+        }) else null,
+    ) {
+        if (!state.browsing) FormSection(header = "Choose a source") {
+            FormRow(separator = false, onClick = vm::startSpotify) {
+                Icon(CisumIcons.Note, null, tint = c.textLink, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("Spotify", style = IOSFont.body, color = c.textLink)
+            }
+        } else if (state.loading) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+            ActivityIndicator(c.systemSecondary)
+        } else if (state.playlists.isEmpty()) {
+            Text("No playlists", style = IOSFont.body, color = c.textSecondary, modifier = Modifier.fillMaxWidth().padding(40.dp))
+        } else FormSection {
+            state.playlists.forEachIndexed { i, p ->
+                val on = p.id in state.selected
+                FormRow(separator = i > 0, onClick = { vm.toggle(p.id) }, separatorInset = 76.dp) {
+                    if (p.artworkUrl != null) ArtworkImage(p.artworkUrl, Modifier.size(48.dp), RoundedCornerShape(6.dp))
+                    else Box(Modifier.size(48.dp).background(c.chromeStrong, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                        Icon(if (p.id == "spotify:collection:tracks") CisumIcons.HeartFill else CisumIcons.Note, null, tint = c.textSecondary)
                     }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(p.title, style = IOSFont.body, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        p.owner?.let { Text(it, style = IOSFont.caption, color = c.textSecondary, maxLines = 1) }
+                    }
+                    p.trackCount?.let { Text("$it", style = IOSFont.caption, color = c.textSecondary, modifier = Modifier.padding(horizontal = 8.dp)) }
+                    Icon(if (on) CisumIcons.CheckCircle else CisumIcons.Circle, null, tint = if (on) c.textLink else c.textTertiary, modifier = Modifier.size(22.dp))
                 }
             }
         }
     }
-    state.error?.let { msg ->
-        AlertDialog(
-            onDismissRequest = vm::dismissError,
-            confirmButton = { TextButton(onClick = vm::dismissError) { Text("OK") } },
-            title = { Text("Import") },
-            text = { Text(msg) },
-        )
-    }
+    state.error?.let { CisumAlert("Import", vm::dismissError, message = it, cancel = null) }
 }

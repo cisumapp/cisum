@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,10 +29,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Player/UI/EqualizerView.swift: on/off, a preset (or Custom), ten vertical ±12 dB band sliders. */
 @Composable
-fun EqualizerScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun EqualizerScreen(onBack: () -> Unit) = FormScreen("Equalizer", onBack) { EqualizerControls() }
+
+/** The form itself, also shown in a sheet from the player's more menu. */
+@Composable
+fun EqualizerControls(vm: SettingsViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val preset = EqualizerPreset.matching(s.equalizerGains)
-    FormScreen("Equalizer", onBack) {
         FormSection {
             FormToggle("Equalizer", s.equalizerEnabled, separator = false) { v -> vm.update { it.copy(equalizerEnabled = v) } }
             FormPicker<EqualizerPreset?>(
@@ -64,5 +67,4 @@ fun EqualizerScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel())
                 }
             }
         }
-    }
 }

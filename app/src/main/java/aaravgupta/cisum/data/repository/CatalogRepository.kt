@@ -22,9 +22,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Catalog reads over the Swift SDKs. Charts are cached like iOS's HomeFeedCache / DiscoverCache:
- * memory first, then a file younger than 6 h, then the network. Concurrent asks for the same chart
- * share one request, so Home and Discover opening together cost one call per chart, not two.
+ * Catalog reads over the Swift SDKs. Charts are cached like iOS's DiscoverCache: the last
+ * ones show at once, and a caller refreshes them once they are old. Concurrent asks share a request.
  */
 @Singleton
 class CatalogRepository @Inject constructor(
@@ -32,36 +31,38 @@ class CatalogRepository @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     private val cacheDir = File(context.cacheDir, "charts").apply { mkdirs() }
-    private val memory = HashMap<String, List<ChartItem>>()
     private val inFlight = HashMap<String, Deferred<List<ChartItem>>>()
     private val lock = Mutex()
 
-    /** kind: topSongs | topVideos | topArtists | trending */
-    suspend fun charts(kind: String, country: String = "US", force: Boolean = false): List<ChartItem> {
+    /** A chart as last fetched, however old, and when that was. */
+    class CachedChart(val items: List<ChartItem>, val fetchedAt: Long)
+
+    suspend fun cachedChart(kind: String, country: String): CachedChart? = readCache("$kind-$country")
+
+    /** kind: topSongs | topVideos | topArtists | trending. Always from the network, then cached. */
+    suspend fun charts(kind: String, country: String): List<ChartItem> {
         val key = "$kind-$country"
-        val request = lock.withLock {
-            if (!force) memory[key]?.let { return it }
+        return lock.withLock {
             inFlight[key] ?: scope.async {
                 try {
-                    (if (force) null else readCache(key)) ?: SwiftCatalog.charts(kind, country).also { writeCache(key, it) }
+                    SwiftCatalog.charts(kind, country).also { writeCache(key, it) }
                 } finally {
                     lock.withLock { inFlight.remove(key) }
                 }
             }.also { inFlight[key] = it }
-        }
-        return request.await().also { lock.withLock { memory[key] = it } }
+        }.await()
     }
 
     suspend fun suggestions(query: String): List<String> = SwiftCatalog.suggestions(query)
 
-    private suspend fun readCache(key: String): List<ChartItem>? = withContext(Dispatchers.IO) {
+    private suspend fun readCache(key: String): CachedChart? = withContext(Dispatchers.IO) {
         val f = File(cacheDir, "$key.json")
-        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > 6 * 3600_000L) return@withContext null
+        if (!f.exists()) return@withContext null
         runCatching {
             val a = JSONArray(f.readText())
             (0 until a.length()).map { i ->
                 a.getJSONObject(i).let { ChartItem(it.getString("id"), it.optString("title"), it.optString("subtitle"), it.optString("rank"), it.optString("thumbnailUrl").ifEmpty { null }, it.optString("type")) }
-            }
+            }.let { CachedChart(it, f.lastModified()) }
         }.getOrNull()
     }
 

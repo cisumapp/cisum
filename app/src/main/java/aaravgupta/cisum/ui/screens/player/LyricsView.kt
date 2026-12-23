@@ -1,5 +1,15 @@
 package aaravgupta.cisum.ui.screens.player
 
+import aaravgupta.cisum.ui.components.IOSFling
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.runtime.mutableStateOf
 import aaravgupta.cisum.data.lyrics.LyricLine
 import aaravgupta.cisum.data.lyrics.Lyrics
 import aaravgupta.cisum.data.lyrics.LyricsState
@@ -22,10 +32,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FormatQuote
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,11 +56,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -77,7 +83,7 @@ fun LyricsView(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(Icons.Default.FormatQuote, null, tint = Color.White.copy(alpha = 0.15f), modifier = Modifier.size(40.dp))
+                Icon(CisumIcons.QuoteBubble, null, tint = Color.White.copy(alpha = 0.15f), modifier = Modifier.size(40.dp))
                 Text(state.message, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.6f))
             }
         }
@@ -118,7 +124,7 @@ private fun SyncedLyricsView(
             Modifier
                 .fillMaxSize()
                 .edgeFade(0.15f, 0.85f)
-                .verticalScroll(scroll)
+                .verticalScroll(scroll, flingBehavior = IOSFling)
                 .padding(vertical = 180.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
@@ -142,7 +148,7 @@ private fun SyncedLyricsView(
 }
 
 // ArtworkNowPlayingView sets `artworkTheme`, and both themes render through it: `.system(size: 32, weight: .bold)`.
-private val lyricStyle = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold)
+private val lyricStyle = aaravgupta.cisum.ui.theme.sf(32f, FontWeight.Bold)
 
 @Composable
 private fun LyricLineView(
@@ -183,30 +189,55 @@ private fun LyricLineView(
 }
 
 /**
- * The active line, filling word by word as it is sung (alpha 0.3 → 1 over each word's time).
- * LRCLIB has line starts only, so word times are SyncedLyricsView's estimate. Only this line runs a
- * per-frame clock; the 250 ms position ticks are extrapolated between frames while playing.
+ * KaraokeText.swift: the active line at 0.3, with a soft-edged front sweeping it to full across each
+ * word as it is sung. LRCLIB has line starts only, so word times are SyncedLyricsView's estimate, and
+ * estimated words do not swell. Only this line runs a per-frame clock, and a frame only redraws; the
+ * 250 ms position ticks are extrapolated between frames while playing.
  */
 @Composable
 private fun SungLine(line: LyricLine, gap: Double, positionMs: () -> Long, isPlaying: Boolean, style: TextStyle) {
     val words = remember(line, gap) { Lyrics.estimatedWords(line.text, line.timestamp, gap) }
+    val text = remember(words) { words.joinToString(" ") { it.first } }
+    // Where each word starts in the text.
+    val starts = remember(words) { words.runningFold(0) { at, w -> at + w.first.length + 1 } }
     val frame = remember { mutableLongStateOf(0L) }
     val anchor = remember { longArrayOf(-1L, 0L) } // last tick's position, and when it arrived
+    val layout = remember { mutableStateOf<TextLayoutResult?>(null) }
     LaunchedEffect(isPlaying) {
         while (isPlaying) withFrameMillis { frame.longValue = it }
     }
-    val tick = positionMs()
-    if (tick != anchor[0]) { anchor[0] = tick; anchor[1] = SystemClock.uptimeMillis() }
-    frame.longValue // read: redraw every frame while playing
-    val now = (anchor[0] + if (isPlaying) (SystemClock.uptimeMillis() - anchor[1]).coerceAtMost(500) else 0) / 1000.0
-    val text = buildAnnotatedString {
-        words.forEachIndexed { i, (word, start, end) ->
-            val sung = ((now - start) / maxOf(end - start, 0.05)).coerceIn(0.0, 1.0)
-            withStyle(SpanStyle(color = Color.White.copy(alpha = (0.3 + 0.7 * sung).toFloat()))) { append(word) }
-            if (i < words.lastIndex) append(" ")
-        }
-    }
-    Text(text, style = style)
+    Text(
+        text, style = style, color = Color.White.copy(alpha = 0.3f), onTextLayout = { layout.value = it },
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            val laid = layout.value?.takeIf { it.layoutInput.text.length == text.length } ?: return@drawWithContent
+            frame.longValue // read: redraw every frame while playing
+            val tick = positionMs()
+            if (tick != anchor[0]) { anchor[0] = tick; anchor[1] = SystemClock.uptimeMillis() }
+            val now = (anchor[0] + if (isPlaying) (SystemClock.uptimeMillis() - anchor[1]).coerceAtMost(500) else 0) / 1000.0
+            val current = words.indexOfLast { now >= it.second }.takeIf { it >= 0 } ?: return@drawWithContent
+            val (word, start, end) = words[current]
+            val fill = ((now - start) / maxOf(end - start, 0.05)).coerceIn(0.0, 1.0).toFloat()
+            val row = laid.getLineForOffset(starts[current])
+            val top = laid.getLineTop(row); val bottom = laid.getLineBottom(row)
+            // Sung lines above the word's own, whole.
+            if (row > 0) clipRect(bottom = top) { drawText(laid, Color.White) }
+            // Its line up to the front. The soft edge starts and ends outside the word, so 0 is dim and 1 lit.
+            val rtl = laid.getBidiRunDirection(starts[current]) == ResolvedTextDirection.Rtl
+            val first = laid.getBoundingBox(starts[current]); val last = laid.getBoundingBox(starts[current] + word.length - 1)
+            val left = minOf(first.left, last.left); val right = maxOf(first.right, last.right)
+            val edge = minOf((bottom - top) * 0.4f, 16.dp.toPx())
+            val travelled = (right - left + edge) * fill - edge
+            val from = if (rtl) right - travelled else left + travelled
+            drawContext.canvas.saveLayer(Rect(0f, top, size.width, bottom), Paint())
+            clipRect(top = top, bottom = bottom) { drawText(laid, Color.White) }
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = from, endX = if (rtl) from - edge else from + edge),
+                Offset(0f, top), Size(size.width, bottom - top), blendMode = BlendMode.DstIn,
+            )
+            drawContext.canvas.restore()
+        },
+    )
 }
 
 @Composable
@@ -216,7 +247,7 @@ private fun PlainLyricsView(text: String) {
         fontSize = 24.sp,
         fontWeight = FontWeight.Bold,
         color = Color.White.copy(alpha = 0.8f),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(30.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = IOSFling).padding(30.dp),
     )
 }
 

@@ -1,5 +1,6 @@
 package aaravgupta.cisum.ui.screens.profile
 
+import aaravgupta.cisum.ui.components.ActivityIndicator
 import aaravgupta.cisum.data.remote.youtube.YouTubeOAuthClient
 import aaravgupta.cisum.ui.components.ToolbarButton
 import aaravgupta.cisum.ui.theme.Cisum
@@ -23,14 +24,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.WarningAmber
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,12 +102,12 @@ fun YouTubeLoginScreen(onDone: () -> Unit, vm: YouTubeLoginViewModel = hiltViewM
         Box(Modifier.fillMaxSize().padding(bottom = 120.dp), contentAlignment = Alignment.Center) {
             when (val p = phase) {
                 AuthPhase.Loading, AuthPhase.Done -> Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(color = c.textSecondary, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                    ActivityIndicator(c.systemSecondary)
                     Text("Starting authentication...", style = IOSFont.body, color = c.textSecondary)
                 }
                 is AuthPhase.CodeReceived -> CodeReceived(p.code)
                 is AuthPhase.Error -> Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Icon(Icons.Outlined.WarningAmber, null, tint = SystemRed, modifier = Modifier.size(40.dp))
+                    Icon(CisumIcons.Warning, null, tint = SystemRed, modifier = Modifier.size(40.dp))
                     Text(p.message, style = IOSFont.callout, color = SystemRed, textAlign = TextAlign.Center)
                     Bordered("Try Again", onClick = vm::run)
                 }
@@ -134,7 +131,7 @@ private fun CodeReceived(code: YouTubeOAuthClient.DeviceCode) {
                     .background(if (c.isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             )
-            Bordered(if (copied) "Copied" else "Copy code", if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, onClick = copy)
+            Bordered(if (copied) "Copied" else "Copy code", if (copied) CisumIcons.Check else CisumIcons.Copy, onClick = copy)
             Text("Code expires in ${code.expiresIn / 60} minutes", style = IOSFont.caption, color = c.textTertiary)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -148,14 +145,14 @@ private fun CodeReceived(code: YouTubeOAuthClient.DeviceCode) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Explore, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(CisumIcons.Compass, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 Text("Open Google Sign-in Page", style = IOSFont.headline, color = Color.White)
             }
             Text("Or visit", style = IOSFont.caption, color = c.textTertiary)
             Text("google.com/device", style = IOSFont.body, fontFamily = FontFamily.Monospace, color = SystemBlue)
         }
         Row(Modifier.height(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(color = c.textSecondary, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            ActivityIndicator(c.systemSecondary, size = 16.dp)
             Text("Waiting for authorization...", style = IOSFont.subheadline, color = c.textSecondary)
         }
     }

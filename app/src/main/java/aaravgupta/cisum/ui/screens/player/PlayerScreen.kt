@@ -8,20 +8,24 @@ import androidx.hilt.navigation.compose.hiltViewModel
 @Composable
 fun PlayerScreen(
     onDismiss: () -> Unit,
+    /** The artist's name under the title: collapses the player and opens their page. */
+    onOpenArtist: (String) -> Unit,
     viewModel: PlayerViewModel = hiltViewModel()
 ) {
     val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
     val position = viewModel.positionMs.collectAsStateWithLifecycle()
 
     val appearance = viewModel.appearance.collectAsStateWithLifecycle().value
+    val queue = viewModel.queue.collectAsStateWithLifecycle().value
     val actions = SongActions(
         isSaved = viewModel.isSaved.collectAsStateWithLifecycle().value,
         localPlaylists = viewModel.localPlaylists.collectAsStateWithLifecycle().value,
         onToggleSaved = viewModel::toggleSaved,
         onAddToPlaylist = viewModel::addToPlaylist,
         onCreateAndAdd = viewModel::createPlaylistAndAdd,
+        mode = queue.mode,
+        onCycleMode = viewModel::cyclePlaybackMode,
     )
-    val queue = viewModel.queue.collectAsStateWithLifecycle().value
     val mode = viewModel.mode.collectAsStateWithLifecycle().value
     val isVinyl = appearance.theme != aaravgupta.cisum.data.settings.PlayerThemeId.AnimatedArtwork
     // Both themes share one layout (DefaultNowPlayingView is ArtworkNowPlayingView with a 30 pt
@@ -33,6 +37,7 @@ fun PlayerScreen(
         onSkipNext = viewModel::skipToNext, onSeek = viewModel::seekTo, onCyclePlaybackMode = viewModel::cyclePlaybackMode,
         playbackMode = queue.mode,
         actions = actions,
+        onOpenArtist = onOpenArtist,
         stageTopInset = if (isVinyl) 30.dp else 0.dp,
         background = {
             val track = uiState.nowPlaying

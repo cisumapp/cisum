@@ -1,5 +1,12 @@
 package aaravgupta.cisum.ui.screens.search
 
+import aaravgupta.cisum.ui.components.rowClickable
+import aaravgupta.cisum.ui.components.IOSFling
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import aaravgupta.cisum.ui.components.SwipeToDelete
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.data.remote.swift.MusicArtist
 import aaravgupta.cisum.data.remote.swift.MusicPlaylist
@@ -42,14 +49,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Search
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,13 +69,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.togetherWith
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import kotlinx.coroutines.launch
 private enum class SearchFilter(val label: String) { All("All Results"), Library("Library"), Artists("Artists"), Songs("Songs"), Playlists("Playlists") }
 
 /** SearchView.swift + SearchResultsList.swift. The search field lives in the shell's bottom bar. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(viewModel: SearchViewModel, onOpen: (String) -> Unit = {}) {
     val c = Cisum.colors
@@ -92,7 +92,7 @@ fun SearchScreen(viewModel: SearchViewModel, onOpen: (String) -> Unit = {}) {
         ) { s ->
             when (s) {
                 SearchViewModel.State.Idle ->
-                    if (recent.isEmpty()) ContentUnavailable("Search for something", Icons.Filled.Search)
+                    if (recent.isEmpty()) ContentUnavailable("Search for something", CisumIcons.Search)
                     else RecentSearches(recent, viewModel::submit, viewModel::removeRecent)
                 SearchViewModel.State.Loading -> Column(
                     // 72 pt from the screen's top edge: the tab root ignores the safe area.
@@ -102,21 +102,24 @@ fun SearchScreen(viewModel: SearchViewModel, onOpen: (String) -> Unit = {}) {
                     SkeletonBox(Modifier.fillMaxWidth().aspectRatio(7f / 6f).shimmering(), cornerRadius = 24.dp)
                     TrackListSkeleton(4)
                 }
-                is SearchViewModel.State.Error -> ContentUnavailable("Error", Icons.Filled.Warning, s.message)
+                is SearchViewModel.State.Error -> ContentUnavailable("Error", CisumIcons.Warning, s.message)
                 is SearchViewModel.State.Success -> Results(s, query, viewModel, onOpen)
             }
         }
 
-        // The inverted suggestions overlay: newest at the bottom, right above the search field.
-        if (query.isNotEmpty() && suggestions.isNotEmpty() && state !is SearchViewModel.State.Success) {
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(c.bg).padding(bottom = 150.dp)) {
-                suggestions.reversed().forEach { sug ->
-                    Row(Modifier.fillMaxWidth().clickable { viewModel.submit(sug) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Search, null, tint = c.primaryText, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text(sug, style = IOSFont.body, color = c.primaryText)
+        // The inverted suggestions overlay while the field has focus: the best one right above the field.
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        if (WindowInsets.isImeVisible && query.isNotEmpty() && suggestions.isNotEmpty()) {
+            LazyColumn(flingBehavior = IOSFling, modifier = Modifier.fillMaxSize().background(c.bg).statusBarsPadding().imePadding().padding(bottom = 64.dp), reverseLayout = true) {
+                items(suggestions, key = { it }) { sug ->
+                    Column {
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.separatorLine))
+                        Row(Modifier.fillMaxWidth().clickable { viewModel.submit(sug); focus.clearFocus() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(CisumIcons.Search, null, tint = c.primaryText, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(sug, style = IOSFont.body, color = c.primaryText)
+                        }
                     }
-                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.separatorLine))
                 }
             }
         }
@@ -124,31 +127,18 @@ fun SearchScreen(viewModel: SearchViewModel, onOpen: (String) -> Unit = {}) {
 }
 
 /** The idle List: a "Recent Searches" section of clock rows, swipe left to delete. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun RecentSearches(recent: List<String>, onSelect: (String) -> Unit, onRemove: (String) -> Unit) {
     val c = Cisum.colors
-    LazyColumn(Modifier.statusBarsPadding(), contentPadding = PaddingValues(bottom = 140.dp)) {
+    LazyColumn(flingBehavior = IOSFling, modifier = Modifier.statusBarsPadding(), contentPadding = PaddingValues(bottom = 140.dp)) {
         // Plain List section header: headline, 16 pt in, right under the safe area.
         item { Text("Recent Searches", style = IOSFont.headline, color = c.primaryText, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp)) }
         items(recent, key = { it }) { r ->
-            val dismiss = androidx.compose.material3.rememberSwipeToDismissBoxState(
-                confirmValueChange = { if (it == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) { onRemove(r); true } else false },
-            )
-            androidx.compose.material3.SwipeToDismissBox(
-                dismiss,
-                enableDismissFromStartToEnd = false,
-                backgroundContent = {
-                    Box(Modifier.fillMaxSize().background(Color(0xFFFF3B30)), contentAlignment = Alignment.CenterEnd) {
-                        Text("Delete", style = IOSFont.body, color = Color.White, modifier = Modifier.padding(end = 20.dp))
-                    }
-                },
-                modifier = Modifier.animateItem(),
-            ) {
+            SwipeToDelete({ onRemove(r) }, Modifier.animateItem()) {
                 Column(Modifier.background(c.bg)) {
                     // A 52 pt row: the clock at 16, the text at 56.
-                    Row(Modifier.fillMaxWidth().height(52.dp).clickable { onSelect(r) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Schedule, null, tint = c.secondaryText, modifier = Modifier.size(22.dp))
+                    Row(Modifier.fillMaxWidth().height(52.dp).rowClickable { onSelect(r) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(CisumIcons.Clock, null, tint = c.secondaryText, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(18.dp))
                         Text(r, style = IOSFont.body, color = c.primaryText)
                     }
@@ -184,7 +174,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, vm: SearchV
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         SegmentedPicker(available, filter) { filter = it }
         // LazyVStack(spacing: 32) inside 20 pt page margins, 12 pt under the chips, 140 pt clear at the bottom.
-        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 140.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
+        LazyColumn(flingBehavior = IOSFling, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 140.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
             when (filter) {
                 SearchFilter.All -> {
                     if (topArtist != null) item("card") {
@@ -196,7 +186,7 @@ private fun Results(s: SearchViewModel.State.Success, query: String, vm: SearchV
                     }
                     if (s.artists.isNotEmpty()) item("artists") {
                         Section("Artists", { filter = SearchFilter.Artists }) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.fillMaxWidth()) {
+                            LazyRow(flingBehavior = IOSFling, horizontalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.fillMaxWidth()) {
                                 items(s.artists) { ArtistBubble(it, openArtist) }
                             }
                         }
@@ -211,12 +201,12 @@ private fun Results(s: SearchViewModel.State.Success, query: String, vm: SearchV
                     }
                     if (s.playlists.isNotEmpty()) item("playlists") {
                         Section("Playlists", { filter = SearchFilter.Playlists }) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.playlists) { SearchPlaylistCard(it, vm) } }
+                            LazyRow(flingBehavior = IOSFling, horizontalArrangement = Arrangement.spacedBy(26.dp)) { items(s.playlists) { SearchPlaylistCard(it, vm) } }
                         }
                     }
                     if (s.songs.isEmpty() && s.artists.isEmpty() && s.playlists.isEmpty()) item("empty") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.PersonAdd, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                            Icon(CisumIcons.PersonPlus, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Connect Spotify in Settings for richer results.", style = IOSFont.footnote, color = c.secondaryText)
                         }
@@ -242,21 +232,25 @@ private fun LibraryRows(songs: List<LibrarySong>, vm: SearchViewModel) {
     }
 }
 
-/** `.pickerStyle(.segmented)`: a rounded track with a sliding white thumb. */
+/**
+ * `CisumGlassSegmented`: a glass pill sliding along a faint capsule, 34 tall in 3 of padding. iOS sets the
+ * labels white, which cannot be read on the light page; here they take the page's ink.
+ */
 @Composable
 private fun SegmentedPicker(options: List<SearchFilter>, selected: SearchFilter, onSelect: (SearchFilter) -> Unit) {
     val c = Cisum.colors
     BoxWithConstraints(
-        Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(36.dp)
-            .background(c.surface, RoundedCornerShape(50)).padding(3.dp)
+        Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(40.dp)
+            .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(50)).padding(3.dp)
     ) {
         val w = maxWidth / options.size
-        val x by animateDpAsState(w * options.indexOf(selected).coerceAtLeast(0), spring(dampingRatio = 0.8f, stiffness = 500f), label = "segment")
-        Box(Modifier.offset(x = x).width(w).fillMaxHeight().shadow(2.dp, RoundedCornerShape(50)).background(if (c.isDark) c.elevatedSurface else Color.White, RoundedCornerShape(50)))
+        val x by animateDpAsState(w * options.indexOf(selected).coerceAtLeast(0), aaravgupta.cisum.ui.components.IOSMotion.spring(0.5, 0.85), label = "segment")
+        aaravgupta.cisum.ui.components.GlassSurface(Modifier.offset(x = x).width(w).fillMaxHeight(), RoundedCornerShape(50)) {}
         Row(Modifier.fillMaxSize()) {
             options.forEach { o ->
-                Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(o) }, contentAlignment = Alignment.Center) {
-                    Text(o.label, style = IOSFont.subheadline, fontWeight = if (o == selected) FontWeight.SemiBold else FontWeight.Normal, color = c.primaryText, maxLines = 1)
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = null, indication = null) { onSelect(o) }, contentAlignment = Alignment.Center) {
+                    // `.minimumScaleFactor(0.8)`: five segments shrink to fit.
+                    Text(o.label, fontSize = if (options.size > 4) 13.sp else 15.sp, fontWeight = if (o == selected) FontWeight.SemiBold else FontWeight.Normal, color = c.primaryText.copy(alpha = if (o == selected) 1f else 0.7f), maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -269,7 +263,7 @@ private fun Section(title: String, onHeader: () -> Unit, content: @Composable ()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.clickable(interactionSource = null, indication = null, onClick = onHeader), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = IOSFont.title3, fontWeight = FontWeight.Bold, color = Cisum.colors.primaryText)
-            Icon(Icons.Filled.ChevronRight, null, tint = Cisum.colors.secondaryText, modifier = Modifier.size(18.dp))
+            Icon(CisumIcons.ChevronRight, null, tint = Cisum.colors.secondaryText, modifier = Modifier.size(18.dp))
         }
         content()
     }
@@ -321,6 +315,6 @@ private fun SearchArtistRow(a: MusicArtist, onOpen: (MusicArtist) -> Unit) {
 /** SearchResultsList: a YouTube Music playlist as `PlaylistCard(remote:)`, its tracks from Swift's Catalog. */
 @Composable
 private fun SearchPlaylistCard(p: MusicPlaylist, vm: SearchViewModel) =
-    aaravgupta.cisum.ui.screens.playlists.PlaylistCard(p.title, p.thumbnailUrl, vm) {
+    aaravgupta.cisum.ui.screens.playlists.PlaylistCard(p.title, p.thumbnailUrl, p.id, vm, onAddToLibrary = { vm.addToLibrary(p.title, it) }) {
         aaravgupta.cisum.data.remote.swift.CatalogPages.playlistTracks(p.id)
     }

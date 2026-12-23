@@ -1,5 +1,9 @@
 package aaravgupta.cisum.ui.screens.settings
 
+import aaravgupta.cisum.ui.components.FormSlider
+import aaravgupta.cisum.ui.components.LocalFormRowColor
+import androidx.compose.runtime.CompositionLocalProvider
+import aaravgupta.cisum.ui.components.CisumAlert
 import aaravgupta.cisum.R
 import aaravgupta.cisum.data.settings.Appearance
 import aaravgupta.cisum.data.settings.PlayerThemeId
@@ -27,7 +31,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,6 +75,7 @@ fun PlayerAppearanceScreen(onDone: () -> Unit, vm: SettingsViewModel = hiltViewM
             }
         },
     ) {
+      CompositionLocalProvider(LocalFormRowColor provides Cisum.colors.surfaceRaised) {
         FormSection {
             FormPicker("Theme", draft.theme, PlayerThemeId.entries, { it.displayName }, separator = false) { draft = draft.copy(theme = it) }
             FormRow { Text(draft.theme.summary, style = IOSFont.caption, color = Cisum.colors.textSecondary) }
@@ -108,14 +113,8 @@ fun PlayerAppearanceScreen(onDone: () -> Unit, vm: SettingsViewModel = hiltViewM
                 footer = "Albums with no video breathe slowly instead, with warm and cool light and film grain. Reduce Motion turns this off.",
             ) {
                 val grainMax = Appearance.coverGrainRange.endInclusive
-                FormLabeled("Grain", "${(draft.coverGrain / grainMax * 100).roundToInt()}%", separator = false)
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    CisumSlider(draft.coverGrain.toFloat(), 0f..grainMax.toFloat(), { draft = draft.copy(coverGrain = it.toDouble()) })
-                }
-                FormLabeled("Breathing Speed", "${"%.2g".format(draft.breatheSpeed)}×")
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    CisumSlider(draft.breatheSpeed.toFloat(), 0.25f..3f, { draft = draft.copy(breatheSpeed = it.toDouble()) }, step = 0.25f)
-                }
+                FormSlider("Grain", "${(draft.coverGrain / grainMax * 100).roundToInt()}%", draft.coverGrain.toFloat(), 0f..grainMax.toFloat(), separator = false) { draft = draft.copy(coverGrain = it.toDouble()) }
+                FormSlider("Breathing Speed", "${"%.2g".format(draft.breatheSpeed)}×", draft.breatheSpeed.toFloat(), 0.25f..3f, step = 0.25f) { draft = draft.copy(breatheSpeed = it.toDouble()) }
             }
         }
 
@@ -124,14 +123,12 @@ fun PlayerAppearanceScreen(onDone: () -> Unit, vm: SettingsViewModel = hiltViewM
                 Text("Reset to Defaults", style = IOSFont.body, color = if (draft != Appearance.standard) Cisum.colors.textLink else Cisum.colors.textTertiary)
             }
         }
+      }
     }
 
-    if (confirmsDiscard) AlertDialog(
-        onDismissRequest = { confirmsDiscard = false },
-        title = { Text("Discard your changes?") },
-        confirmButton = { TextButton({ confirmsDiscard = false; onDone() }) { Text("Discard Changes", color = Cisum.colors.textDestructive) } },
-        dismissButton = { TextButton({ confirmsDiscard = false }) { Text("Keep Editing") } },
-        containerColor = Cisum.colors.surfaceElevated,
+    if (confirmsDiscard) CisumAlert(
+        "Discard your changes?", { confirmsDiscard = false }, confirm = "Discard Changes", destructive = true, cancel = "Keep Editing",
+        onConfirm = { confirmsDiscard = false; onDone() },
     )
 }
 

@@ -5,6 +5,7 @@ import aaravgupta.cisum.service.PlaybackStateSnapshot
 import aaravgupta.cisum.ui.navigation.cisumDestination
 import aaravgupta.cisum.ui.screens.discover.DiscoverScreen
 import aaravgupta.cisum.ui.screens.home.HomeScreen
+import aaravgupta.cisum.ui.components.isDarkPage
 import aaravgupta.cisum.ui.screens.library.LibraryScreen
 import aaravgupta.cisum.ui.screens.player.PlayerScreen
 import aaravgupta.cisum.ui.screens.profile.ProfileScreen
@@ -53,20 +54,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -116,13 +107,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlin.math.roundToInt
 
-private data class TabSpec(val destination: cisumDestination, val title: String, val icon: ImageVector)
+private data class TabSpec(val destination: cisumDestination, val title: String, val icon: ImageVector, val size: Dp = 27.dp)
 
 /** RootView's iOS 26 TabView: three tabs in the pill, Search as its own round button (role: .search). */
 private val pillTabs = listOf(
-    TabSpec(cisumDestination.Home, "Home", Icons.Filled.Home),
-    TabSpec(cisumDestination.Discover, "Discover", Icons.Filled.Language),
-    TabSpec(cisumDestination.Library, "Library", Icons.AutoMirrored.Filled.QueueMusic),
+    TabSpec(cisumDestination.Home, "Home", CisumIcons.House, 29.dp),
+    TabSpec(cisumDestination.Discover, "Discover", CisumIcons.Globe),
+    TabSpec(cisumDestination.Library, "Library", CisumIcons.NoteList),
 )
 
 /** RootView.swift (iOS branch). */
@@ -147,10 +138,30 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
 
     val zoom = remember { aaravgupta.cisum.ui.components.PlayerZoomState() }
     val c = Cisum.colors
+    val chrome = remember { aaravgupta.cisum.ui.components.PageChrome() }
+    val pageColor by androidx.compose.animation.animateColorAsState(chrome.background ?: c.bg, aaravgupta.cisum.ui.components.IOSMotion.easeOut(0.35), label = "pageColor")
+    val pageDark = chrome.background?.let { it.isDarkPage } ?: c.isDark
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(pageDark, isPlayerExpanded) {
+        (view.context as? android.app.Activity)?.window?.let {
+            androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !pageDark && !isPlayerExpanded
+        }
+    }
     val cardOverlay = remember { aaravgupta.cisum.ui.components.CardOverlayHost() }
 
+    // Set while a tab is being changed: that fades, everything else pushes and pops.
+    val tabChange = remember { booleanArrayOf(false) }
+    LaunchedEffect(backStack?.id) { tabChange[0] = false }
+    val transitions = remember {
+        val roots = pillTabs.map { it.destination.route } + cisumDestination.Search.route
+        aaravgupta.cisum.ui.components.PageTransitions { top -> !tabChange[0] && top.destination.route !in roots }
+    }
+
     fun go(destination: cisumDestination) {
+        // The tab already in front, from one of its pages or from Search: back to its root.
+        if ((destination.route == lastPillTab || destination == cisumDestination.Search) && nav.popBackStack(destination.route, inclusive = false)) return
         if (destination != cisumDestination.Search && destination != cisumDestination.Profile) lastPillTab = destination.route
+        tabChange[0] = true
         nav.navigate(destination.route) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -159,7 +170,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
     }
     val openProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> Unit = {
         when (it) {
-            aaravgupta.cisum.ui.components.ProfileMenuAction.Profile -> go(cisumDestination.Profile)
+            aaravgupta.cisum.ui.components.ProfileMenuAction.Profile -> nav.navigate(cisumDestination.Profile.route)
             aaravgupta.cisum.ui.components.ProfileMenuAction.Settings -> nav.navigate("settings")
             // ponytail: Android has no plugin host yet; the row is there for parity and does nothing.
             aaravgupta.cisum.ui.components.ProfileMenuAction.Plugins -> Unit
@@ -182,59 +193,77 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 // Every page's scroll passes here, so the bar hides on all of them.
                 .nestedScroll(barScroll)
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalCardOverlay provides cardOverlay) {
-            NavHost(nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize()) {
-                composable(cisumDestination.Home.route) { HomeScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
-                composable(cisumDestination.Discover.route) { DiscoverScreen(onProfile = openProfile) }
-                composable(cisumDestination.Library.route) { LibraryScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
-                composable(aaravgupta.cisum.ui.screens.library.LibraryRoutes.SONGS) { aaravgupta.cisum.ui.screens.library.LibrarySongsPage(onBack = { nav.popBackStack() }) }
-                composable(aaravgupta.cisum.ui.screens.library.LibraryRoutes.ALBUMS) { aaravgupta.cisum.ui.screens.library.LibraryAlbumsPage(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
-                composable(aaravgupta.cisum.ui.screens.library.LibraryRoutes.PLAYLISTS) { aaravgupta.cisum.ui.screens.library.LibraryPlaylistsPage(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
-                composable("library/album/{id}") { e -> aaravgupta.cisum.ui.screens.library.LibraryAlbumPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
-                composable("library/playlist/{id}") { e -> aaravgupta.cisum.ui.screens.library.PlaylistPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
-                composable(cisumDestination.Search.route) {
+            androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalPageChrome provides chrome, aaravgupta.cisum.ui.components.LocalCardOverlay provides cardOverlay, aaravgupta.cisum.ui.components.LocalPlaybackCommands provides shell.commands) {
+            NavHost(
+                nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize(),
+                enterTransition = transitions.enter, exitTransition = transitions.exit,
+                popEnterTransition = transitions.popEnter, popExitTransition = transitions.popExit,
+            ) {
+                page(cisumDestination.Home.route) { HomeScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
+                page(cisumDestination.Discover.route) { DiscoverScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
+                page(cisumDestination.Library.route) { LibraryScreen(onProfile = openProfile, onOpen = { nav.navigate(it) }) }
+                page(aaravgupta.cisum.ui.screens.library.LibraryRoutes.SONGS) { aaravgupta.cisum.ui.screens.library.LibrarySongsPage(onBack = { nav.popBackStack() }) }
+                page(aaravgupta.cisum.ui.screens.library.LibraryRoutes.ALBUMS) { aaravgupta.cisum.ui.screens.library.LibraryAlbumsPage(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+                page(aaravgupta.cisum.ui.screens.library.LibraryRoutes.PLAYLISTS) { aaravgupta.cisum.ui.screens.library.LibraryPlaylistsPage(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+                page(aaravgupta.cisum.ui.screens.library.LibraryRoutes.ARTISTS) { aaravgupta.cisum.ui.screens.library.LibraryArtistsPage(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+                page("library/artist/{id}") { e -> aaravgupta.cisum.ui.screens.library.LibraryArtistPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+                page("library/album/{id}") { e -> aaravgupta.cisum.ui.screens.library.LibraryAlbumPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
+                page("library/playlist/{id}") { e -> aaravgupta.cisum.ui.screens.library.PlaylistPage(e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
+                page(cisumDestination.Search.route) {
                     SearchScreen(searchViewModel, onOpen = { nav.navigate(it) })
                 }
-                composable(
+                page(
                     aaravgupta.cisum.ui.screens.album.CatalogRoutes.ALBUM,
                     arguments = listOf("title", "artist", "art", "id", "json", "playlist").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
-                ) { aaravgupta.cisum.ui.screens.album.AlbumScreen(onOpen = { nav.navigate(it) }) }
-                composable(
+                ) { aaravgupta.cisum.ui.screens.album.AlbumScreen(onBack = { nav.popBackStack() }) }
+                page(
                     aaravgupta.cisum.ui.screens.album.CatalogRoutes.ARTIST,
                     arguments = listOf("name", "id").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
-                ) { aaravgupta.cisum.ui.screens.artist.ArtistScreen(onOpen = { nav.navigate(it) }) }
-                composable(cisumDestination.Profile.route) { ProfileScreen(onBack = { nav.popBackStack() }, onYouTubeLogin = { nav.navigate("youtube-login") }, onSpotifyLogin = { nav.navigate("spotify-login") }) }
-                composable("spotify-login") { aaravgupta.cisum.ui.screens.profile.SpotifyLoginScreen(onDone = { nav.popBackStack("spotify-login", inclusive = true) }) }
-                composable("youtube-login") { aaravgupta.cisum.ui.screens.profile.YouTubeLoginScreen(onDone = { nav.popBackStack() }) }
-                composable("settings") {
+                ) { aaravgupta.cisum.ui.screens.artist.ArtistScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+                page(cisumDestination.Profile.route) { ProfileScreen(onBack = { nav.popBackStack() }, onYouTubeLogin = { nav.navigate("youtube-login") }, onSpotifyLogin = { nav.navigate("spotify-login") }) }
+                page("spotify-login") { aaravgupta.cisum.ui.screens.profile.SpotifyLoginScreen(onDone = { nav.popBackStack("spotify-login", inclusive = true) }) }
+                page("youtube-login") { aaravgupta.cisum.ui.screens.profile.YouTubeLoginScreen(onDone = { nav.popBackStack() }) }
+                page("settings") {
                     aaravgupta.cisum.ui.screens.settings.SettingsScreen(
                         onBack = { nav.popBackStack() },
                         onAppearance = { nav.navigate("settings/appearance") },
                         onPage = { nav.navigate("settings/page/${it.name}") },
                     )
                 }
-                composable("settings/page/{page}") { entry ->
+                page("settings/page/{page}") { entry ->
                     aaravgupta.cisum.ui.screens.settings.SettingsPageScreen(
                         page = aaravgupta.cisum.ui.screens.settings.SettingsPage.valueOf(entry.arguments?.getString("page") ?: "Playback"),
                         onBack = { nav.popBackStack() },
                         onEqualizer = { nav.navigate("settings/equalizer") },
                     )
                 }
-                composable("settings/appearance") { aaravgupta.cisum.ui.screens.settings.PlayerAppearanceScreen(onDone = { nav.popBackStack() }) }
-                composable("settings/equalizer") { aaravgupta.cisum.ui.screens.settings.EqualizerScreen(onBack = { nav.popBackStack() }) }
+                page("settings/appearance") { aaravgupta.cisum.ui.screens.settings.PlayerAppearanceScreen(onDone = { nav.popBackStack() }) }
+                page("settings/equalizer") { aaravgupta.cisum.ui.screens.settings.EqualizerScreen(onBack = { nav.popBackStack() }) }
             }
             // An open card's cover: over the pages, under the tab bar and mini player.
             aaravgupta.cisum.ui.components.CardOverlay(cardOverlay)
             }
+            // iOS 26's bottom scroll edge effect: the page dissolves into its colour behind the bars.
+            val bg = pageColor
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(180.dp).background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to bg.copy(alpha = 0f), 0.3f to bg.copy(alpha = 0.3f), 0.55f to bg.copy(alpha = 0.55f), 1f to bg.copy(alpha = 0.7f),
+                    ),
+                ),
+            )
         }
 
         Box(Modifier.align(Alignment.BottomCenter)) {
           androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalGlassBackdrop provides glassBackdrop) {
+          aaravgupta.cisum.ui.theme.cisumTheme(c.isDark) {
             val query by searchViewModel.query.collectAsStateWithLifecycle()
             val searching = route == cisumDestination.Search.route
+            val inSearch = remember(route) { runCatching { nav.getBackStackEntry(cisumDestination.Search.route) }.isSuccess }
             aaravgupta.cisum.ui.components.TabBar(
-                tabs = pillTabs.map { aaravgupta.cisum.ui.components.TabItem(it.title, it.icon) },
-                selected = pillTabs.indexOfFirst { it.destination.route == route },
+                tabs = pillTabs.map { aaravgupta.cisum.ui.components.TabItem(it.title, it.icon, it.size) },
+                // A page pushed onto a tab leaves that tab selected; from Search, none of the pill's.
+                selected = if (inSearch) -1 else pillTabs.indexOfFirst { it.destination.route == lastPillTab },
                 lastSelected = pillTabs.indexOfFirst { it.destination.route == lastPillTab }.coerceAtLeast(0),
                 searching = searching,
                 query = query,
@@ -244,19 +273,18 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 onSearch = { go(cisumDestination.Search) },
                 onCloseSearch = { searchViewModel.clear(); go(pillTabs.first { it.destination.route == lastPillTab }.destination) },
                 barVisible = barScroll.visible,
-                accessory = nowPlaying?.let { track ->
-                    {
+                accessory = {
                         aaravgupta.cisum.ui.components.MiniPlayer(
-                            track, playback, shell::skipToPrevious, shell::togglePlayPause, shell::skipToNext,
+                            nowPlaying, playback, shell::skipToPrevious, shell::togglePlayPause, shell::skipToNext,
                             onExpand = { isPlayerExpanded = true },
                             // The zoom's source: hidden while the cover is up, as iOS hides it.
                             modifier = Modifier
                                 .onGloballyPositioned { zoom.source = it.boundsInRoot() }
                                 .graphicsLayer { alpha = if (zoom.progress.value > 0f) 0f else 1f },
                         )
-                    }
                 },
             )
+          }
           }
         }
 
@@ -265,10 +293,20 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
         aaravgupta.cisum.ui.components.PlayerZoomCover(
             zoom, isPlayerExpanded, onDismiss = { isPlayerExpanded = false },
             mini = {
-                nowPlaying?.let {
-                    aaravgupta.cisum.ui.components.MiniPlayer(it, playback, {}, {}, {}, onExpand = {})
-                }
+                aaravgupta.cisum.ui.components.MiniPlayer(nowPlaying, playback, {}, {}, {}, onExpand = {})
             },
-        ) { PlayerScreen(onDismiss = { isPlayerExpanded = false }) }
+        ) { PlayerScreen(
+            onDismiss = { isPlayerExpanded = false },
+            onOpenArtist = { isPlayerExpanded = false; nav.navigate(aaravgupta.cisum.ui.screens.album.CatalogRoutes.artist(it, null)) },
+        ) }
     }
+}
+
+/** `composable`, as a [PushedPage]. */
+private fun androidx.navigation.NavGraphBuilder.page(
+    route: String,
+    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
+    content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable(route, arguments) { entry ->
+    aaravgupta.cisum.ui.components.PushedPage(Cisum.colors.bg) { content(entry) }
 }

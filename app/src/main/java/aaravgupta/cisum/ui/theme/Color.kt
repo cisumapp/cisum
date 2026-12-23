@@ -24,6 +24,11 @@ data class CisumColors(
     val surfaceElevated get() = elevatedSurface
     val textPrimary get() = primaryText
     val textSecondary get() = secondaryText
+    /** SwiftUI's own `.secondary` / `.tertiary`, where iOS uses those rather than a token. */
+    val systemSecondary get() = if (isDark) Color(0x99EBEBF5) else Color(0x993C3C43)
+    val systemTertiary get() = if (isDark) Color(0x4DEBEBF5) else Color(0x4D3C3C43)
+    /** UIKit's `systemGray`, the same in both schemes. */
+    val systemGray get() = Color(0xFF8E8E93)
     /** Captions, placeholders and hints: never body text. */
     val textTertiary get() = if (isDark) Color(0xFF8F897F) else Color(0xFF7D776D)
     /** Text and icons on `accentFill`. Dark in both modes. */

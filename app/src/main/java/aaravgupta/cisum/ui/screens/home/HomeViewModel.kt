@@ -1,5 +1,7 @@
 package aaravgupta.cisum.ui.screens.home
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.data.repository.ListeningHistory
 import aaravgupta.cisum.perf.Perf
@@ -30,6 +32,7 @@ import org.json.JSONObject
 class HomeViewModel @Inject constructor(
     history: ListeningHistory,
     private val playback: PlaybackCoordinator,
+    settings: aaravgupta.cisum.data.settings.AppSettings,
 ) : ViewModel() {
     /** "Jump Back In": the last 15 plays. */
     val jumpBackIn = history.entries.map { it.take(15) }
@@ -63,7 +66,12 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<UiState> = state.asStateFlow()
     private var loadMoreJob: Job? = null
 
-    init { send("load") }
+    init {
+        send("load")
+        viewModelScope.launch {
+            settings.settings.map { it.regionOverride }.distinctUntilChanged().drop(1).collect { refresh() }
+        }
+    }
 
     fun refresh() {
         state.value = state.value.copy(isLoading = true, errorMessage = null)

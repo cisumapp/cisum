@@ -60,6 +60,11 @@ class SearchViewModel @Inject constructor(
     override fun addToPlaylist(track: Track, playlistID: String) { viewModelScope.launch { library.add(track, playlistID) } }
     override fun createAndAdd(track: Track, name: String) { viewModelScope.launch { library.create(name)?.let { library.add(track, it) } } }
 
+    /** A playlist's songs, copied into a new Library playlist. */
+    fun addToLibrary(title: String, tracks: List<Track>) {
+        viewModelScope.launch { library.create(title)?.let { id -> tracks.forEach { library.add(it, id) } } }
+    }
+
     private var lastCompleted: String? = null
     private var running: String? = null
 
@@ -125,9 +130,9 @@ class SearchViewModel @Inject constructor(
     fun onQueryChange(text: String) {
         _query.value = text
         job?.cancel()
+        suggestionJob?.cancel()
         if (text.isBlank()) { _state.value = State.Idle; _suggestions.value = emptyList(); return }
         // performDebouncedSearch: suggestions after 0.4 s, the search after 0.6 s.
-        suggestionJob?.cancel()
         suggestionJob = viewModelScope.launch {
             delay(400)
             _suggestions.value = runCatching { catalog.suggestions(text) }.getOrDefault(emptyList())
@@ -141,6 +146,7 @@ class SearchViewModel @Inject constructor(
     fun submit(text: String = _query.value) {
         if (text.isBlank()) return
         _query.value = text
+        suggestionJob?.cancel()
         _suggestions.value = emptyList()
         viewModelScope.launch { history("search.record", "query" to text); refreshRecent() }
         // SearchViewModel.executeSearch: the query that already completed is not searched again.
@@ -152,7 +158,7 @@ class SearchViewModel @Inject constructor(
 
     fun removeRecent(text: String) { viewModelScope.launch { history("search.remove", "query" to text); refreshRecent() } }
 
-    fun clear() { job?.cancel(); _query.value = ""; _suggestions.value = emptyList(); _state.value = State.Idle }
+    fun clear() { job?.cancel(); suggestionJob?.cancel(); _query.value = ""; _suggestions.value = emptyList(); _state.value = State.Idle }
 
     private suspend fun run(text: String) {
         _state.value = State.Loading

@@ -19,14 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material.icons.outlined.FindInPage
-import androidx.compose.material.icons.outlined.IosShare
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -70,13 +65,13 @@ fun ProfileScreen(
                 footer = "Signed out, cisum still finds every artist, album and playlist through YouTube Music and Apple's catalogue.",
             ) {
                 ServiceRow("YouTube", if (youtubeConnected) "Connected" else "Personalised search", separator = false, tile = {
-                    IconTile(Icons.Filled.SmartDisplay, Color(0xFFFF383C), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
+                    IconTile(CisumIcons.PlayRectangle, Color(0xFFFF383C), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
                 }) {
                     if (youtubeConnected) CisumButton("Disconnect", viewModel::disconnectYouTube, prominent = false, small = true, destructive = true)
                     else CisumButton("Connect", onYouTubeLogin, prominent = false, small = true)
                 }
                 ServiceRow("Spotify", spotifyAccount ?: "Your playlists and liked songs", tile = {
-                    IconTile(Icons.Filled.MusicNote, Color(0xFF34C759), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
+                    IconTile(CisumIcons.Note, Color(0xFF34C759), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
                 }) {
                     if (spotifyAccount != null) CisumButton("Disconnect", viewModel::disconnectSpotify, prominent = false, small = true, destructive = true)
                     else CisumButton("Connect", onSpotifyLogin, prominent = false, small = true)
@@ -86,9 +81,9 @@ fun ProfileScreen(
                 ServiceRow("Share diagnostics", "Recent app logs, for bug reports", separator = false, onClick = {
                     scope.launch { shareDiagnostics(context) }
                 }, tile = {
-                    IconTile(Icons.Outlined.FindInPage, Color(0xFF8E8E93), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
+                    IconTile(CisumIcons.DocSearch, Color(0xFF8E8E93), size = 30.dp, radius = 7.dp, gradient = false, symbol = 17.dp)
                 }) {
-                    Icon(Icons.Outlined.IosShare, "Share", tint = Cisum.colors.textSecondary, modifier = Modifier.size(22.dp))
+                    Icon(CisumIcons.Share, "Share", tint = Cisum.colors.textSecondary, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -104,11 +99,11 @@ private fun Header() = Column(
 ) {
     val c = Cisum.colors
     Box(Modifier.size(96.dp).clip(CircleShape).background(c.surfaceRaised), contentAlignment = Alignment.Center) {
-        Icon(Icons.Filled.Person, null, tint = c.textSecondary, modifier = Modifier.size(52.dp))
+        Icon(CisumIcons.Person, null, tint = c.textSecondary, modifier = Modifier.size(43.dp))
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Guest", style = IOSFont.title2, fontWeight = FontWeight.Bold, color = c.textPrimary)
-        Text("Sign in to sync your library and link your services", style = IOSFont.subheadline, color = c.textSecondary, textAlign = TextAlign.Center)
+        Text("Sign in to sync your library and link your services", style = IOSFont.subheadline, color = c.systemSecondary, textAlign = TextAlign.Center)
     }
     // ponytail: no Sign In button; cisum accounts (Clerk) aren't on Android yet.
 }
@@ -122,11 +117,11 @@ private fun ServiceRow(
     onClick: (() -> Unit)? = null,
     tile: @Composable () -> Unit,
     action: @Composable RowScope.() -> Unit,
-) = FormRow(separator = separator, onClick = onClick, separatorInset = 60.dp) {
+) = FormRow(separator = separator, onClick = onClick, separatorInset = 60.dp, minHeight = 72.dp) {
     tile()
     Column(Modifier.padding(start = 6.dp, top = 2.dp, bottom = 2.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = IOSFont.body, color = Cisum.colors.textPrimary)
-        Text(status, style = IOSFont.footnote, color = Cisum.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(status, style = IOSFont.footnote, color = Cisum.colors.systemSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     action()
 }

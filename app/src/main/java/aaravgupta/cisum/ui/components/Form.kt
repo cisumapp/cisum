@@ -1,5 +1,6 @@
 package aaravgupta.cisum.ui.components
 
+import com.kyant.backdrop.backdrops.layerBackdrop
 import aaravgupta.cisum.ui.theme.Cisum
 import aaravgupta.cisum.ui.theme.IOSFont
 import androidx.compose.foundation.background
@@ -21,18 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBackIosNew
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.UnfoldMore
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,41 +70,30 @@ fun FormScreen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Cisum.colors
-    Column(modifier.fillMaxSize().background(c.surfaceBackground).statusBarsPadding()) {
-        // Inline navigation title, the back button a 44 glass circle as on iOS 26.
-        Box(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp)) {
-            Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
-                if (leading != null) leading()
-                else if (onBack != null) GlassSurface(Modifier.size(44.dp), CircleShape) {
-                    Box(Modifier.fillMaxSize().clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.ArrowBackIosNew, "Back", tint = c.textPrimary, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-            Text(title, style = IOSFont.headline, color = c.textPrimary, modifier = Modifier.align(Alignment.Center))
-            if (trailing != null) Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { trailing() }
+    val page = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+    Box(modifier.fillMaxSize().background(c.surfaceBackground)) {
+        Column(Modifier.fillMaxSize().layerBackdrop(page).background(c.surfaceBackground).statusBarsPadding().padding(top = 54.dp)) {
+            if (header != null) header()
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = IOSFling)
+                    .padding(horizontal = 16.dp).padding(top = topInset, bottom = 120.dp),
+                verticalArrangement = Arrangement.spacedBy(26.dp),
+                content = content,
+            )
         }
-        if (header != null) header()
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp).padding(top = topInset, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(26.dp),
-            content = content,
-        )
+        androidx.compose.runtime.CompositionLocalProvider(LocalGlassBackdrop provides page) {
+            InlineNavigationBar(title, if (leading == null) onBack else null) { trailing?.invoke(this) }
+            if (leading != null) Row(Modifier.statusBarsPadding().height(44.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { leading() }
+        }
     }
 }
 
-/** A toolbar text button (Cancel / Save), in the link colour, dimmed when disabled. */
+/** A toolbar text button (Cancel / Save): iOS 26 sets it in its own 44 pt glass capsule. */
 @Composable
-fun ToolbarButton(text: String, enabled: Boolean = true, bold: Boolean = false, onClick: () -> Unit) {
-    val c = Cisum.colors
-    Text(
-        text,
-        style = IOSFont.body,
-        fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (enabled) c.textLink else c.textTertiary,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
-    )
+fun ToolbarButton(text: String, enabled: Boolean = true, bold: Boolean = false, onClick: () -> Unit) = GlassSurface {
+    Box(Modifier.height(44.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = IOSFont.body, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, color = Cisum.colors.textPrimary)
+    }
 }
 
 @Composable
@@ -138,7 +124,7 @@ private val aaravgupta.cisum.ui.theme.CisumColors.formRow: Color
  * (SwiftUI's `Color.gradient`).
  */
 @Composable
-fun IconTile(icon: ImageVector, tint: Color, size: Dp = 29.dp, radius: Dp = size * 0.25f, gradient: Boolean = true, symbol: Dp = size * 0.52f) {
+fun IconTile(icon: ImageVector, tint: Color, size: Dp = 29.dp, radius: Dp = size * 0.25f, gradient: Boolean = true, symbol: Dp = size * 0.64f) {
     val bg = if (gradient) Brush.verticalGradient(listOf(lerp(tint, Color.White, 0.15f), tint)) else SolidColor(tint)
     Box(Modifier.size(size).clip(RoundedCornerShape(radius)).background(bg), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(symbol))
@@ -160,7 +146,7 @@ fun FormRow(
         Row(
             modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .then(if (onClick != null) Modifier.rowClickable(onClick = onClick) else Modifier)
                 .heightIn(min = minHeight)
                 .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -174,15 +160,19 @@ fun FormRow(
 @Composable
 fun FormLabeled(label: String, value: String, separator: Boolean = true) = FormRow(separator = separator) {
     Text(label, style = IOSFont.body, color = Cisum.colors.textPrimary, modifier = Modifier.weight(1f))
-    Text(value, style = IOSFont.body, color = Cisum.colors.textSecondary, textAlign = TextAlign.End)
+    Text(value, style = IOSFont.body, color = Cisum.colors.systemSecondary, textAlign = TextAlign.End)
 }
+
+/** The disclosure chevron a `NavigationLink` row draws. */
+@Composable
+fun FormChevron() = Icon(CisumIcons.ChevronRight, null, tint = Cisum.colors.systemTertiary, modifier = Modifier.offset(x = 3.dp).size(15.5.dp))
 
 /** `NavigationLink { } label: { LabeledContent(...) }`: a chevron row. */
 @Composable
 fun FormLink(label: String, value: String? = null, separator: Boolean = true, onClick: () -> Unit) = FormRow(separator = separator, onClick = onClick) {
     Text(label, style = IOSFont.body, color = Cisum.colors.textPrimary, modifier = Modifier.weight(1f))
-    if (value != null) Text(value, style = IOSFont.body, color = Cisum.colors.textSecondary)
-    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Cisum.colors.textTertiary, modifier = Modifier.size(20.dp))
+    if (value != null) Text(value, style = IOSFont.body, color = Cisum.colors.systemSecondary)
+    FormChevron()
 }
 
 @Composable
@@ -210,17 +200,11 @@ fun <T> FormPicker(label: String, selection: T, options: List<T>, title: (T) -> 
         Text(label, style = IOSFont.body, color = Cisum.colors.textPrimary, modifier = Modifier.weight(1f))
         Box {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title(selection), style = IOSFont.body, color = Cisum.colors.textSecondary)
-                Icon(Icons.Default.UnfoldMore, null, tint = Cisum.colors.textSecondary, modifier = Modifier.size(16.dp))
+                Text(title(selection), style = IOSFont.body, color = Cisum.colors.systemSecondary)
+                Icon(CisumIcons.ChevronUpDown, null, tint = Cisum.colors.systemSecondary, modifier = Modifier.size(16.dp))
             }
-            DropdownMenu(open, { open = false }, containerColor = Cisum.colors.surfaceElevated) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(title(option), color = Cisum.colors.textPrimary) },
-                        leadingIcon = { if (option == selection) Icon(Icons.Default.Check, null, tint = Cisum.colors.textPrimary) else Spacer(Modifier.width(24.dp)) },
-                        onClick = { open = false; onSelect(option) },
-                    )
-                }
+            CisumMenu(open, { open = false }) {
+                options.forEach { option -> CisumMenuItem(title(option), if (option == selection) CisumIcons.Check else null) { open = false; onSelect(option) } }
             }
         }
     }
@@ -243,21 +227,21 @@ fun CisumSlider(
         thumbColor = Color.White, activeTrackColor = c.accentFill, inactiveTrackColor = c.fillStrong,
         activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
     )
-    // UISlider's look: a 4 dp track with no gap and no stop dot, a 28 dp white thumb with a soft shadow.
+    // iOS 26's slider: a 6 pt track the full width and a 37x24 capsule thumb inside its ends.
     Slider(
         value, { v -> onChange(step?.let { s -> range.start + ((v - range.start) / s).roundToInt() * s } ?: v) },
         modifier, enabled = enabled, valueRange = range, steps = steps.coerceAtLeast(0), colors = colors,
-        thumb = {
-            androidx.compose.foundation.layout.Box(
-                Modifier.size(28.dp).shadow(3.dp, androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.White, androidx.compose.foundation.shape.CircleShape),
-            )
-        },
-        track = { state ->
-            SliderDefaults.Track(
-                state, Modifier.height(4.dp), enabled = enabled, colors = colors,
-                drawStopIndicator = null, thumbTrackGapSize = 0.dp,
-            )
+        thumb = { Box(Modifier.size(37.dp, 24.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape)) },
+        track = {
+            val at = (value - range.start) / (range.endInclusive - range.start)
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+                // Material lays the track between the thumb's end positions; iOS runs it under them.
+                val over = 18.5.dp.toPx()
+                val radius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+                val start = androidx.compose.ui.geometry.Offset(-over, 0f)
+                drawRoundRect(c.fillStrong, start, androidx.compose.ui.geometry.Size(size.width + over * 2, size.height), radius)
+                drawRoundRect(c.accentFill, start, androidx.compose.ui.geometry.Size(over + size.width * at, size.height), radius)
+            }
         },
     )
 }
@@ -274,7 +258,13 @@ fun FormSlider(
     onChange: (Float) -> Unit,
 ) {
     Column {
-        FormLabeled(label, value, separator)
-        Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp)) { CisumSlider(current, range, onChange, step = step) }
+        if (separator) HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = Cisum.colors.separatorLine)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.height(27.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = IOSFont.body, color = Cisum.colors.textPrimary, modifier = Modifier.weight(1f))
+                Text(value, style = IOSFont.body.copy(fontFeatureSettings = "tnum"), color = Cisum.colors.textPrimary)
+            }
+            Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) { CisumSlider(current, range, onChange, step = step) }
+        }
     }
 }

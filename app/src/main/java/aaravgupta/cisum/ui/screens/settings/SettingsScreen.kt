@@ -1,5 +1,6 @@
 package aaravgupta.cisum.ui.screens.settings
 
+import androidx.compose.ui.unit.sp
 import aaravgupta.cisum.data.settings.PrefetchMode
 import aaravgupta.cisum.data.settings.TransitionMode
 import aaravgupta.cisum.ui.components.FormLabeled
@@ -21,16 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CellTower
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.outlined.Tune
+import aaravgupta.cisum.ui.theme.CisumIcons
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import aaravgupta.cisum.ui.theme.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -48,12 +42,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 
-/** A Settings page: CisumSettings.swift's `SettingsPage`s. Volume Buttons and Head Gestures have no Android API (docs/PARITY.md). */
+/** A Settings page: CisumSettings.swift's `SettingsPage`s. Head Gestures have no Android API (docs/PARITY.md). */
 enum class SettingsPage(val title: String, val icon: ImageVector, val tint: Color, val summary: String) {
-    Playback("Playback", Icons.Filled.GraphicEq, Color(0xFFFF8D28), "How one song hands over to the next, and how it sounds."),
-    AirPods("AirPods", Icons.Filled.Headphones, Color(0xFF0088FF), "Spatial audio, and nodding or shaking your head to control playback."),
-    Network("Prefetch & Network", Icons.Filled.CellTower, Color(0xFF34C759), "Load the next songs ahead of time, as much as your connection allows."),
-    Diagnostics("Diagnostics", Icons.Filled.MonitorHeart, Color(0xFF8E8E93), "What playback is using right now."),
+    Playback("Playback", CisumIcons.Waveform, Color(0xFFFF8D28), "How one song hands over to the next, and how it sounds."),
+    AirPods("AirPods", CisumIcons.EarBuds, Color(0xFF0088FF), "Spatial audio, and nodding or shaking your head to control playback."),
+    Network("Prefetch & Network", CisumIcons.Antenna, Color(0xFF34C759), "Load the next songs ahead of time, as much as your connection allows."),
+    Volume("Volume Buttons", CisumIcons.Speaker, Color(0xFF6155F5), "Hold a volume button to skip. Single taps still change the volume."),
+    Diagnostics("Diagnostics", CisumIcons.Stethoscope, Color(0xFF8E8E93), "What playback is using right now."),
 }
 
 private val AppearanceTint = Color(0xFFFF2D55)
@@ -70,11 +65,14 @@ fun SettingsScreen(
     // ponytail: no "Search Settings" field; seven rows don't need an index.
     FormScreen("Settings", onBack, topInset = 0.dp) {
         FormSection {
-            PageRow(Icons.Filled.Palette, AppearanceTint, "Player Appearance", s.appearance.theme.displayName, separator = false, onClick = onAppearance)
+            PageRow(CisumIcons.Palette, AppearanceTint, "Player Appearance", s.appearance.theme.displayName, separator = false, onClick = onAppearance)
             PageRow(SettingsPage.Playback, s.transitionMode.title, onPage)
             PageRow(SettingsPage.AirPods, if (s.spatializeStereo) "Spatial" else null, onPage)
         }
-        FormSection { PageRow(SettingsPage.Network, null, onPage, separator = false) }
+        FormSection {
+            PageRow(SettingsPage.Network, null, onPage, separator = false)
+            PageRow(SettingsPage.Volume, null, onPage)
+        }
         FormSection { PageRow(SettingsPage.Diagnostics, null, onPage, separator = false) }
         VersionStamp()
     }
@@ -90,9 +88,9 @@ private fun PageRow(icon: ImageVector, tint: Color, title: String, detail: Strin
     val c = Cisum.colors
     FormRow(separator = separator, onClick = onClick, separatorInset = 57.dp, minHeight = 59.dp) {
         IconTile(icon, tint)
-        Text(title, style = IOSFont.body, color = c.textPrimary, modifier = Modifier.padding(start = 4.dp).weight(1f))
-        if (detail != null) Text(detail, style = IOSFont.body, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 112.dp))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.textTertiary, modifier = Modifier.size(20.dp))
+        Text(title, style = IOSFont.body, color = c.textPrimary, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        Text(detail.orEmpty(), style = IOSFont.body, color = c.systemSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        aaravgupta.cisum.ui.components.FormChevron()
     }
 }
 
@@ -103,21 +101,21 @@ private fun VersionStamp() {
     val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
     Text(
         "cisum v${info.versionName} (${info.longVersionCode})",
-        style = IOSFont.footnote, color = Cisum.colors.textTertiary, textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+        style = IOSFont.footnote, color = Cisum.colors.systemTertiary, textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
     )
 }
 
 /** A page's header: its tile, name and a line on what is inside. */
 @Composable
 private fun PageIntro(page: SettingsPage) = Column(
-    Modifier.fillMaxWidth().padding(top = 21.dp, bottom = 7.dp),
+    Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 32.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     IconTile(page.icon, page.tint, size = 56.dp)
     Text(page.title, style = IOSFont.title2, fontWeight = FontWeight.Bold, color = Cisum.colors.textPrimary)
-    Text(page.summary, style = IOSFont.subheadline, color = Cisum.colors.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp))
+    Text(page.summary, style = IOSFont.subheadline, lineHeight = 20.sp, color = Cisum.colors.systemSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp))
 }
 
 @Composable
@@ -148,10 +146,10 @@ fun SettingsPageScreen(
                     // `Label("Equalizer", systemImage: "slider.vertical.3")`.
                     FormRow(separator = false, onClick = onEqualizer) {
                         Box(Modifier.width(32.dp)) {
-                            Icon(Icons.Outlined.Tune, null, tint = Cisum.colors.textPrimary, modifier = Modifier.size(22.dp).rotate(90f))
+                            Icon(CisumIcons.Sliders, null, tint = Cisum.colors.textPrimary, modifier = Modifier.size(22.dp).rotate(90f))
                         }
                         Text("Equalizer", style = IOSFont.body, color = Cisum.colors.textPrimary, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Cisum.colors.textTertiary, modifier = Modifier.size(20.dp))
+                        Icon(CisumIcons.ChevronRight, null, tint = Cisum.colors.textTertiary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -176,6 +174,18 @@ fun SettingsPageScreen(
                     FormLabeled("Interface", network.interfaceName)
                     FormLabeled("Expensive", if (network.isExpensive) "Yes" else "No")
                     FormLabeled("Constrained", if (network.isConstrained) "Yes" else "No")
+                }
+            }
+            SettingsPage.Volume -> {
+                FormSection(footer = "Skip starts only after the activation delay while playback is active, and while cisum is on screen.") {
+                    FormToggle("Hold Volume Buttons To Skip", s.volumeHoldSkips, separator = false) { v -> vm.update { it.copy(volumeHoldSkips = v) } }
+                    FormToggle("Volume Up Skips Forward", s.volumeUpSkipsForward) { v -> vm.update { it.copy(volumeUpSkipsForward = v) } }
+                    FormToggle("Lock Volume During Hold", s.volumeHoldLocksVolume) { v -> vm.update { it.copy(volumeHoldLocksVolume = v) } }
+                }
+                FormSection("Timing") {
+                    FormSlider("Activation Delay", ms(s.volumeHoldThreshold), s.volumeHoldThreshold.toFloat(), 0.6f..1.2f, 0.05f) { v -> vm.update { it.copy(volumeHoldThreshold = v.toDouble()) } }
+                    FormSlider("Repeat Interval", ms(s.volumeHoldRepeat), s.volumeHoldRepeat.toFloat(), 0.35f..0.8f, 0.05f) { v -> vm.update { it.copy(volumeHoldRepeat = v.toDouble()) } }
+                    FormSlider("Release Timeout", ms(s.volumeHoldRelease), s.volumeHoldRelease.toFloat(), 0.12f..0.35f, 0.01f) { v -> vm.update { it.copy(volumeHoldRelease = v.toDouble()) } }
                 }
             }
             SettingsPage.Diagnostics -> {
@@ -204,3 +214,5 @@ fun SettingsPageScreen(
         }
     }
 }
+
+private fun ms(seconds: Double) = "${(seconds * 1000).roundToInt()} ms"

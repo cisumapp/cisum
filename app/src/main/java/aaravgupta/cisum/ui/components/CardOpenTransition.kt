@@ -139,6 +139,7 @@ private fun CardCover(
         }
     }
 
+    PageBackground(if (dismissing) null else backgroundColor)
     LaunchedEffect(Unit) {
         expanded = true
         progress.animateTo(1f, spec)
@@ -210,7 +211,7 @@ private fun CardCover(
                 },
         ) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }.background(bg))
-            Column(Modifier.fillMaxSize().nestedScroll(pull).verticalScroll(scroll)) {
+            Column(Modifier.fillMaxSize().nestedScroll(pull).verticalScroll(scroll, flingBehavior = IOSFling)) {
                 with(density) {
                     Box(Modifier.fillMaxWidth().height(heroH.toDp())) {
                         Box(
