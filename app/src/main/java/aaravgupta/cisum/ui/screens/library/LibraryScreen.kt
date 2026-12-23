@@ -449,7 +449,7 @@ private fun PlaylistRow(url: String?, symbol: ImageVector, title: String, subtit
  * PlaylistTrackListView as a detail page: the cover as the hero over the artwork's colours, the song
  * count and "…" menu, Play / Shuffle, then the songs. A playlist with no artwork of its own takes
  * its colours from its first song.
- * ponytail: no Mix, Smart Reorder, Merge Saved, sharing or past versions; Swift's Android store has none of them yet.
+ * ponytail: no Mix, Smart Reorder, Merge Saved or past versions; Swift's Android store has none of them yet.
  */
 @Composable
 fun PlaylistPage(id: String, onBack: () -> Unit, vm: LibraryViewModel = hiltViewModel()) {
@@ -457,6 +457,7 @@ fun PlaylistPage(id: String, onBack: () -> Unit, vm: LibraryViewModel = hiltView
     val playlist: LibraryPlaylist = state.playlists.firstOrNull { it.id == id } ?: return LibraryPage("", onBack) {}
     var songs by remember { mutableStateOf<List<LibrarySong>?>(null) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(id, playlist.itemCount) { songs = vm.items(id) }
     var renaming by remember { mutableStateOf(false) }
     val palette = rememberPalette(playlist.artworkUrl ?: songs?.firstOrNull()?.artworkUrl)
@@ -477,7 +478,12 @@ fun PlaylistPage(id: String, onBack: () -> Unit, vm: LibraryViewModel = hiltView
                         Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("${list.size} ${if (list.size == 1) "song" else "songs"}", style = IOSFont.subheadline, fontWeight = FontWeight.Medium, color = secondary)
                             Spacer(Modifier.weight(1f))
-                            if (playlist.source == "local" && playlist.id != aaravgupta.cisum.data.repository.LibraryState.SAVED_ID) PlaylistMenu(secondary, { renaming = true }) { vm.delete(id); onBack() }
+                            PlaylistMenu(
+                                secondary,
+                                onShare = { scope.launch { aaravgupta.cisum.ui.components.shareCisumLink(context, "link.library", "id" to id) } },
+                                editable = playlist.source == "local" && playlist.id != aaravgupta.cisum.data.repository.LibraryState.SAVED_ID,
+                                onRename = { renaming = true },
+                            ) { vm.delete(id); onBack() }
                         }
                         DetailPlayShuffleRow(bg, play = { vm.play(list, 0) }, shuffle = { vm.play(list, 0, shuffled = true) })
                     }
@@ -497,15 +503,18 @@ fun PlaylistPage(id: String, onBack: () -> Unit, vm: LibraryViewModel = hiltView
     if (renaming) NameAlert("Rename Playlist", "Save", playlist.title, { renaming = false }) { renaming = false; vm.rename(id, it) }
 }
 
-/** `moreMenu`: Rename and Delete Playlist, for playlists made here. */
+/** `moreMenu`: Share, then Rename and Delete Playlist for playlists made here. */
 @Composable
-private fun PlaylistMenu(tint: Color, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun PlaylistMenu(tint: Color, onShare: () -> Unit, editable: Boolean, onRename: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.size(44.dp).clip(CircleShape).clickable { open = true }, contentAlignment = Alignment.Center) {
         Icon(CisumIcons.Ellipsis, "More", tint = tint, modifier = Modifier.size(20.dp))
         CisumMenu(open, { open = false }) {
-            CisumMenuItem("Rename", CisumIcons.Pencil) { open = false; onRename() }
-            CisumMenuItem("Delete Playlist", CisumIcons.Trash, destructive = true) { open = false; onDelete() }
+            CisumMenuItem("Share", CisumIcons.Share) { open = false; onShare() }
+            if (editable) {
+                CisumMenuItem("Rename", CisumIcons.Pencil) { open = false; onRename() }
+                CisumMenuItem("Delete Playlist", CisumIcons.Trash, destructive = true) { open = false; onDelete() }
+            }
         }
     }
 }

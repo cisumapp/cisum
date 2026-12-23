@@ -43,9 +43,13 @@ class MainActivity : ComponentActivity() {
         openLink(intent)
     }
 
-    /** iOS's `onOpenURL`. Reopening from Recents hands the old link back, which is not a new tap. */
+    /** iOS's `onOpenURL`, and its share extension: a tapped cisum link, or any music link shared here. Reopening from Recents hands the old link back, which is not a new tap. */
     private fun openLink(intent: Intent) {
-        if (intent.action != Intent.ACTION_VIEW || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        intent.dataString?.let(shell::openLink)
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.dataString
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            else -> null
+        }?.let(shell::openLink)
     }
 }

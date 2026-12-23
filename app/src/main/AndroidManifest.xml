@@ -57,6 +57,12 @@
                 <data android:host="song" />
                 <data android:host="playlist" />
             </intent-filter>
+            <!-- Shared to cisum: a Spotify, YouTube or Apple Music link, looked up by its id. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <service

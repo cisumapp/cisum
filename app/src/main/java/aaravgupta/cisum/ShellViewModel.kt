@@ -49,14 +49,19 @@ class ShellViewModel @Inject constructor(
     }
 
     val sharedPlaylist = MutableStateFlow<SharedPlaylist?>(null)
+    /** A link could not be read. */
+    val linkFailed = MutableStateFlow(false)
     private val imported = Channel<Unit>(Channel.CONFLATED)
     /** A shared playlist has landed in the Library. */
     val showLibrary = imported.receiveAsFlow()
 
-    /** cisum.handleIncomingURL: a song plays, a playlist asks first. */
+    /** cisum.openLink: a song plays, a playlist asks first. */
     fun openLink(url: String) {
         viewModelScope.launch {
-            val link = runCatching { JSONObject(SwiftBridge.call("link.open", "url" to url)) }.getOrNull() ?: return@launch
+            val link = runCatching { JSONObject(SwiftBridge.call("link.open", "url" to url)) }.getOrElse {
+                linkFailed.value = true
+                return@launch
+            }
             when (link.getString("kind")) {
                 "song" -> playback.play(link.getJSONObject("ref").refToTrack())
                 "playlist" -> sharedPlaylist.value = SharedPlaylist(url, link.getString("title"), link.getString("message"))

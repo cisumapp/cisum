@@ -8,7 +8,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
-import android.content.Intent
+import aaravgupta.cisum.ui.components.shareCisumLink
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import aaravgupta.cisum.data.model.Track
 import aaravgupta.cisum.ui.components.ArtworkImage
 import aaravgupta.cisum.ui.components.CardOpenTransition
@@ -86,7 +88,7 @@ fun PlaylistCard(
             Modifier.size((175 * s).dp),
             backgroundColor = bg,
             hero = { expanded -> PlaylistCover(expanded, title, createdAt, artworkUrl, bg) },
-        ) { _ -> PlaylistTrackList(bg, browseId, actions, onAddToLibrary, loadTracks) }
+        ) { _ -> PlaylistTrackList(bg, browseId, title, actions, onAddToLibrary, loadTracks) }
     }
 }
 
@@ -149,7 +151,7 @@ private fun FanCard(color: Color, x: Float, y: Float, degrees: Float, dim: Float
  * song count, Play / Shuffle, and the rows with dividers, inked for the palette background.
  */
 @Composable
-private fun PlaylistTrackList(bg: Color, browseId: String, actions: TrackActions, onAddToLibrary: ((List<Track>) -> Unit)?, loadTracks: suspend () -> List<Track>) {
+private fun PlaylistTrackList(bg: Color, browseId: String, title: String, actions: TrackActions, onAddToLibrary: ((List<Track>) -> Unit)?, loadTracks: suspend () -> List<Track>) {
     var tracks by remember { mutableStateOf<List<Track>?>(null) }
     LaunchedEffect(Unit) { tracks = runCatching { loadTracks() }.getOrDefault(emptyList()) }
     val inks = PageInk(bg)
@@ -166,7 +168,7 @@ private fun PlaylistTrackList(bg: Color, browseId: String, actions: TrackActions
                             Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${list.size} ${if (list.size == 1) "song" else "songs"}", style = IOSFont.subheadline, fontWeight = FontWeight.Medium, color = secondary)
                                 Spacer(Modifier.weight(1f))
-                                RemotePlaylistMenu(secondary, browseId, onAddToLibrary?.let { add -> { add(list) } })
+                                RemotePlaylistMenu(secondary, browseId, title, onAddToLibrary?.let { add -> { add(list) } })
                             }
                             DetailPlayShuffleRow(bg, play = { actions.play(list, 0) }, shuffle = { actions.play(list.shuffled(), 0) })
                         }
@@ -183,16 +185,16 @@ private fun PlaylistTrackList(bg: Color, browseId: String, actions: TrackActions
 
 /** The header's "…": Share, and Add to Library where the card offers it. */
 @Composable
-private fun RemotePlaylistMenu(tint: Color, browseId: String, onAdd: (() -> Unit)?) {
+private fun RemotePlaylistMenu(tint: Color, browseId: String, title: String, onAdd: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Box(Modifier.size(44.dp).clip(CircleShape).clickable { open = true }, contentAlignment = Alignment.Center) {
         Icon(CisumIcons.Ellipsis, "More", tint = tint, modifier = Modifier.size(20.dp))
         CisumMenu(open, { open = false }) {
             CisumMenuItem("Share", CisumIcons.Share) {
                 open = false
-                val url = "https://music.youtube.com/playlist?list=${browseId.removePrefix("VL")}"
-                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null))
+                scope.launch { shareCisumLink(context, "link.playlist", "browseId" to browseId, "name" to title) }
             }
             if (onAdd != null) CisumMenuItem("Add to Library", CisumIcons.Plus) { open = false; onAdd() }
         }

@@ -15,7 +15,10 @@ import aaravgupta.cisum.ui.components.FormRow
 import aaravgupta.cisum.ui.components.ToolbarButton
 import aaravgupta.cisum.ui.theme.Cisum
 import aaravgupta.cisum.ui.theme.IOSFont
-import android.content.Intent
+import aaravgupta.cisum.service.toRef
+import aaravgupta.cisum.ui.components.shareCisumLink
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -63,6 +66,7 @@ fun SongActionButtons(
 ) {
     val isSaved = actions.isSaved
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var equalizer by remember { mutableStateOf(false) }
@@ -90,8 +94,7 @@ fun SongActionButtons(
             if (track != null) {
                 CisumMenuItem("Share", CisumIcons.Share) {
                     menu = false
-                    val url = "https://music.youtube.com/watch?v=${track.id}"
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null))
+                    scope.launch { shareCisumLink(context, "link.song", "ref" to track.toRef().toString()) }
                 }
                 CisumMenuItem("Add to Playlist", CisumIcons.ListPlus) { menu = false; sheet = true }
             }

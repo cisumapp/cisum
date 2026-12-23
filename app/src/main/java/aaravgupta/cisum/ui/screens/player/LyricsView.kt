@@ -9,7 +9,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.interaction.DragInteraction
+import aaravgupta.cisum.ui.components.GlassSurface
+import aaravgupta.cisum.ui.components.glassPress
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import aaravgupta.cisum.data.lyrics.LyricLine
 import aaravgupta.cisum.data.lyrics.Lyrics
 import aaravgupta.cisum.data.lyrics.LyricsState
@@ -110,13 +119,21 @@ private fun SyncedLyricsView(
     onSeek: (Long) -> Unit,
 ) {
     val scroll = rememberScrollState()
+    // The listener scrolled away: every line stays sharp and the list
+    // stays where they put it, until they tap a line or ask to follow the song again.
+    var isReading by remember(lines) { mutableStateOf(false) }
+    val follow = { isReading = false }
+    LaunchedEffect(scroll, lines) {
+        scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) isReading = true }
+    }
     // Each line's top and height in px, for scrollTo(anchor: .center).
     val frames = remember(lines) { mutableStateMapOf<Int, Pair<Int, Int>>() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewport = with(LocalDensity.current) { maxHeight.roundToPx() }
         // Line tops are inside the 180 dp padding; the scroll offset counts it.
         val inset = with(LocalDensity.current) { 180.dp.roundToPx() }
-        LaunchedEffect(currentIndex, frames[currentIndex ?: -1]) {
+        LaunchedEffect(currentIndex, frames[currentIndex ?: -1], isReading) {
+            if (isReading) return@LaunchedEffect
             val (top, height) = frames[currentIndex ?: return@LaunchedEffect] ?: return@LaunchedEffect
             scroll.animateScrollTo(inset + top + height / 2 - viewport / 2, IOSMotion.spring(0.6, 0.8))
         }
@@ -139,9 +156,18 @@ private fun SyncedLyricsView(
                     distance = minOf(currentIndex?.let { abs(index - it) } ?: index, 3),
                     positionMs = positionMs,
                     isPlaying = isPlaying,
-                    onTap = { onSeek((line.timestamp * 1000).toLong()) },
+                    isReading = isReading,
+                    onTap = { onSeek((line.timestamp * 1000).toLong()); follow() },
                     modifier = Modifier.onGloballyPositioned { frames[index] = it.positionInParent().y.toInt() to it.size.height },
                 )
+            }
+        }
+        AnimatedVisibility(isReading, Modifier.align(Alignment.BottomEnd).padding(bottom = 56.dp), enter = fadeIn(), exit = fadeOut()) {
+            val press = remember { MutableInteractionSource() }
+            GlassSurface(Modifier.glassPress(press).height(40.dp), CircleShape, tint = Color.White.copy(alpha = 0.14f)) {
+                Box(Modifier.fillMaxHeight().clickable(press, null, onClick = follow).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Text("Follow along", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                }
             }
         }
     }
@@ -156,6 +182,7 @@ private fun LyricLineView(
     gapToNext: Double,
     isActive: Boolean,
     distance: Int,
+    isReading: Boolean,
     positionMs: () -> Long,
     isPlaying: Boolean,
     onTap: () -> Unit,
@@ -163,9 +190,9 @@ private fun LyricLineView(
 ) {
     val spec = IOSMotion.spring<Float>(0.6, 0.75)
     // The artworkTheme values: every other line at 0.3, blur 2.5 per line away, capped at 7.5.
-    val opacity by animateFloatAsState(if (isActive) 1f else 0.3f, spec, label = "opacity")
-    val blur by animateFloatAsState(minOf(distance * 2.5f, 7.5f), spec, label = "blur")
-    val scale by animateFloatAsState(listOf(1f, 0.95f, 0.9f, 0.85f)[distance], spec, label = "scale")
+    val opacity by animateFloatAsState(if (isActive) 1f else if (isReading) 0.75f else 0.3f, spec, label = "opacity")
+    val blur by animateFloatAsState(if (isReading) 0f else minOf(distance * 2.5f, 7.5f), spec, label = "blur")
+    val scale by animateFloatAsState(if (isReading) 1f else listOf(1f, 0.95f, 0.9f, 0.85f)[distance], spec, label = "scale")
     val glow by animateFloatAsState(if (isActive) 0.3f else 0f, spec, label = "glow")
     val style = lyricStyle.copy(shadow = Shadow(Color.White.copy(alpha = glow), blurRadius = 10f))
 

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -148,7 +149,8 @@ class SearchViewModel @Inject constructor(
         _query.value = text
         suggestionJob?.cancel()
         _suggestions.value = emptyList()
-        viewModelScope.launch { history("search.record", "query" to text); refreshRecent() }
+        // A pasted link is opened, not remembered as a search.
+        if ("://" !in text) viewModelScope.launch { history("search.record", "query" to text); refreshRecent() }
         // SearchViewModel.executeSearch: the query that already completed is not searched again.
         if (_state.value is State.Success && text == lastCompleted) return
         if (job?.isActive == true && text == running) return // already searching it
@@ -160,6 +162,10 @@ class SearchViewModel @Inject constructor(
 
     fun clear() { job?.cancel(); suggestionJob?.cancel(); _query.value = ""; _suggestions.value = emptyList(); _state.value = State.Idle }
 
+    private val links = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    /** The query was a playlist's link: the shell asks about adding it. */
+    val playlistLink = links.receiveAsFlow()
+
     private suspend fun run(text: String) {
         _state.value = State.Loading
         lastCompleted = null
@@ -167,6 +173,7 @@ class SearchViewModel @Inject constructor(
         _state.value = runCatching { org.json.JSONObject(aaravgupta.cisum.swift.SwiftBridge.call("search.federated", "query" to text)) }
             .fold(
                 onSuccess = { page ->
+                    if (page.optBoolean("opensPlaylist")) { clear(); links.trySend(text); return }
                     page.optString("errorMessage").takeIf { it.isNotEmpty() && it != "null" }?.let { return@fold State.Error(it) }
                     fun rows(k: String) = page.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
                     val songs = rows("songs")

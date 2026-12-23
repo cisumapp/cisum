@@ -179,6 +179,16 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             onConfirm = { shell.importShared(p) },
         )
     }
+    val linkFailed by shell.linkFailed.collectAsStateWithLifecycle()
+    if (linkFailed) aaravgupta.cisum.ui.components.CisumAlert(
+        "Couldn't open that link",
+        onDismiss = { shell.linkFailed.value = false },
+        message = "cisum opens songs, albums and playlists from Spotify, YouTube and Apple Music.",
+        confirm = "OK", cancel = null,
+        onConfirm = { shell.linkFailed.value = false },
+    )
+    // A playlist's link pasted into search.
+    LaunchedEffect(Unit) { searchViewModel.playlistLink.collect(shell::openLink) }
     val openProfile: (aaravgupta.cisum.ui.components.ProfileMenuAction) -> Unit = {
         when (it) {
             aaravgupta.cisum.ui.components.ProfileMenuAction.Profile -> nav.navigate(cisumDestination.Profile.route)
