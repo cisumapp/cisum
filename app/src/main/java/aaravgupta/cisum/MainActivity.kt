@@ -1,5 +1,8 @@
 package aaravgupta.cisum
 
+import aaravgupta.cisum.ui.components.LocalPageBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import aaravgupta.cisum.playback.VolumeHoldSkip
 import android.content.Intent
 import android.view.KeyEvent
@@ -32,7 +35,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             cisumTheme {
-                cisumApp()
+                CompositionLocalProvider(LocalPageBackdrop provides rememberLayerBackdrop()) {
+                    cisumApp()
+                }
                 UpdatePrompt()
             }
         }

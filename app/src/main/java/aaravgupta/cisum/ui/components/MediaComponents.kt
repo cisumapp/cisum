@@ -110,12 +110,8 @@ fun MediaTile(
 fun PlayShufflePill(enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit) {
     val c = Cisum.colors
     val dim = c.systemSecondary
-    Row(
-        Modifier
-            .dropShadow(CircleShape, androidx.compose.ui.graphics.shadow.Shadow(radius = 5.dp, color = Color.Black.copy(alpha = 0.35f), offset = androidx.compose.ui.unit.DpOffset(0.dp, 3.dp)))
-            .background(c.surface, CircleShape)
-            .border(1.dp, c.chromeSubtle, CircleShape)
-            .height(32.dp).padding(horizontal = 10.dp),
+    GlassOn(c.surfaceBackground) { GlassSurface(shape = CircleShape) { Row(
+        Modifier.height(32.dp).padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.mediaPress(enabled, onClick = onPlay), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -126,7 +122,7 @@ fun PlayShufflePill(enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit)
         Box(Modifier.size(20.dp, 16.dp).mediaPress(enabled, onClick = onShuffle), contentAlignment = Alignment.Center) {
             Icon(CisumIcons.Shuffle, "Shuffle", tint = dim, modifier = Modifier.size(15.dp))
         }
-    }
+    } } }
 }
 
 // MARK: - Navigation bar
@@ -192,7 +188,7 @@ fun CisumAlert(
 ) {
     val c = Cisum.colors
     Dialog(onDismiss) {
-        Column(Modifier.width(300.dp).background(c.surfaceElevated, RoundedCornerShape(34.dp)).padding(14.dp)) {
+        Column(Modifier.width(300.dp).glassPanel(RoundedCornerShape(34.dp)).padding(14.dp)) {
             Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title, style = IOSFont.headline, color = c.textPrimary)
                 if (message != null) Text(message, style = IOSFont.subheadline, color = c.textSecondary)

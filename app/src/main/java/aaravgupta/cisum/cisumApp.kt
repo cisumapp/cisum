@@ -199,7 +199,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
     }
 
     // The pages are recorded into this layer, and the floating controls drawn over them sample it.
-    val glassBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+    val glassBackdrop = checkNotNull(aaravgupta.cisum.ui.components.LocalPageBackdrop.current)
     val barScroll = remember { aaravgupta.cisum.ui.components.TabBarScrollVisibility() }
     // iOS shows the bar again on every tab change.
     LaunchedEffect(route) { barScroll.visible = true }

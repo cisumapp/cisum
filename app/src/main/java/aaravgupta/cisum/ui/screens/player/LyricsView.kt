@@ -184,7 +184,7 @@ private fun SyncedLyricsView(
                 val count = run.last - run.first + 1
                 SolidPill("Cancel", Cisum.colors.cardInk, Cisum.colors.cardPaper) { picked = null }
                 SolidPill(if (count == 1) "Share line" else "Share $count lines", Cisum.colors.cardPaper, Cisum.colors.cardInk) {
-                    card = LyricCardContent(lines.slice(run).map { it.text }.filter { it.isNotEmpty() }, track?.title.orEmpty(), track?.artist.orEmpty(), track?.artworkUrl)
+                    card = LyricCardContent(lines.slice(run).map { it.text }.filter { it.isNotEmpty() }, track)
                 }
             } else GlassSurface(Modifier.glassPress(press).height(40.dp), CircleShape, tint = Color.White.copy(alpha = 0.14f)) {
                 Box(Modifier.fillMaxHeight().clickable(press, null, onClick = follow).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {

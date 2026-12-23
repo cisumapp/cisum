@@ -1,5 +1,7 @@
 package aaravgupta.cisum.ui.screens.library
 
+import aaravgupta.cisum.ui.components.GlassSurface
+import aaravgupta.cisum.ui.components.GlassOn
 import aaravgupta.cisum.ui.components.rowClickable
 import aaravgupta.cisum.ui.components.IOSFling
 import aaravgupta.cisum.data.repository.LibraryPlaylist
@@ -301,9 +303,8 @@ fun LibrarySongsPage(onBack: () -> Unit, vm: LibraryViewModel = hiltViewModel())
 @Composable
 private fun SearchField(text: String, prompt: String, onChange: (String) -> Unit) {
     val c = Cisum.colors
-    Row(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 1.dp, bottom = 15.dp).fillMaxWidth().height(44.dp)
-            .background(c.fillSubtle, CircleShape).padding(horizontal = 14.dp),
+    GlassOn(c.surfaceBackground) { GlassSurface(Modifier.padding(start = 16.dp, end = 16.dp, top = 1.dp, bottom = 15.dp), CircleShape) { Row(
+        Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(CisumIcons.Search, null, tint = c.systemSecondary, modifier = Modifier.size(18.dp))
@@ -313,7 +314,7 @@ private fun SearchField(text: String, prompt: String, onChange: (String) -> Unit
             BasicTextField(text, onChange, singleLine = true, textStyle = IOSFont.body.copy(color = c.textPrimary), cursorBrush = SolidColor(c.textLink), modifier = Modifier.fillMaxWidth())
         }
         if (text.isNotEmpty()) Icon(CisumIcons.CloseCircle, "Clear", tint = c.systemSecondary, modifier = Modifier.size(18.dp).clickable { onChange("") })
-    }
+    } } }
 }
 
 /** LibraryAlbumsView: a grid of the albums the saved songs come from. */

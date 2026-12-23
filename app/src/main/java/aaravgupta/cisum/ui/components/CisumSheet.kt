@@ -59,6 +59,8 @@ fun CisumSheet(
         onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp), containerColor = c.surfaceBackground, dragHandle = null,
     ) {
+        // The sheet's own colour is what its glass lies on, not the page of the window below.
+        GlassOn(c.surfaceBackground) { CompositionLocalProvider(LocalPageBackdrop provides null) {
         Box(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 16.dp)) {
             Box(Modifier.align(Alignment.CenterStart)) { leading?.invoke() }
             Text(title, style = IOSFont.headline, color = c.textPrimary, modifier = Modifier.align(Alignment.Center))
@@ -68,6 +70,7 @@ fun CisumSheet(
             Modifier.then(if (height == androidx.compose.ui.unit.Dp.Unspecified) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(height - 70.dp)).verticalScroll(rememberScrollState(), flingBehavior = IOSFling).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(26.dp), content = content,
         )
+        } }
     }
 }
 

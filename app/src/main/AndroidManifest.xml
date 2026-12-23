@@ -9,6 +9,11 @@
     <!-- Self-update from GitHub Releases (update/Updater.kt). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Sharing a lyric card to Instagram Stories: is Instagram installed? -->
+    <queries>
+        <package android:name="com.instagram.android" />
+    </queries>
+
     <application
         android:name=".cisumApplication"
         android:allowBackup="true"

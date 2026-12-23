@@ -20,18 +20,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 /** An iOS 26 menu: a 250 wide panel with 30 pt corners, symbols leading, 17 pt titles. */
 @Composable
 fun CisumMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(30.dp)
     DropdownMenu(
         expanded, onDismiss,
-        modifier = Modifier.width(250.dp),
-        shape = RoundedCornerShape(30.dp),
-        containerColor = Cisum.colors.surfaceElevated,
-        shadowElevation = 12.dp,
+        modifier = Modifier.glassPanel(shape).width(250.dp),
+        shape = shape,
+        containerColor = Color.Transparent,
+        shadowElevation = 5.dp,
         content = content,
     )
 }

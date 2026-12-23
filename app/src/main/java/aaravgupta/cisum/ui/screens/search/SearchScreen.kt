@@ -245,7 +245,7 @@ internal fun <T> SegmentedPicker(options: List<T>, selected: T, label: (T) -> St
     ) {
         val w = maxWidth / options.size
         val x by animateDpAsState(w * options.indexOf(selected).coerceAtLeast(0), aaravgupta.cisum.ui.components.IOSMotion.spring(0.5, 0.85), label = "segment")
-        aaravgupta.cisum.ui.components.GlassSurface(Modifier.offset(x = x).width(w).fillMaxHeight(), RoundedCornerShape(50)) {}
+        aaravgupta.cisum.ui.components.GlassOn(c.surfaceBackground) { aaravgupta.cisum.ui.components.GlassSurface(Modifier.offset(x = x).width(w).fillMaxHeight(), RoundedCornerShape(50)) {} }
         Row(Modifier.fillMaxSize()) {
             options.forEach { o ->
                 Box(Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = null, indication = null) { onSelect(o) }, contentAlignment = Alignment.Center) {

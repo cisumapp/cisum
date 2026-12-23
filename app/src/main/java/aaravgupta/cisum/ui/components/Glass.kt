@@ -4,7 +4,18 @@ import aaravgupta.cisum.ui.theme.Cisum
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.unit.Density
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -30,8 +41,60 @@ import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.shapes.Capsule
 
-/** The app's page layer, recorded once in `cisumApp` so every floating control can sample it. */
-val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+/** What floating controls bend: the page layer under them, recorded once. */
+val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+/** The whole app's page layer, for menus and alerts opened from inside a page (which cannot float over itself). */
+val LocalPageBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * Glass that scrolls with its page, or sits in a sheet: it lies on plain [color], so it needs no sample
+ * of the screen, only the wash, rim and shadow over that colour.
+ */
+@Composable
+fun GlassOn(color: Color, content: @Composable () -> Unit) {
+    val plain = rememberCanvasBackdrop { drawRect(color) }
+    CompositionLocalProvider(LocalGlassBackdrop provides plain, content = content)
+}
+
+/**
+ * A page layer seen from another window (a menu or an alert). The library lines layers up by their place
+ * in the window, so here it is by place on the screen, where every recorded page starts at the corner.
+ */
+private class WindowBackdrop(private val page: LayerBackdrop, private val base: Color) : Backdrop {
+    override val isCoordinatesDependent = true
+
+    override fun DrawScope.drawBackdrop(density: Density, coordinates: LayoutCoordinates?, layerBlock: (GraphicsLayerScope.() -> Unit)?) {
+        drawRect(base)
+        val at = coordinates?.takeIf { it.isAttached }?.positionOnScreen() ?: return
+        translate(-at.x, -at.y) { drawLayer(page.graphicsLayer) }
+    }
+}
+
+/**
+ * The panel of a menu or an alert: iOS 26's frosted glass, thicker than a control's so its text always
+ * reads. The Material panel where there is no glass.
+ */
+@Composable
+fun Modifier.glassPanel(shape: CornerBasedShape): Modifier {
+    val c = Cisum.colors
+    val page = LocalGlassBackdrop.current as? LayerBackdrop ?: LocalPageBackdrop.current
+    if (page == null || !glassActive()) return background(c.surfaceElevated, shape)
+    val backdrop = remember(page, c.surfaceBackground) { WindowBackdrop(page, c.surfaceBackground) }
+    val wash = c.surfaceElevated.copy(alpha = if (c.isDark) 0.62f else 0.72f)
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            colorControls(saturation = 1.5f)
+            blur(20.dp.toPx())
+            lens(refractionHeight = 20.dp.toPx(), refractionAmount = 24.dp.toPx(), depthEffect = true)
+        },
+        highlight = { if (c.isDark) Highlight.Default else Highlight.Default.copy(alpha = 0.55f) },
+        shadow = null,
+        onDrawSurface = { drawRect(wash) },
+    )
+}
 
 /** Floating controls' shape: a capsule with continuous-curvature ends, not semicircles. */
 val GlassCapsule: Shape = Capsule()
@@ -81,7 +144,7 @@ fun GlassSurface(
  * #121212 wash, default rim and shadow) with CisumGlass.swift's clear lens for the pressed
  * selection (lighter blur, a stronger bend, only a faint white over it).
  */
-private fun Modifier.cisumGlass(backdrop: LayerBackdrop, shape: Shape, dark: Boolean, tint: Color?, clear: Boolean): Modifier {
+private fun Modifier.cisumGlass(backdrop: Backdrop, shape: Shape, dark: Boolean, tint: Color?, clear: Boolean): Modifier {
     // The lens only takes corner-based shapes; the continuous capsule becomes a 50% round rect.
     val glassShape = shape as? androidx.compose.foundation.shape.CornerBasedShape
         ?: androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)

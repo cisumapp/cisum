@@ -9,9 +9,16 @@ import aaravgupta.cisum.ui.theme.Cisum
 import aaravgupta.cisum.ui.theme.Text
 import aaravgupta.cisum.ui.theme.sf
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import aaravgupta.cisum.data.model.Track
+import aaravgupta.cisum.service.toRef
+import aaravgupta.cisum.ui.components.cisumLink
+import aaravgupta.cisum.ui.theme.IOSFont
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -79,7 +87,11 @@ import kotlin.math.roundToInt
  * Stage/LyricCard.swift: lyric lines as a picture to share: the cover with its record sliding out,
  * the lines, and cisum's name, on a colour from the artwork.
  */
-data class LyricCardContent(val lines: List<String>, val title: String, val artist: String, val artworkUrl: String?)
+data class LyricCardContent(val lines: List<String>, val track: Track?) {
+    val title get() = track?.title.orEmpty()
+    val artist get() = track?.artist.orEmpty()
+    val artworkUrl get() = track?.artworkUrl
+}
 
 private enum class CardFormat(val label: String) { Story("Story"), Card("Card") }
 
@@ -153,7 +165,7 @@ fun LyricCardSheet(content: LyricCardContent, onDismiss: () -> Unit) {
     CisumSheet("Share lyrics", onDismiss) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Box(Modifier.width(260.dp)) { SegmentedPicker(CardFormat.entries, format, { it.label }) { format = it } }
-            Box(Modifier.fillMaxWidth().height(480.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(400.dp), contentAlignment = Alignment.Center) {
                 // Laid out at 3 px to the dp whatever the phone, so a story is 1080 px wide, then shrunk to fit.
                 CompositionLocalProvider(LocalDensity provides Density(3f, 1f)) {
                     Box(
@@ -193,19 +205,62 @@ fun LyricCardSheet(content: LyricCardContent, onDismiss: () -> Unit) {
                     )
                 }
             }
-            CisumButton("Share", { scope.launch { sharePicture(context, picture.toImageBitmap().asAndroidBitmap()) } }, Modifier.fillMaxWidth())
+            val hasInstagram = remember { InstagramStory.isAvailable(context) }
+            if (hasInstagram) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CisumButton("Instagram Story", {
+                    scope.launch {
+                        val uri = savePicture(context, picture.toImageBitmap().asAndroidBitmap())
+                        val link = content.track?.let { cisumLink("link.song", "ref" to it.toRef().toString()) }
+                        InstagramStory.share(context, uri, fillsStory = format == CardFormat.Story, color = color, link = link)
+                    }
+                }, Modifier.fillMaxWidth())
+                Text(
+                    "The song's link is copied too: paste it in a Link sticker so people can open it in cisum.",
+                    style = IOSFont.footnote, color = c.textSecondary, textAlign = TextAlign.Center,
+                )
+            }
+            CisumButton("Share", { scope.launch { sharePicture(context, savePicture(context, picture.toImageBitmap().asAndroidBitmap())) } }, Modifier.fillMaxWidth(), prominent = !hasInstagram)
         }
     }
 }
 
-private suspend fun sharePicture(context: Context, picture: Bitmap) {
-    val uri = withContext(Dispatchers.IO) {
-        val file = File(context.cacheDir, "shared/cisum lyrics.png").apply { parentFile?.mkdirs() }
-        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        FileProvider.getUriForFile(context, "${context.packageName}.share", file)
-    }
+private suspend fun savePicture(context: Context, picture: Bitmap): Uri = withContext(Dispatchers.IO) {
+    val file = File(context.cacheDir, "shared/cisum lyrics.png").apply { parentFile?.mkdirs() }
+    file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    FileProvider.getUriForFile(context, "${context.packageName}.share", file)
+}
+
+private fun sharePicture(context: Context, uri: Uri) {
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     // The chooser's preview reads the picture through the clip.
     send.clipData = ClipData.newRawUri(null, uri)
     context.startActivity(Intent.createChooser(send, null))
+}
+
+/**
+ * InstagramStory.swift, Meta's "Sharing to Stories": the picture goes to Instagram's story editor. Meta gives
+ * apps no field for a link, so the song's link is copied, ready to paste into Instagram's own Link sticker.
+ */
+private object InstagramStory {
+    /** cisum's Meta app, as registered at developers.facebook.com. Public, not a secret. */
+    private const val APP_ID = "1757666288741863"
+    private const val PACKAGE = "com.instagram.android"
+
+    fun isAvailable(context: Context) = intent().setType("image/png").resolveActivity(context.packageManager) != null
+
+    private fun intent() = Intent("com.instagram.share.ADD_TO_STORY").setPackage(PACKAGE).putExtra("source_application", APP_ID)
+
+    /** A full 9:16 picture fills the story; anything smaller is a sticker on [color]. */
+    fun share(context: Context, picture: Uri, fillsStory: Boolean, color: Color, link: String?) {
+        if (link != null) context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("cisum", link))
+        val intent = intent().addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (fillsStory) intent.setDataAndType(picture, "image/png")
+        else {
+            val hex = "#%06X".format(color.toArgb() and 0xFFFFFF)
+            intent.setType("image/png").putExtra("interactive_asset_uri", picture)
+                .putExtra("top_background_color", hex).putExtra("bottom_background_color", hex)
+            context.grantUriPermission(PACKAGE, picture, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { context.startActivity(intent) }
+    }
 }
