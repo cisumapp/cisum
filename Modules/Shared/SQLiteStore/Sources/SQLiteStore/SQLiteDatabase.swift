@@ -18,6 +18,7 @@ public final class SQLiteDatabase {
         public let description: String
     }
 
+    private static let opening = NSLock()
     private var db: OpaquePointer?
 
     /// Opens (creating if needed) the database at `path`; ":memory:" for a throwaway one.
@@ -27,7 +28,10 @@ public final class SQLiteDatabase {
             sqlite3_close(db)
             throw Failure(description: "open \(path): \(message)")
         }
-        try execute("PRAGMA journal_mode=WAL")
+        // Several stores open the same file at once at launch: wait for the other's lock, don't fail.
+        // SQLite never waits while a new file switches to WAL, so those go one at a time.
+        sqlite3_busy_timeout(db, 5000)
+        try Self.opening.withLock { try execute("PRAGMA journal_mode=WAL") }
     }
 
     deinit { sqlite3_close(db) }

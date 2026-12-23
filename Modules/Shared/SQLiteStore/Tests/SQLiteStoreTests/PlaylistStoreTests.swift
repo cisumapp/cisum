@@ -37,3 +37,17 @@ struct PlaylistStoreTests {
         #expect(await reopened.playlistSnapshots().first?.itemCount == 2)
     }
 }
+
+/// The Android bridge's stores all open one file at launch.
+@Test func storesOpenOneFileTogether() async throws {
+    for _ in 0..<20 {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).sqlite").path
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<4 {
+                group.addTask { _ = try SQLitePlaylistStore(path: path) }
+                group.addTask { _ = try SQLiteSongBindingStore(path: path) }
+            }
+            try await group.waitForAll()
+        }
+    }
+}
