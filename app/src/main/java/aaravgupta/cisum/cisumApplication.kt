@@ -26,6 +26,8 @@ class cisumApplication : Application() {
         android.system.Os.setenv("HOME", filesDir.path, true)
         android.system.Os.setenv("CISUM_DEVICE_REGION", settings.settings.value.regionCode, true)
         aaravgupta.cisum.swift.SwiftBridge.load()
+        // Loads in the background; a signed-in account comes back on its own.
+        com.clerk.api.Clerk.initialize(this, aaravgupta.cisum.data.remote.account.CLERK_KEY)
         Perf.time("SwiftJS.install") { SwiftJS.install(this) }
         // visitorData + signature timestamp now, so the first play does not wait on them.
         scope.launch { runCatching { aaravgupta.cisum.swift.SwiftBridge.call("youtube.warmUp") } }

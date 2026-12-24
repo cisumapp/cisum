@@ -97,6 +97,9 @@ fun ArtworkImage(url: String?, modifier: Modifier = Modifier, shape: Shape = Rou
     }
 }
 
+/** iOS's `profileImageURL` environment: the signed-in account's photo. */
+val LocalProfileImageUrl = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
 /**
  * NavigationBarView: a large bold title and the profile button over scrolling content that blurs
  * under them. The page starts 160 below the top of the screen; the title shrinks 35 → 30 and rises
@@ -107,7 +110,7 @@ fun NavigationBarView(
     title: String,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
-    profileImageUrl: String? = null,
+    profileImageUrl: String? = LocalProfileImageUrl.current,
     onProfile: (ProfileMenuAction) -> Unit = {},
     customActions: List<Pair<String, () -> Unit>> = emptyList(),
     bottomPadding: Dp = 120.dp,

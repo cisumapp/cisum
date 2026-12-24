@@ -1,5 +1,22 @@
 package aaravgupta.cisum.ui.screens.profile
 
+import aaravgupta.cisum.data.remote.account.CisumUser
+import aaravgupta.cisum.ui.components.ActivityIndicator
+import aaravgupta.cisum.ui.components.CisumAlert
+import aaravgupta.cisum.ui.components.FormChevron
+import aaravgupta.cisum.ui.components.FormLabeled
+import aaravgupta.cisum.ui.components.NameAlert
+import aaravgupta.cisum.ui.theme.sf
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import aaravgupta.cisum.ui.components.CisumButton
 import aaravgupta.cisum.ui.components.FormRow
 import aaravgupta.cisum.ui.components.FormScreen
@@ -42,24 +59,47 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Profile/ProfileView.swift, signed out (cisum accounts aren't on Android, so the Account section and
- * Apple/Google rows never show). ponytail: no Spotify toggles yet (anonymous mode, sync, writes).
+ * Profile/ProfileView.swift, plus what iOS lacks: changing the photo and the username.
+ * ponytail: no Apple/Google linking rows, no Spotify toggles yet (anonymous mode, sync, writes).
  */
 @Composable
 fun ProfileScreen(
     onBack: () -> Unit,
+    onLogin: () -> Unit,
     onYouTubeLogin: () -> Unit,
     onSpotifyLogin: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
+    val user by viewModel.user.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    var renaming by remember { mutableStateOf(false) }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(viewModel::setPhoto) }
     val youtubeConnected by viewModel.youtubeConnected.collectAsStateWithLifecycle()
     val spotifyAccount by viewModel.spotifyAccount.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     FormScreen("Profile", onBack) {
-        Header()
+        Header(user, busy == ProfileViewModel.Busy.Photo, onLogin) {
+            pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
         CompositionLocalProvider(LocalFormRowColor provides Cisum.colors.surfaceRaised) {
+            user?.let { me ->
+                FormSection("Account") {
+                    if (me.fullName.isNotEmpty()) FormLabeled("Name", me.fullName, separator = false)
+                    FormRow(separator = me.fullName.isNotEmpty(), onClick = { renaming = true }) {
+                        Text("Username", style = IOSFont.body, color = Cisum.colors.textPrimary, modifier = Modifier.weight(1f))
+                        if (busy == ProfileViewModel.Busy.Username) ActivityIndicator(Cisum.colors.systemSecondary)
+                        else Text(me.username?.let { "@$it" } ?: "Add", style = IOSFont.body, color = Cisum.colors.systemSecondary)
+                        FormChevron()
+                    }
+                    FormRow(onClick = viewModel::signOut) {
+                        Text("Sign Out", style = IOSFont.body, color = Cisum.colors.textDestructive, modifier = Modifier.weight(1f))
+                        if (busy == ProfileViewModel.Busy.SignOut) ActivityIndicator(Cisum.colors.systemSecondary)
+                    }
+                }
+            }
             FormSection(
                 "Connected services",
                 footer = "Signed out, cisum still finds every artist, album and playlist through YouTube Music and Apple's catalogue.",
@@ -88,24 +128,45 @@ fun ProfileScreen(
             }
         }
     }
+    if (renaming) UsernameAlert(user?.username.orEmpty(), { renaming = false }) { renaming = false; viewModel.setUsername(it) }
+    error?.let { CisumAlert("That didn't work", { viewModel.error.value = null }, message = it, cancel = null) }
 }
 
-/** The one large thing on the page: who this is. */
 @Composable
-private fun Header() = Column(
+private fun UsernameAlert(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) =
+    NameAlert("Username", "Save", current, onDismiss) { if (it.removePrefix("@") != current) onSave(it) else onDismiss() }
+
+/** The one large thing on the page: who this is. Signed in, a tap on the photo changes it. */
+@Composable
+private fun Header(user: CisumUser?, uploading: Boolean, onLogin: () -> Unit, onPhoto: () -> Unit) = Column(
     Modifier.fillMaxWidth().padding(vertical = 24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     val c = Cisum.colors
-    Box(Modifier.size(96.dp).clip(CircleShape).background(c.surfaceRaised), contentAlignment = Alignment.Center) {
-        Icon(CisumIcons.Person, null, tint = c.textSecondary, modifier = Modifier.size(43.dp))
+    Box(
+        Modifier.size(96.dp).clip(CircleShape).background(c.surfaceRaised)
+            .then(if (user != null) Modifier.clickable(enabled = !uploading, onClickLabel = "Change photo", onClick = onPhoto) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            user == null -> Icon(CisumIcons.Person, null, tint = c.textSecondary, modifier = Modifier.size(43.dp))
+            user.imageUrl != null -> AsyncImage(user.imageUrl, "Profile photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else -> Text(user.initials, style = sf(38f, FontWeight.SemiBold), color = c.textPrimary)
+        }
+        if (uploading) Box(Modifier.fillMaxSize().background(c.surfaceRaised.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+            ActivityIndicator(c.textPrimary, size = 24.dp)
+        }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Guest", style = IOSFont.title2, fontWeight = FontWeight.Bold, color = c.textPrimary)
-        Text("Sign in to sync your library and link your services", style = IOSFont.subheadline, color = c.systemSecondary, textAlign = TextAlign.Center)
+        Text(user?.displayName ?: "Guest", style = IOSFont.title2, fontWeight = FontWeight.Bold, color = c.textPrimary)
+        Text(
+            if (user != null) user.email ?: "Signed in" else "Sign in to sync your library and link your services",
+            style = IOSFont.subheadline, color = c.systemSecondary, textAlign = TextAlign.Center,
+        )
     }
-    // ponytail: no Sign In button; cisum accounts (Clerk) aren't on Android yet.
+    if (user == null) CisumButton("Sign In", onLogin, Modifier.padding(top = 4.dp))
+    else CisumButton(if (user.imageUrl == null) "Add Photo" else "Change Photo", onPhoto, prominent = false, small = true, enabled = !uploading)
 }
 
 /** `serviceRow`: a 30 tile, the name over a one-line status, the action at the end. */

@@ -116,6 +116,8 @@ private val pillTabs = listOf(
     TabSpec(cisumDestination.Library, "Library", CisumIcons.NoteList),
 )
 
+private const val LOGIN = "login"
+
 /** RootView.swift (iOS branch). */
 @Composable
 fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewModel()) {
@@ -124,6 +126,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
     val route = backStack?.destination?.route ?: cisumDestination.Home.route
     val nowPlaying by shell.nowPlaying.collectAsStateWithLifecycle()
     val playback by shell.playbackState.collectAsStateWithLifecycle()
+    val user by shell.user.collectAsStateWithLifecycle()
     val searchViewModel: SearchViewModel = hiltViewModel()
     var lastPillTab by rememberSaveable { mutableStateOf(cisumDestination.Home.route) }
 
@@ -214,7 +217,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                 // Every page's scroll passes here, so the bar hides on all of them.
                 .nestedScroll(barScroll)
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalPageChrome provides chrome, aaravgupta.cisum.ui.components.LocalCardOverlay provides cardOverlay, aaravgupta.cisum.ui.components.LocalPlaybackCommands provides shell.commands) {
+            androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalPageChrome provides chrome, aaravgupta.cisum.ui.components.LocalCardOverlay provides cardOverlay, aaravgupta.cisum.ui.components.LocalPlaybackCommands provides shell.commands, aaravgupta.cisum.ui.components.LocalProfileImageUrl provides user?.imageUrl) {
             NavHost(
                 nav, startDestination = cisumDestination.Home.route, modifier = Modifier.fillMaxSize(),
                 enterTransition = transitions.enter, exitTransition = transitions.exit,
@@ -241,7 +244,8 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
                     aaravgupta.cisum.ui.screens.album.CatalogRoutes.ARTIST,
                     arguments = listOf("name", "id").map { androidx.navigation.navArgument(it) { defaultValue = "" } },
                 ) { aaravgupta.cisum.ui.screens.artist.ArtistScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
-                page(cisumDestination.Profile.route) { ProfileScreen(onBack = { nav.popBackStack() }, onYouTubeLogin = { nav.navigate("youtube-login") }, onSpotifyLogin = { nav.navigate("spotify-login") }) }
+                page(cisumDestination.Profile.route) { ProfileScreen(onBack = { nav.popBackStack() }, onLogin = { nav.navigate(LOGIN) }, onYouTubeLogin = { nav.navigate("youtube-login") }, onSpotifyLogin = { nav.navigate("spotify-login") }) }
+                page(LOGIN) { aaravgupta.cisum.ui.screens.profile.LoginScreen(onDone = { nav.popBackStack(LOGIN, inclusive = true) }) }
                 page("spotify-login") { aaravgupta.cisum.ui.screens.profile.SpotifyLoginScreen(onDone = { nav.popBackStack("spotify-login", inclusive = true) }) }
                 page("youtube-login") { aaravgupta.cisum.ui.screens.profile.YouTubeLoginScreen(onDone = { nav.popBackStack() }) }
                 page("settings") {
@@ -266,7 +270,7 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             }
             // iOS 26's bottom scroll edge effect: the page dissolves into its colour behind the bars.
             val bg = pageColor
-            Box(
+            if (route != LOGIN) Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(180.dp).background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         0f to bg.copy(alpha = 0f), 0.3f to bg.copy(alpha = 0.3f), 0.55f to bg.copy(alpha = 0.55f), 1f to bg.copy(alpha = 0.7f),
@@ -275,7 +279,12 @@ fun cisumApp(modifier: Modifier = Modifier, shell: ShellViewModel = hiltViewMode
             )
         }
 
-        Box(Modifier.align(Alignment.BottomCenter)) {
+        // LoginView hides the tab bar: over the keyboard it would cover the fields.
+        androidx.compose.animation.AnimatedVisibility(
+            route != LOGIN, Modifier.align(Alignment.BottomCenter),
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+        ) {
           androidx.compose.runtime.CompositionLocalProvider(aaravgupta.cisum.ui.components.LocalGlassBackdrop provides glassBackdrop) {
           aaravgupta.cisum.ui.theme.cisumTheme(c.isDark) {
             val query by searchViewModel.query.collectAsStateWithLifecycle()

@@ -119,6 +119,7 @@ dependencies {
     implementation(libs.moshi.kotlin)
 
     implementation(libs.coil.compose)
+    implementation(libs.clerk.api) // MIT; cisum accounts
     implementation(libs.kyant.backdrop) // Apache-2.0
     implementation(libs.kyant.shapes) // Apache-2.0
 

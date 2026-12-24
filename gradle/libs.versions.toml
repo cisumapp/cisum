@@ -21,6 +21,7 @@ retrofit = "2.11.0"
 okhttp = "4.12.0"
 moshi = "1.15.1"
 coil = "2.6.0"
+clerk = "1.0.24"  # the last built with Kotlin 2.3; newer needs a newer Kotlin plugin
 backdrop = "1.0.6"
 coroutines = "1.8.1"
 kotlinxSerialization = "1.8.1"
@@ -74,6 +75,7 @@ moshi = { group = "com.squareup.moshi", name = "moshi", version.ref = "moshi" }
 moshi-kotlin = { group = "com.squareup.moshi", name = "moshi-kotlin", version.ref = "moshi" }
 moshi-kotlin-codegen = { group = "com.squareup.moshi", name = "moshi-kotlin-codegen", version.ref = "moshi" }
 
+clerk-api = { group = "com.clerk", name = "clerk-android-api", version.ref = "clerk" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 kyant-backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
 kyant-shapes = { group = "io.github.kyant0", name = "shapes", version = "1.2.0" }

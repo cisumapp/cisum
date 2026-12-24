@@ -29,7 +29,9 @@ class ShellViewModel @Inject constructor(
     private val playback: PlaybackCoordinator,
     private val library: LibraryRepository,
     history: ListeningHistory,
+    account: aaravgupta.cisum.data.remote.account.CisumAccount,
 ) : ViewModel() {
+    val user = account.user
     val nowPlaying = repository.nowPlaying
     val playbackState = controller.playbackState
     val expandRequests = playback.expandRequests
