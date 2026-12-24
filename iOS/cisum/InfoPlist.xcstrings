@@ -1,0 +1,271 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAppleMusicUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum nutzt den Zugriff auf Apple Music, um Playlists und Titel deiner Mediathek zu importieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum uses Apple Music access to import your library playlists and songs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum usa el acceso a Apple Music para importar las playlists y canciones de tu biblioteca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum utilise l’accès à Apple Music pour importer les playlists et morceaux de votre bibliothèque."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपकी लाइब्रेरी की प्लेलिस्ट और गाने इम्पोर्ट करने के लिए cisum Apple Music एक्सेस का इस्तेमाल करता है।"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリのプレイリストと曲を読み込むためにcisumはApple Musicへのアクセスを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cisum usa o acesso ao Apple Music para importar as playlists e músicas da sua biblioteca."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum 使用 Apple Music 访问权限导入你资料库中的歌单和歌曲。"
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App benötigt Kamerazugriff, um Medien aufzunehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app requires camera access to capture media."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app necesita acceso a la cámara para capturar contenido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app nécessite l’accès à l’appareil photo pour capturer des contenus."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मीडिया कैप्चर करने के लिए इस ऐप को कैमरा एक्सेस चाहिए।"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メディアを撮影するためにカメラへのアクセスが必要です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este app precisa acessar a câmera para capturar mídia."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此应用需要相机访问权限以拍摄媒体。"
+          }
+        }
+      }
+    },
+    "NSMotionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum liest die Kopfbewegung über deine AirPods, damit du die Wiedergabe durch Nicken oder Kopfschütteln steuern kannst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum reads your AirPods' head movement so a nod or a shake of the head can control playback."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum lee el movimiento de la cabeza con tus AirPods para que puedas controlar la reproducción asintiendo o negando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum lit les mouvements de tête via vos AirPods pour contrôler la lecture en hochant ou secouant la tête."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिर हिलाकर प्लेबैक कंट्रोल करने के लिए cisum आपके AirPods से सिर की हरकत पढ़ता है।"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "うなずきや首振りで再生を操作できるよう、cisumはAirPodsから頭の動きを読み取ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cisum lê o movimento da cabeça pelos seus AirPods para você controlar a reprodução acenando ou balançando a cabeça."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum 会通过 AirPods 读取头部动作，让你点头或摇头即可控制播放。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum sichert deine erstellten Songtext-Karten in deinen Fotos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum saves the lyric cards you make to your photos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum guarda en tus fotos las tarjetas de letras que creas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum enregistre dans vos photos les cartes de paroles que vous créez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum आपके बनाए लिरिक कार्ड आपकी फ़ोटो में सेव करता है।"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作成した歌詞カードをcisumが写真に保存します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cisum salva nas suas fotos os cartões de letra que você criar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum 会将你制作的歌词卡片存储到照片中。"
+          }
+        }
+      }
+    },
+    "NSSiriUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum verwendet Siri, um die gewünschten Titel abzuspielen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum uses Siri to play the songs you ask for."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum usa Siri para reproducir las canciones que pides."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum utilise Siri pour lire les morceaux que vous demandez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके बताए गाने चलाने के लिए cisum Siri का इस्तेमाल करता है।"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストした曲を再生するためにcisumはSiriを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cisum usa a Siri para tocar as músicas que você pedir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cisum 使用 Siri 播放你要听的歌曲。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

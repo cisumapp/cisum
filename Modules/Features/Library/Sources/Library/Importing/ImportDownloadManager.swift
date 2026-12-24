@@ -210,7 +210,7 @@ public actor ImportDownloadManager {
                 state: .failed,
                 destinationPlaylistID: nil,
                 lastErrorCode: "no_service",
-                lastErrorMessage: "No import service registered."
+                lastErrorMessage: String(localized: "No import service registered.")
             )
             await complete(jobID: jobID, title: ref.title, destinationPlaylistID: nil, state: .failed, matched: 0, failed: 0)
             return
@@ -270,7 +270,7 @@ public actor ImportDownloadManager {
                             title: "Unknown",
                             state: .failed,
                             errorCode: "empty",
-                            errorMessage: "Track had no identity."
+                            errorMessage: String(localized: "Track had no identity.")
                         ))
                         PerfLog.warning("ImportDownloadManager: job \(jobID) skipped empty track at \(idx)")
                     } else {
@@ -384,7 +384,7 @@ public actor ImportDownloadManager {
             title: "Unknown Track",
             importStatus: .failed,
             importErrorCode: "empty",
-            importErrorMessage: "Track had no identity."
+            importErrorMessage: String(localized: "Track had no identity.")
         )
     }
 

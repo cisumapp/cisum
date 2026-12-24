@@ -4,8 +4,8 @@ public enum RechordsSource: String, Sendable, Equatable {
 
     public var title: String {
         switch self {
-        case .cisum: "From cisum"
-        case .spotifyWrapped: "From Spotify Wrapped"
+        case .cisum: String(localized: "From cisum")
+        case .spotifyWrapped: String(localized: "From Spotify Wrapped")
         }
     }
 }

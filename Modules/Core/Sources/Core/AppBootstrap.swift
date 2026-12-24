@@ -383,12 +383,12 @@ enum AppBootstrap {
                         romanization: line.romanization
                     )
                 }
-                return LyricsContent(synced: synced, plain: result.plain, attribution: "Lyrics from \(result.source)")
+                return LyricsContent(synced: synced, plain: result.plain, attribution: String(localized: "Lyrics from \(result.source)"))
             }
             guard let videoID = youtubeVideoID(ref),
                   let plain = try? await youtube.music.getLyrics(videoId: videoID)
             else { return nil }
-            return LyricsContent(synced: [], plain: plain, attribution: "Lyrics from YouTube Music")
+            return LyricsContent(synced: [], plain: plain, attribution: String(localized: "Lyrics from YouTube Music"))
         }
 
         // The endless queue: a station mixed from YouTube Music radio and Spotify's taste-aware

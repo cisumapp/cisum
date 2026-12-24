@@ -67,14 +67,15 @@ public struct ImportProgressToastView: View {
 
     private var aggregateText: String {
         let total = max(seenJobIDs.count, facade.active.count + doneCount)
-        return "Importing \(total) playlist\(total == 1 ? "" : "s") — \(doneCount)/\(total)"
+        let title = total == 1 ? String(localized: "Importing 1 playlist") : String(localized: "Importing \(total) playlists")
+        return "\(title) — \(doneCount)/\(total)"
     }
 
     private func showSummary() {
         let total = max(seenJobIDs.count, doneCount)
         let text = failedCount == 0
-            ? "\(total) playlist\(total == 1 ? "" : "s") imported"
-            : "\(total - failedCount)/\(total) imported — \(failedCount) failed"
+            ? (total == 1 ? String(localized: "1 playlist imported") : String(localized: "\(total) playlists imported"))
+            : String(localized: "\(total - failedCount)/\(total) imported — \(failedCount) failed")
         show(text)
         seenJobIDs.removeAll()
         doneCount = 0

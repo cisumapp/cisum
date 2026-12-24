@@ -66,7 +66,7 @@ public struct PluginsView: View {
             }
         }
         .navigationTitle("Plugins")
-        .searchable(text: $query, prompt: "Search plugins")
+        .searchable(text: $query, prompt: String(localized: "Search plugins"))
         #if os(iOS)
         .environment(\.editMode, .constant(isEditing ? .active : .inactive))
         #endif

@@ -158,7 +158,7 @@ public final class AuthService {
 
         do {
             guard let currentSignUp = Clerk.shared.client?.signUp else {
-                return .failed("No active sign up found")
+                return .failed(String(localized: "No active sign up found"))
             }
             let updated = try await currentSignUp.update(
                 firstName: firstName.isEmpty ? nil : firstName,
@@ -213,7 +213,7 @@ public final class AuthService {
         isLoading = true
         defer { isLoading = false }
         do {
-            guard let pending = Clerk.shared.client?.signUp else { return .failed("The sign-up expired. Start again.") }
+            guard let pending = Clerk.shared.client?.signUp else { return .failed(String(localized: "The sign-up expired. Start again.")) }
             return try await finish(pending.verifyEmailCode(code), sendingCode: false)
         } catch {
             self.error = error
@@ -231,12 +231,12 @@ public final class AuthService {
             error = nil
             return .success
         case .missingRequirements where signUp.unverifiedFields.contains(.emailAddress):
-            guard sendingCode else { return .failed("That code didn't work. Check the email and try again.") }
+            guard sendingCode else { return .failed(String(localized: "That code didn't work. Check the email and try again.")) }
             try await signUp.sendEmailCode()
             return .needsEmailCode
         default:
             let missing = signUp.missingFields.map { "\($0)" }.joined(separator: ", ")
-            return .failed(missing.isEmpty ? "Sign-up couldn't be completed." : "Still needed: \(missing)")
+            return .failed(missing.isEmpty ? String(localized: "Sign-up couldn't be completed.") : String(localized: "Still needed: \(missing)"))
         }
     }
 

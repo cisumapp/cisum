@@ -76,9 +76,9 @@ public struct Flashback: Sendable, Equatable, Identifiable {
     /// "Last week", "3 weeks ago", "4 months ago", "1 year ago".
     public func ago(now: Date = .now, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.year, .month, .weekOfYear], from: endDay, to: now)
-        if let y = c.year, y >= 1 { return y == 1 ? "1 year ago" : "\(y) years ago" }
-        if let m = c.month, m >= 1 { return m == 1 ? "1 month ago" : "\(m) months ago" }
+        if let y = c.year, y >= 1 { return y == 1 ? String(localized: "1 year ago") : String(localized: "\(y) years ago") }
+        if let m = c.month, m >= 1 { return m == 1 ? String(localized: "1 month ago") : String(localized: "\(m) months ago") }
         let w = max(c.weekOfYear ?? 1, 1)
-        return w == 1 ? "Last week" : "\(w) weeks ago"
+        return w == 1 ? String(localized: "Last week") : String(localized: "\(w) weeks ago")
     }
 }

@@ -10,7 +10,7 @@ import SwiftUI
 
 public struct RechordsView: View {
     @State private var weights: [CGFloat]
-    let rechords = Array("Rechords")
+    let rechords = Array(String(localized: "Rechords"))
     let letterWidths: [CGFloat] = [27.5, 20, 20.5, 22, 22, 20.5, 24.4, 18.5]
 
     let duration: Double = 1

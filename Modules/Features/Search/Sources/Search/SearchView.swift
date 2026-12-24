@@ -236,7 +236,7 @@ public struct SearchView: View {
             // it, caches the stream URL, and persists the binding so the next play skips all of it.
             guard let ref = item.playableRef else {
                 throw FederatedSearchError.noPlayableStream(
-                    "This result has no playable source."
+                    String(localized: "This result has no playable source.")
                 )
             }
 
@@ -256,7 +256,7 @@ public struct SearchView: View {
             guard let ref = item.playableRef else {
                 PerfLog.error("SearchView.playProviderSDKTrack: item has no playableRef — item.id=\(item.id) title='\(item.title)'")
                 throw FederatedSearchError.noPlayableStream(
-                    "This result has no playable source."
+                    String(localized: "This result has no playable source.")
                 )
             }
 
@@ -282,7 +282,7 @@ public struct SearchView: View {
 
         guard spotifyCoordinator.sdk != nil, let importDownloadManager else {
             viewModel.actionAlertMessage =
-                "Spotify is not connected. Open Settings and sign in first."
+                String(localized: "Spotify is not connected. Open Settings and sign in first.")
             viewModel.showActionAlert = true
             return
         }
@@ -298,7 +298,7 @@ public struct SearchView: View {
             viewModel.showActionAlert = true
         }
         #else
-        viewModel.actionAlertMessage = "Spotify playlist import is unavailable on this target."
+        viewModel.actionAlertMessage = String(localized: "Spotify playlist import is unavailable on this target.")
         viewModel.showActionAlert = true
         #endif
     }
@@ -396,7 +396,7 @@ private struct RecentSearchesColumn: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Clear") { searches.forEach(onRemove) }
+                    Button(String(localized: "Clear")) { searches.forEach(onRemove) }
                         .buttonStyle(.cisumPlain)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)

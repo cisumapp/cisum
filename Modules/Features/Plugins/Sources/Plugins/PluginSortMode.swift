@@ -18,9 +18,9 @@ public enum PluginSortMode: String, CaseIterable, Codable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .manual: "By Preference"
-        case .quality: "By Quality"
-        case .speed: "By Speed"
+        case .manual: String(localized: "By Preference")
+        case .quality: String(localized: "By Quality")
+        case .speed: String(localized: "By Speed")
         }
     }
 

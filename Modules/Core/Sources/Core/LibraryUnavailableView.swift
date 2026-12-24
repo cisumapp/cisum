@@ -28,7 +28,7 @@ public struct LibraryOpenFailure: Sendable, Equatable {
     public let technicalDescription: String
 
     public init(error: any Error) {
-        self.message = "Cisum couldn't open your music library."
+        self.message = String(localized: "Cisum couldn't open your music library.")
         self.technicalDescription = error.localizedDescription
     }
 }
@@ -83,7 +83,7 @@ public struct LibraryUnavailableView: View {
                 .disabled(isRetrying)
 
                 #if os(macOS)
-                Button("Quit Cisum") {
+                Button(String(localized: "Quit Cisum")) {
                     NSApplication.shared.terminate(nil)
                 }
                 #endif
@@ -114,11 +114,11 @@ public struct LibraryUnavailableView: View {
         case .none:
             // The single most important sentence on this screen: the user must know their data was
             // not deleted and that Cisum has not modified it.
-            "Nothing on disk was changed. Your library is still there — Cisum just couldn't read it."
+            String(localized: "Nothing on disk was changed. Your library is still there — Cisum just couldn't read it.")
         case .reopened:
-            "The library opened successfully."
+            String(localized: "The library opened successfully.")
         case let .stillUnavailable(failure):
-            "It still couldn't be opened. \(failure.technicalDescription)"
+            String(localized: "It still couldn't be opened. \(failure.technicalDescription)")
         }
     }
 

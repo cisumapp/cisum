@@ -1,0 +1,638 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Next song on ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Nächster Titel in ${applicationName}",
+              "Überspringen in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Next song on ${applicationName}",
+              "Skip on ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Siguiente canción en ${applicationName}",
+              "Salta en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Morceau suivant sur ${applicationName}",
+              "Passe sur ${applicationName}"
+            ]
+          }
+        },
+        "hi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} पर अगला गाना",
+              "${applicationName} पर स्किप करो"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で次の曲",
+              "${applicationName}でスキップ"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Próxima música no ${applicationName}",
+              "Pular no ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}上播放下一首",
+              "在${applicationName}上切歌"
+            ]
+          }
+        }
+      }
+    },
+    "Pause ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} pausieren"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pause ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pausa ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mets ${applicationName} en pause"
+            ]
+          }
+        },
+        "hi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} रोको"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}を一時停止"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pausar ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "暂停${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Play ${song} on ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spiele ${song} mit ${applicationName}",
+              "Spiele ${song} in ${applicationName}",
+              "${applicationName} spiele ${song}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Play ${song} on ${applicationName}",
+              "Play ${song} in ${applicationName}",
+              "${applicationName} play ${song}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Reproduce ${song} en ${applicationName}",
+              "Pon ${song} en ${applicationName}",
+              "${applicationName} reproduce ${song}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Lance ${song} sur ${applicationName}",
+              "Joue ${song} dans ${applicationName}",
+              "${applicationName} joue ${song}"
+            ]
+          }
+        },
+        "hi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} पर ${song} चलाओ",
+              "${applicationName} में ${song} चलाओ",
+              "${applicationName} ${song} बजाओ"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で${song}を再生",
+              "${applicationName}で${song}をかけて",
+              "${applicationName} ${song}を再生"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toque ${song} no ${applicationName}",
+              "Tocar ${song} no ${applicationName}",
+              "${applicationName} toque ${song}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}上播放${song}",
+              "用${applicationName}播放${song}",
+              "${applicationName}播放${song}"
+            ]
+          }
+        }
+      }
+    },
+    "Play music on ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spiele Musik mit ${applicationName}",
+              "Spiele einen Titel mit ${applicationName}",
+              "Suche in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Play music on ${applicationName}",
+              "Play a song on ${applicationName}",
+              "Search ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pon música en ${applicationName}",
+              "Reproduce una canción en ${applicationName}",
+              "Busca en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mets de la musique sur ${applicationName}",
+              "Lance un morceau sur ${applicationName}",
+              "Cherche dans ${applicationName}"
+            ]
+          }
+        },
+        "hi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} पर संगीत चलाओ",
+              "${applicationName} पर गाना चलाओ",
+              "${applicationName} में खोजो"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で音楽を再生",
+              "${applicationName}で曲を再生",
+              "${applicationName}で検索"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toque música no ${applicationName}",
+              "Toque uma canção no ${applicationName}",
+              "Buscar no ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}上播放音乐",
+              "在${applicationName}上播放歌曲",
+              "搜索${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Play my ${playlist} playlist on ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spiele meine Playlist ${playlist} mit ${applicationName}",
+              "Spiele die Playlist ${playlist} mit ${applicationName}",
+              "Spiele Playlist ${playlist} in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Play my ${playlist} playlist on ${applicationName}",
+              "Play the ${playlist} playlist on ${applicationName}",
+              "Play playlist ${playlist} on ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Reproduce mi playlist ${playlist} en ${applicationName}",
+              "Pon la playlist ${playlist} en ${applicationName}",
+              "Reproduce la playlist ${playlist} en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Lance ma playlist ${playlist} sur ${applicationName}",
+              "Joue la playlist ${playlist} sur ${applicationName}",
+              "Lis la playlist ${playlist} sur ${applicationName}"
+            ]
+          }
+        },
+        "hi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} पर मेरी ${playlist} प्लेलिस्ट चलाओ",
+              "${applicationName} पर ${playlist} प्लेलिस्ट चलाओ",
+              "${applicationName} पर प्लेलिस्ट ${playlist} चलाओ"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で私の${playlist}プレイリストを再生",
+              "${applicationName}で${playlist}プレイリストを再生",
+              "${applicationName}でプレイリスト${playlist}を再生"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toque minha playlist ${playlist} no ${applicationName}",
+              "Toque a playlist ${playlist} no ${applicationName}",
+              "Tocar playlist ${playlist} no ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}上播放我的${playlist}歌单",
+              "在${applicationName}上播放${playlist}歌单",
+              "用${applicationName}播放歌单${playlist}"
+            ]
+          }
+        }
+      }
+    },
+    "Play my library on ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spiele meine Mediathek mit ${applicationName}",
+              "Mische meine Mediathek mit ${applicationName}",
+              "Zufallswiedergabe mit ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Play my library on ${applicationName}",
+              "Shuffle my library on ${applicationName}",
+              "Shuffle ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Reproduce mi biblioteca en ${applicationName}",
+              "Mezcla mi biblioteca en ${applicationName}",
+              "Pon ${applicationName} en aleatorio"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Lance ma bibliothèque sur ${applicationName}",
+              "Lis ma bibliothèque en aléatoire sur ${applicationName}",
+              "Mets ${applicationName} en aléatoire"
+            ]
+          }
+        },
+        "hi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} पर मेरी लाइब्रेरी चलाओ",
+              "${applicationName} पर मेरी लाइब्रेरी शफ़ल करो",
+              "${applicationName} शफ़ल करो"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でライブラリを再生",
+              "${applicationName}でライブラリをシャッフル",
+              "${applicationName}をシャッフル"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toque minha biblioteca no ${applicationName}",
+              "Embaralhe minha biblioteca no ${applicationName}",
+              "Embaralhar ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}上播放我的资料库",
+              "在${applicationName}上随机播放我的资料库",
+              "随机播放${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Previous song on ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Vorheriger Titel in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Previous song on ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Canción anterior en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Morceau précédent sur ${applicationName}"
+            ]
+          }
+        },
+        "hi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} पर पिछला गाना"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で前の曲"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Música anterior no ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}上播放上一首"
+            ]
+          }
+        }
+      }
+    },
+    "Resume ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} fortsetzen",
+              "Musik mit ${applicationName} fortsetzen"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Resume ${applicationName}",
+              "Resume music on ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Reanuda ${applicationName}",
+              "Reanuda la música en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Reprends ${applicationName}",
+              "Reprends la musique sur ${applicationName}"
+            ]
+          }
+        },
+        "hi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} फिर शुरू करो",
+              "${applicationName} पर संगीत फिर शुरू करो"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}を再開",
+              "${applicationName}で音楽を再開"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Retomar ${applicationName}",
+              "Retome a música no ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "继续播放${applicationName}",
+              "在${applicationName}上继续播放音乐"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

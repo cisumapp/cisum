@@ -117,7 +117,7 @@ public struct DiscPlayer: View {
     @ViewBuilder
     private func stage(in size: CGSize) -> some View {
         if player.queue.isEmpty {
-            Text("Nothing in the queue")
+            Text(String(localized: "Nothing in the queue"))
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(.white.opacity(0.6))
         } else {
@@ -214,13 +214,13 @@ public struct DiscPlayer: View {
 
     private var credits: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(player.currentTitle.isEmpty ? "Not Playing" : player.currentTitle)
+            Text(player.currentTitle.isEmpty ? String(localized: "Not Playing") : player.currentTitle)
                 .font(.system(size: 32, weight: .regular, design: .serif))
                 .lineLimit(2)
                 .padding(.bottom, 10)
             creditRow("Artist", player.currentArtist)
-            creditRow("Length", PanelProgress.time(player.duration))
-            creditRow("Up next", upNext)
+            creditRow(String(localized: "Length"), PanelProgress.time(player.duration))
+            creditRow(String(localized: "Up next"), upNext)
         }
         .frame(width: 280, alignment: .leading)
         .animation(.easeOut(duration: 0.25), value: player.currentTitle)
@@ -257,7 +257,7 @@ public struct DiscPlayer: View {
         }
         .buttonStyle(PressScaleButtonStyle())
         .help("Close (Esc)")
-        .accessibilityLabel("Close player")
+        .accessibilityLabel(String(localized: "Close player"))
     }
 
     private var transport: some View {
@@ -265,21 +265,21 @@ public struct DiscPlayer: View {
             PanelProgress()
                 .frame(width: 360)
             HStack(spacing: 26) {
-                control("shuffle", size: 14, help: "Shuffle", isOn: player.playbackMode == .shuffle) {
+                control("shuffle", size: 14, help: String(localized: "Shuffle"), isOn: player.playbackMode == .shuffle) {
                     player.cyclePlaybackMode()
                 }
-                control("backward.fill", size: 19, help: "Previous") { step(-1) }
+                control("backward.fill", size: 19, help: String(localized: "Previous")) { step(-1) }
                     .disabled(!player.canSkipBackward)
-                control(player.isPlaying ? "pause.fill" : "play.fill", size: 28, help: player.isPlaying ? "Pause" : "Play") {
+                control(player.isPlaying ? "pause.fill" : "play.fill", size: 28, help: player.isPlaying ? String(localized: "Pause") : String(localized: "Play")) {
                     player.togglePlayPause()
                 }
                 .contentTransition(.symbolEffect(.replace))
-                control("forward.fill", size: 19, help: "Next") { step(1) }
+                control("forward.fill", size: 19, help: String(localized: "Next")) { step(1) }
                     .disabled(!player.canSkipForward)
                 control(
                     player.playbackMode == .repeatOne ? "repeat.1" : "repeat",
                     size: 14,
-                    help: "Repeat",
+                    help: String(localized: "Repeat"),
                     isOn: player.playbackMode == .repeatAll || player.playbackMode == .repeatOne
                 ) { player.cyclePlaybackMode() }
             }

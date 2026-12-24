@@ -160,7 +160,7 @@ struct SearchResultsList: View {
         }
 
         if !artists.isEmpty {
-            section("Artists", filter: .artists) {
+            section(String(localized: "Artists"), filter: .artists) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 26) {
                         ForEach(artists) { item in
@@ -180,7 +180,7 @@ struct SearchResultsList: View {
         #endif
         let previewSongs = Array(songs.filter { song in !(artist != nil && cardSongs.contains { $0.id == song.id }) }.prefix(previewLimit))
         if !previewSongs.isEmpty {
-            section("Songs", filter: .songs) {
+            section(String(localized: "Songs"), filter: .songs) {
                 #if os(macOS)
                 songGrid(previewSongs.map(SearchSong.result))
                 #else
@@ -190,13 +190,13 @@ struct SearchResultsList: View {
         }
 
         if !libraryMatches.isEmpty {
-            section("In Your Library", filter: .library) {
+            section(String(localized: "In Your Library"), filter: .library) {
                 songRows(Array(libraryMatches.prefix(4)).map(SearchSong.library))
             }
         }
 
         if !playlists.isEmpty {
-            section("Playlists", filter: .playlists) {
+            section(String(localized: "Playlists"), filter: .playlists) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 26) {
                         ForEach(playlists) { playlistCard($0) }
@@ -261,8 +261,8 @@ struct SearchResultsList: View {
                     .buttonStyle(.cisumPlain)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
-                        roundButton("shuffle", help: "Shuffle") { songs.randomElement().map(onRowSelection) }
-                        roundButton("play.fill", help: "Play", isProminent: true) { songs.first.map(onRowSelection) }
+                        roundButton("shuffle", help: String(localized: "Shuffle")) { songs.randomElement().map(onRowSelection) }
+                        roundButton("play.fill", help: String(localized: "Play"), isProminent: true) { songs.first.map(onRowSelection) }
                     }
                 }
                 .padding(24)
@@ -331,7 +331,7 @@ struct SearchResultsList: View {
     }
 
     private var filterChips: some View {
-        CisumGlassSegmented(selection: $filter, options: availableFilters) { $0.rawValue }
+        CisumGlassSegmented(selection: $filter, options: availableFilters) { $0.label }
         .padding(.horizontal, ResponsiveLayout.pageMargin(20))
         .padding(.vertical, 8)
     }
@@ -418,6 +418,16 @@ enum SearchFilter: String, CaseIterable {
     case artists = "Artists"
     case songs = "Songs"
     case playlists = "Playlists"
+
+    var label: String {
+        switch self {
+        case .all: String(localized: "All Results")
+        case .library: String(localized: "Library")
+        case .artists: String(localized: "Artists")
+        case .songs: String(localized: "Songs")
+        case .playlists: String(localized: "Playlists")
+        }
+    }
 }
 
 /// A song row's source: a search result, or one of the user's own Library songs.

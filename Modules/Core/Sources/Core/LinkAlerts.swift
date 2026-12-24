@@ -42,17 +42,17 @@ struct LinkAlerts: ViewModifier {
     private func sharedPlaylistMessage(_ playlist: SharedPlaylist) -> String {
         switch playlist {
         case let .embedded(_, author, sharedBy, tracks):
-            var parts = ["\(tracks.count) \(tracks.count == 1 ? "song" : "songs")"]
+            var parts = [tracks.count == 1 ? String(localized: "1 song") : String(localized: "\(tracks.count) songs")]
             if let sharedBy, !sharedBy.isEmpty {
-                parts.append("shared by \(sharedBy)")
+                parts.append(String(localized: "shared by \(sharedBy)"))
             } else if let author, !author.isEmpty {
-                parts.append("by \(author)")
+                parts.append(String(localized: "by \(author)"))
             }
             return parts.joined(separator: " · ")
         case .imported:
-            return "Imported playlist"
+            return String(localized: "Imported playlist")
         case .shortened:
-            return "Shared playlist"
+            return String(localized: "Shared playlist")
         }
     }
 }

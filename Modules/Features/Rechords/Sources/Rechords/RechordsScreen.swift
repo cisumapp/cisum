@@ -68,7 +68,7 @@ public struct RechordsScreen: View {
         .onChange(of: importSpotify) { _, on in if !on { removeImported(service: "spotify") } }
         .onChange(of: showWrapped) { _, on in
             if on {
-                wrappedStatus = "Loading Wrapped…"
+                wrappedStatus = String(localized: "Loading Wrapped…")
                 Task { await HistoryBackfill.loadWrapped?() }
             } else { wrappedCache = Data(); wrappedStatus = "" }
         }
@@ -111,19 +111,19 @@ private struct RecapContent: View {
         } else {
             VStack(spacing: 20) {
                 HStack(spacing: 10) {
-                    Stat(value: minutes(recap.totalMinutes), label: "listened")
-                    if recap.totalPlays > 0 { Stat(value: "\(recap.totalPlays)", label: "plays") }
-                    if recap.distinctArtists > 0 { Stat(value: "\(recap.distinctArtists)", label: "artists") }
+                    Stat(value: minutes(recap.totalMinutes), label: String(localized: "listened"))
+                    if recap.totalPlays > 0 { Stat(value: "\(recap.totalPlays)", label: String(localized: "plays")) }
+                    if recap.distinctArtists > 0 { Stat(value: "\(recap.distinctArtists)", label: String(localized: "artists")) }
                 }
                 if let day = recap.busiestDay {
                     Text("Busiest day: \(day.date.formatted(.dateTime.month().day())) (\(day.plays) plays) · Longest streak: \(recap.longestStreakDays) days")
                         .font(.caption)
                         .foregroundStyle(RechordsPalette.textSecondary)
                 }
-                RankedList(title: "Top genres", rows: recap.topGenres) { "\($0.plays) plays" }
-                RankedList(title: "Top artists", rows: recap.topArtists) { "\(minutes($0.minutes))" }
-                RankedList(title: "Top tracks", rows: recap.topTracks) { "\($0.plays) plays" }
-                RankedList(title: "Top albums", rows: recap.topAlbums) { "\(minutes($0.minutes))" }
+                RankedList(title: String(localized: "Top genres"), rows: recap.topGenres) { $0.plays == 1 ? String(localized: "1 play") : String(localized: "\($0.plays) plays") }
+                RankedList(title: String(localized: "Top artists"), rows: recap.topArtists) { "\(minutes($0.minutes))" }
+                RankedList(title: String(localized: "Top tracks"), rows: recap.topTracks) { $0.plays == 1 ? String(localized: "1 play") : String(localized: "\($0.plays) plays") }
+                RankedList(title: String(localized: "Top albums"), rows: recap.topAlbums) { "\(minutes($0.minutes))" }
             }
         }
     }

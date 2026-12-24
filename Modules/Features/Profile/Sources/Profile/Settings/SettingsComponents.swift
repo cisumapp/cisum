@@ -114,11 +114,11 @@ struct TransitionControls: View {
         }
         if playback.transitionMode != .off {
             SliderRow(
-                playback.transitionMode == .autoMix ? "Length (about)" : "Crossfade",
+                playback.transitionMode == .autoMix ? "Length (about)" : String(localized: "Crossfade"),
                 value: $playback.crossfadeSeconds,
                 range: 0 ... 12,
                 step: 1
-            ) { $0 == 0 ? "None" : "\(Int($0)) s" }
+            ) { $0 == 0 ? String(localized: "None") : "\(Int($0)) s" }
         }
     }
 }
@@ -136,7 +136,7 @@ struct HeadGestureControls: View {
             Picker("Shake", selection: $playback.shakeAction) {
                 ForEach(HeadGestureAction.allCases) { Text($0.title).tag($0) }
             }
-            SliderRow("Sensitivity", value: $playback.headGestureSensitivity, range: 50 ... 200, step: 10) {
+            SliderRow(String(localized: "Sensitivity"), value: $playback.headGestureSensitivity, range: 50 ... 200, step: 10) {
                 "\(Int($0))%"
             }
         }
@@ -164,8 +164,8 @@ struct NetworkRows: View {
     var body: some View {
         LabeledContent("Profile", value: monitor.profileName)
         LabeledContent("Interface", value: monitor.interface.rawValue)
-        LabeledContent("Expensive", value: monitor.isExpensive ? "Yes" : "No")
-        LabeledContent("Constrained", value: monitor.isConstrained ? "Yes" : "No")
+        LabeledContent("Expensive", value: monitor.isExpensive ? String(localized: "Yes") : "No")
+        LabeledContent("Constrained", value: monitor.isConstrained ? String(localized: "Yes") : "No")
     }
 }
 

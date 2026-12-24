@@ -22,7 +22,7 @@ public extension View {
             searchable(
                 text: text,
                 placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Search music"
+                prompt: String(localized: "Search music")
             ) {
                 ForEach(suggestions, id: \.self) { suggestion in
                     Button {

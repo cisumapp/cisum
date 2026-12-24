@@ -30,10 +30,10 @@ public struct DiscoverView: View {
     public var body: some View {
         #if os(iOS)
         NavigationBarView(
-            title: "Discover",
+            title: String(localized: "Discover"),
             scrollOffset: $scrollOffset,
             customActions: [
-                ProfileMenuCustomAction(title: "Change Region") {
+                ProfileMenuCustomAction(title: String(localized: "Change Region")) {
                     showRegionPicker = true
                 },
             ]
@@ -142,7 +142,7 @@ public struct DiscoverView: View {
             if !songs.isEmpty {
                 loadedSections.append(
                     .init(
-                        id: "songs", title: "Top Songs", subtitle: "YouTube Music",
+                        id: "songs", title: String(localized: "Top Songs"), subtitle: "YouTube Music",
                         items: Array(songs.prefix(10))
                     )
                 )
@@ -157,7 +157,7 @@ public struct DiscoverView: View {
             if !videos.isEmpty {
                 loadedSections.append(
                     .init(
-                        id: "videos", title: "Top Videos", subtitle: "YouTube",
+                        id: "videos", title: String(localized: "Top Videos"), subtitle: "YouTube",
                         items: Array(videos.prefix(10))
                     )
                 )
@@ -172,7 +172,7 @@ public struct DiscoverView: View {
             if !artists.isEmpty {
                 loadedSections.append(
                     .init(
-                        id: "artists", title: "Top Artists", subtitle: "YouTube Music",
+                        id: "artists", title: String(localized: "Top Artists"), subtitle: "YouTube Music",
                         items: Array(artists.prefix(10))
                     )
                 )
@@ -187,7 +187,7 @@ public struct DiscoverView: View {
             if !trending.isEmpty {
                 loadedSections.append(
                     .init(
-                        id: "trending", title: "Trending", subtitle: "YouTube",
+                        id: "trending", title: String(localized: "Trending"), subtitle: "YouTube",
                         items: Array(trending.prefix(10))
                     )
                 )
@@ -202,7 +202,7 @@ public struct DiscoverView: View {
         }
         sections = loadedSections
         if loadedSections.isEmpty {
-            errorMessage = lastError?.localizedDescription ?? "No chart data was returned."
+            errorMessage = lastError?.localizedDescription ?? String(localized: "No chart data was returned.")
         } else {
             DiscoverCache(sections: loadedSections, timestamp: Date()).save()
         }
@@ -250,13 +250,13 @@ private struct RegionPicker: View {
     @Environment(\.dismiss) private var dismiss
 
     private let countries: [(code: String, name: String)] = YouTubeChartsClient.supportedCountryCodes
-        .map { ($0, $0 == "ZZ" ? "Global" : (Locale.current.localizedString(forRegionCode: $0) ?? $0)) }
+        .map { ($0, $0 == "ZZ" ? String(localized: "Global") : (Locale.current.localizedString(forRegionCode: $0) ?? $0)) }
         .sorted { $0.code == "ZZ" || ($1.code != "ZZ" && $0.name < $1.name) }
 
     var body: some View {
         NavigationStack {
             List {
-                row(code: "", name: "Automatic", detail: Locale.current.localizedString(forRegionCode: resolvedMusicRegionCode()))
+                row(code: "", name: String(localized: "Automatic"), detail: Locale.current.localizedString(forRegionCode: resolvedMusicRegionCode()))
                 ForEach(countries, id: \.code) { row(code: $0.code, name: $0.name, detail: nil) }
             }
             .navigationTitle("Region")

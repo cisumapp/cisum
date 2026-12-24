@@ -52,13 +52,13 @@ extension cisumModule {
         case .spotifyLogin:
             #if canImport(SpotifySDK)
             LoginWindowController.shared.show(
-                route, title: "Sign in to Spotify", size: NSSize(width: 520, height: 720),
+                route, title: String(localized: "Sign in to Spotify"), size: NSSize(width: 520, height: 720),
                 content: applyEnvironment(to: spotifyLoginView)
             )
             #endif
         case .youtubeLogin:
             LoginWindowController.shared.show(
-                route, title: "Sign in to YouTube", size: NSSize(width: 460, height: 520),
+                route, title: String(localized: "Sign in to YouTube"), size: NSSize(width: 460, height: 520),
                 content: applyEnvironment(to: youtubeLoginView)
             )
         default:

@@ -37,11 +37,11 @@ public struct LibraryView: View {
     public var body: some View {
         #if os(iOS)
         NavigationBarView(
-            title: "Library",
+            title: String(localized: "Library"),
             scrollOffset: $scrollOffset,
             customActions: [
-                ProfileMenuCustomAction(title: "New Playlist") { isPresentingNewPlaylist = true },
-                ProfileMenuCustomAction(title: "Import Playlist") { isPresentingImport = true },
+                ProfileMenuCustomAction(title: String(localized: "New Playlist")) { isPresentingNewPlaylist = true },
+                ProfileMenuCustomAction(title: String(localized: "Import Playlist")) { isPresentingImport = true },
             ]
         ) {
             content
@@ -132,19 +132,19 @@ public struct LibraryView: View {
     private var categories: some View {
         VStack(spacing: 0) {
             if !playlists.isEmpty {
-                categoryRow("Playlists", "music.note.list", playlists.count, .libraryPlaylists)
+                categoryRow(String(localized: "Playlists"), "music.note.list", playlists.count, .libraryPlaylists)
             }
             if !index.songs.isEmpty {
-                categoryRow("Songs", "music.note", index.songs.count, .librarySongs)
+                categoryRow(String(localized: "Songs"), "music.note", index.songs.count, .librarySongs)
             }
             if !index.albums.isEmpty {
-                categoryRow("Albums", "square.stack", index.albums.count, .libraryAlbums)
+                categoryRow(String(localized: "Albums"), "square.stack", index.albums.count, .libraryAlbums)
             }
             if !followedArtists.isEmpty {
-                categoryRow("Artists", "music.mic", followedArtists.count, .libraryArtists)
+                categoryRow(String(localized: "Artists"), "music.mic", followedArtists.count, .libraryArtists)
             }
             if let savedPlaylist {
-                categoryRow("Saved", "star", savedPlaylist.itemCount, .playlist(id: savedPlaylist.playlistID))
+                categoryRow(String(localized: "Saved"), "star", savedPlaylist.itemCount, .playlist(id: savedPlaylist.playlistID))
             }
         }
     }
@@ -162,14 +162,14 @@ public struct LibraryView: View {
 
     private var recentlyAddedGrid: some View {
         VStack(alignment: .leading, spacing: 12) {
-            MediaSectionHeader("Recently Added")
+            MediaSectionHeader(String(localized: "Recently Added"))
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 26, alignment: .top)], spacing: 30) {
                 ForEach(recentlyAdded, id: \.playlistID) { playlist in
                     MediaTile(
                         url: playlist.artworkURLString.flatMap(URL.init(string:)),
                         title: playlist.title,
-                        subtitle: playlist.sourceProvider?.libraryName ?? "Playlist"
+                        subtitle: playlist.sourceProvider?.libraryName ?? String(localized: "Playlist")
                     ) {
                         router.navigate(to: .playlist(id: playlist.playlistID))
                     }
@@ -227,7 +227,7 @@ public struct LibraryView: View {
         defer { isSyncingLikedSongs = false }
         let likedSongs = ImportablePlaylistRef(id: SpotifyImportService.likedSongsPlaylistID, title: "Liked Songs")
         guard let playlistID = await importDownloadManager.importAndWait(provider: .spotify, playlistRef: likedSongs) else {
-            errorMessage = "Couldn't import your Spotify Liked Songs. Check that Spotify is connected."
+            errorMessage = String(localized: "Couldn't import your Spotify Liked Songs. Check that Spotify is connected.")
             return
         }
         router.navigate(to: .playlist(id: playlistID))

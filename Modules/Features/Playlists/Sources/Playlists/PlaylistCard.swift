@@ -365,14 +365,17 @@ struct PlaylistTrackListView: View {
     }
 
     private static func summary(of recipe: MixRecipe?) -> String {
-        guard let recipe else { return "Mix · decided when it plays" }
+        guard let recipe else { return String(localized: "Mix · decided when it plays") }
         let style = switch recipe.style {
-        case .beatBlend: "Beat match"
-        case .filterSweep: "Rise"
-        case .equalPower: "Fade"
-        case .gapless: "Gapless"
+        case .beatBlend: String(localized: "Beat match")
+        case .filterSweep: String(localized: "Rise")
+        case .equalPower: String(localized: "Fade")
+        case .gapless: String(localized: "Gapless")
         }
-        return "Mix · \(style) \(String(format: "%.0f", recipe.overlap)) s\(recipe.origin == .edited ? " · edited" : "")"
+        let seconds = String(format: "%.0f", recipe.overlap)
+        return recipe.origin == .edited
+            ? String(localized: "Mix · \(style) \(seconds) s · edited")
+            : String(localized: "Mix · \(style) \(seconds) s")
     }
 
     private func refreshMixBook() async {
@@ -419,7 +422,7 @@ struct PlaylistTrackListView: View {
     private var playlistHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("\(tracks.count) \(tracks.count == 1 ? "song" : "songs")")
+                Text(tracks.count == 1 ? String(localized: "1 song") : String(localized: "\(tracks.count) songs"))
                     .font(.subheadline.weight(.medium))
                     .legibleForeground(.secondary)
 
@@ -559,18 +562,20 @@ struct PlaylistTrackListView: View {
         let analyses = tracks.map { track in track.playableRef(preferring: preferredSourceIDs).flatMap { library.analysis(for: $0) } }
         let known = analyses.compactMap { $0 }.count
         guard known >= 2 else {
-            smartNote = "Play the playlist once so the songs get analysed, then try again."
+            smartNote = String(localized: "Play the playlist once so the songs get analysed, then try again.")
             return
         }
         let order = SmartOrder.order(analyses)
         guard order != Array(tracks.indices) else {
-            smartNote = "Already in the best order I can find (\(known) of \(tracks.count) songs analysed)."
+            smartNote = String(localized: "Already in the best order I can find (\(known) of \(tracks.count) songs analysed).")
             return
         }
         let before = tracks.map(\.sourceTrackFingerprint), after = order.map { tracks[$0].sourceTrackFingerprint }
         let id = playlist.playlistID
         orderBeforeSmart = before
-        smartNote = "Reordered by tempo and key. \(known) of \(tracks.count) songs analysed\(known < tracks.count ? "; play the playlist to include the rest." : ".")"
+        smartNote = known < tracks.count
+            ? String(localized: "Reordered by tempo and key. \(known) of \(tracks.count) songs analysed; play the playlist to include the rest.")
+            : String(localized: "Reordered by tempo and key. \(known) of \(tracks.count) songs analysed.")
         Task { await store.reorder(playlistID: id, fingerprints: after) }
     }
 
@@ -819,8 +824,8 @@ extension PlaylistTrackListView {
     private var summary: String {
         let count = tracks.count
         let minutes = Int(tracks.compactMap(\.durationSeconds).reduce(0, +) / 60)
-        let songs = "\(count) \(count == 1 ? "Song" : "Songs")"
-        return minutes > 0 ? "\(songs), \(minutes) minutes" : songs
+        let songs = count == 1 ? String(localized: "1 song") : String(localized: "\(count) songs")
+        return minutes > 0 ? String(localized: "\(songs), \(minutes) minutes") : songs
     }
 
     var macDetail: some View {
@@ -885,7 +890,7 @@ extension PlaylistTrackListView {
     private var macActions: some View {
         HStack(spacing: 10) {
             HStack(spacing: 0) {
-                macPill("play.fill", label: "Play") { Task { await playPlaylist(startingAt: 0) } }
+                macPill("play.fill", label: String(localized: "Play")) { Task { await playPlaylist(startingAt: 0) } }
                 Divider().frame(height: 14).overlay(Color.white.opacity(0.25))
                 macPill("shuffle", label: nil) { Task { await playShuffled() } }
             }
@@ -926,7 +931,7 @@ extension PlaylistTrackListView {
 
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12))
-                TextField("Search Playlist", text: $filterText)
+                TextField(String(localized: "Search Playlist"), text: $filterText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
             }
@@ -963,10 +968,10 @@ extension PlaylistTrackListView {
     private var macTable: some View {
         VStack(spacing: 0) {
             HStack(spacing: 16) {
-                Text("Song Name").frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 46)
-                Text("Time").frame(width: Self.timeWidth, alignment: .leading)
+                Text(String(localized: "Song Name")).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 46)
+                Text(String(localized: "Time")).frame(width: Self.timeWidth, alignment: .leading)
                 Text("Artist").frame(width: Self.artistWidth, alignment: .leading)
-                Text("Album").frame(width: Self.albumWidth, alignment: .leading)
+                Text(String(localized: "Album")).frame(width: Self.albumWidth, alignment: .leading)
                 Color.clear.frame(width: 64)
             }
             .font(.system(size: 12, weight: .medium))
@@ -976,7 +981,7 @@ extension PlaylistTrackListView {
             Divider()
 
             if visibleTracks.isEmpty {
-                Text(tracks.isEmpty ? "No tracks found" : "No matches")
+                Text(tracks.isEmpty ? "No tracks found" : String(localized: "No matches"))
                     .foregroundStyle(.secondary)
                     .padding(.top, 24)
             }

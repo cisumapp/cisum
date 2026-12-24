@@ -13,10 +13,10 @@ public extension TabItem {
     /// iOS tab bar can never drift apart.
     var title: String {
         switch self {
-        case .home: "Home"
-        case .discover: "Discover"
-        case .library: "Library"
-        case .search: "Search"
+        case .home: String(localized: "Home")
+        case .discover: String(localized: "Discover")
+        case .library: String(localized: "Library")
+        case .search: String(localized: "Search")
         }
     }
 

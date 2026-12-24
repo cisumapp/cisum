@@ -19,7 +19,7 @@ public enum OverlaySearchScope: Hashable, Identifiable, Sendable {
     public var title: String {
         switch self {
         case .global:
-            "Global"
+            String(localized: "Global")
         case let .playlist(_, title):
             title
         }
@@ -37,7 +37,7 @@ public enum OverlaySearchScope: Hashable, Identifiable, Sendable {
     public var prompt: String {
         switch self {
         case .global:
-            "Search songs, artists, and videos"
+            String(localized: "Search songs, artists, and videos")
         case let .playlist(_, title):
             "Search in \(title)"
         }

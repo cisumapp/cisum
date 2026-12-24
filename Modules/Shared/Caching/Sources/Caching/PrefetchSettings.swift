@@ -13,9 +13,9 @@ public enum PrefetchModeOverride: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .auto: "Auto"
-        case .metadataOnly: "Metadata Only"
-        case .aggressiveWarmup: "Aggressive Warmup"
+        case .auto: String(localized: "Auto")
+        case .metadataOnly: String(localized: "Metadata Only")
+        case .aggressiveWarmup: String(localized: "Aggressive Warmup")
         }
     }
 }

@@ -69,7 +69,7 @@ public actor SpotifyKeychainTokenStore: SpotifyTokenStore {
         public var errorDescription: String? {
             switch self {
             case .invalidData:
-                "Unable to decode Spotify session tokens from secure storage."
+                String(localized: "Unable to decode Spotify session tokens from secure storage.")
             }
         }
     }
@@ -242,22 +242,22 @@ public final class SpotifySessionCoordinator {
 
     public var sessionStatusLabel: String {
         if session?.tokens?.isAnonymous == true {
-            return "Anonymous"
+            return String(localized: "Anonymous")
         }
 
         if accountProfile != nil {
-            return "Connected"
+            return String(localized: "Connected")
         }
 
         if isAuthenticated {
-            return "Connected"
+            return String(localized: "Connected")
         }
 
         if isRestoringSession {
-            return "Restoring"
+            return String(localized: "Restoring")
         }
 
-        return "Not Connected"
+        return String(localized: "Not Connected")
     }
 
     public var accountDescriptor: String {
@@ -266,14 +266,14 @@ public final class SpotifySessionCoordinator {
         }
 
         guard let tokens = session?.tokens else {
-            return "No active Spotify session."
+            return String(localized: "No active Spotify session.")
         }
 
         if tokens.isAnonymous {
-            return "Anonymous guest session"
+            return String(localized: "Anonymous guest session")
         }
 
-        return "Personal account connected"
+        return String(localized: "Personal account connected")
     }
 
     public func restoreSessionIfNeeded() async {
@@ -522,7 +522,7 @@ public final class SpotifySessionCoordinator {
     public static let shared = SpotifySessionCoordinator()
 
     public private(set) var isAuthenticated: Bool = false
-    public private(set) var sessionStatusLabel: String = "Unavailable"
+    public private(set) var sessionStatusLabel: String = String(localized: "Unavailable")
     public private(set) var accountDescriptor: String =
         "SpotifySDK is not linked to this target."
     public private(set) var accountProfile: Any?

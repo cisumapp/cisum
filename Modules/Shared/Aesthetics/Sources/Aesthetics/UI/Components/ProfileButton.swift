@@ -257,7 +257,7 @@ public struct ProfileButton: View {
                 Button {
                     choose(.settings)
                 } label: {
-                    menuRow("Settings")
+                    menuRow(String(localized: "Settings"))
                 }
                 .buttonStyle(.cisumPlain)
 
@@ -271,7 +271,7 @@ public struct ProfileButton: View {
                 Button {
                     openSupport()
                 } label: {
-                    menuRow("Support")
+                    menuRow(String(localized: "Support"))
                 }
                 .buttonStyle(.cisumPlain)
 

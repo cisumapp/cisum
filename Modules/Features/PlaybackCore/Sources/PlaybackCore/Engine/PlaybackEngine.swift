@@ -884,8 +884,8 @@ public enum PlaybackError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .unknown: "Playback failed for an unknown reason."
-        case .rangeRefused: "The server stopped serving this stream part-way through."
+        case .unknown: String(localized: "Playback failed for an unknown reason.")
+        case .rangeRefused: String(localized: "The server stopped serving this stream part-way through.")
         }
     }
 }

@@ -85,19 +85,19 @@ public struct RootView: View {
                     )),
                     zoomedPlayerContent: cisum.applyEnvironment(to: cisum.zoomedPlayer())
                 ) {
-                    Tab("Home", systemImage: "house.fill", value: TabItem.home) {
+                    Tab(String(localized: "Home"), systemImage: "house.fill", value: TabItem.home) {
                         cisum.applyEnvironment(to: tabRoot(for: .home) {
                             cisum.homeView
                         })
                     }
 
-                    Tab("Discover", systemImage: "globe", value: TabItem.discover) {
+                    Tab(String(localized: "Discover"), systemImage: "globe", value: TabItem.discover) {
                         cisum.applyEnvironment(to: tabRoot(for: .discover) {
                             cisum.discoverView
                         })
                     }
 
-                    Tab("Library", systemImage: "music.note.list", value: TabItem.library) {
+                    Tab(String(localized: "Library"), systemImage: "music.note.list", value: TabItem.library) {
                         cisum.applyEnvironment(to: tabRoot(for: .library) {
                             cisum.libraryView
                         })
@@ -141,19 +141,19 @@ public struct RootView: View {
                     )),
                     zoomedPlayerContent: cisum.applyEnvironment(to: cisum.zoomedPlayer())
                 ) {
-                    Tab("Home", systemImage: "house.fill", value: TabItem.home) {
+                    Tab(String(localized: "Home"), systemImage: "house.fill", value: TabItem.home) {
                         cisum.applyEnvironment(to: tabRoot(for: .home) {
                             cisum.homeView
                         })
                     }
 
-                    Tab("Discover", systemImage: "globe", value: TabItem.discover) {
+                    Tab(String(localized: "Discover"), systemImage: "globe", value: TabItem.discover) {
                         cisum.applyEnvironment(to: tabRoot(for: .discover) {
                             cisum.discoverView
                         })
                     }
 
-                    Tab("Library", systemImage: "music.note.list", value: TabItem.library) {
+                    Tab(String(localized: "Library"), systemImage: "music.note.list", value: TabItem.library) {
                         cisum.applyEnvironment(to: tabRoot(for: .library) {
                             cisum.libraryView
                         })
@@ -615,7 +615,7 @@ public struct RootView: View {
             }
             .foregroundStyle(Color.white.opacity(navigationPillShowsBack ? 0.85 : 0.45))
             .disabled(!navigationPillShowsBack)
-            .help("Back")
+            .help(String(localized: "Back"))
 
             Rectangle()
                 .fill(Color.cisumChromeSubtle)
@@ -1039,7 +1039,7 @@ private struct SidebarToggle: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.cisumPlain)
-        .help(navigationState.isSidebarCollapsed ? "Show Sidebar" : "Hide Sidebar")
+        .help(navigationState.isSidebarCollapsed ? String(localized: "Show Sidebar") : String(localized: "Hide Sidebar"))
     }
 }
 

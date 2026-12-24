@@ -100,8 +100,8 @@ public struct DetailActionButton: View {
 
     private static func name(for symbol: String) -> String {
         switch symbol {
-        case "shuffle": "Shuffle"
-        case "play.fill": "Play"
+        case "shuffle": String(localized: "Shuffle")
+        case "play.fill": String(localized: "Play")
         default: symbol
         }
     }
@@ -119,8 +119,8 @@ public struct DetailPlayShuffleRow: View {
 
     public var body: some View {
         HStack(spacing: 12) {
-            DetailActionButton("play.fill", label: "Play", expands: true, action: play)
-            DetailActionButton("shuffle", label: "Shuffle", expands: true, action: shuffle)
+            DetailActionButton("play.fill", label: String(localized: "Play"), expands: true, action: play)
+            DetailActionButton("shuffle", label: String(localized: "Shuffle"), expands: true, action: shuffle)
         }
     }
 }

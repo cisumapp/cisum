@@ -116,7 +116,10 @@ private struct LyricStory: View {
 struct LyricCardSheet: View {
     let content: LyricCardContent
 
-    private enum Format: String, CaseIterable { case story = "Story", card = "Card" }
+    private enum Format: CaseIterable {
+        case story, card
+        var label: String { self == .story ? String(localized: "Story") : String(localized: "Card") }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var format = Format.story
@@ -129,7 +132,7 @@ struct LyricCardSheet: View {
         ScrollView {
             VStack(spacing: 20) {
                 Picker("Format", selection: $format) {
-                    ForEach(Format.allCases, id: \.self) { Text($0.rawValue) }
+                    ForEach(Format.allCases, id: \.self) { Text($0.label) }
                 }
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 220)

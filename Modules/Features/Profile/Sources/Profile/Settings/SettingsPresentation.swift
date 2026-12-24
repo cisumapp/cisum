@@ -187,7 +187,7 @@ private struct SettingsStackLayout: View {
             SettingsPageView(group: group, context: context)
         }
         #if os(iOS)
-        .searchable(text: context.searchText, prompt: "Search Settings")
+        .searchable(text: context.searchText, prompt: String(localized: "Search Settings"))
         #endif
     }
 }
@@ -252,7 +252,7 @@ private struct SettingsSidebarLayout: View {
                 }
             }
             .listStyle(.sidebar)
-            .searchable(text: context.searchText, placement: .sidebar, prompt: "Search")
+            .searchable(text: context.searchText, placement: .sidebar, prompt: String(localized: "Search"))
             .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 260)
         } detail: {
             NavigationStack(path: context.navigationPath) {

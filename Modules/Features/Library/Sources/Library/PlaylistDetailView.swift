@@ -38,7 +38,7 @@ public struct PlaylistDetailView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
-                        Text("\(items.count) tracks")
+                        Text(items.count == 1 ? String(localized: "1 track") : String(localized: "\(items.count) tracks"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

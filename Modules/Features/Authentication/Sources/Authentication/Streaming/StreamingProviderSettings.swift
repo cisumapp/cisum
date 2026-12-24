@@ -63,7 +63,7 @@ public final class StreamingProviderSettings {
     }
 
     public var spotifyModeLabel: String {
-        hasSpotifyCredentials ? "Official" : "Anonymous Fallback"
+        hasSpotifyCredentials ? String(localized: "Official") : String(localized: "Anonymous Fallback")
     }
 
     public init(defaults: UserDefaults = .standard) {

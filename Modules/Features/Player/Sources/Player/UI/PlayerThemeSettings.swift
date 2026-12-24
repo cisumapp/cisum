@@ -16,8 +16,8 @@ public enum LockScreenStyle: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .vinyl: "Vinyl"
-        case .breathing: "Breathing Cover"
+        case .vinyl: String(localized: "Vinyl")
+        case .breathing: String(localized: "Breathing Cover")
         }
     }
 }

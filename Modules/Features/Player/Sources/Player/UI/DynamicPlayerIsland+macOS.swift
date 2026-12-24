@@ -172,7 +172,7 @@ fileprivate extension DynamicPlayerIsland {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .stroke(Color.cisumChromeBorder, lineWidth: 1)
             }
-            .matchedGeometryEffect(id: "Artwork", in: namespace)
+            .matchedGeometryEffect(id: String(localized: "Artwork"), in: namespace)
     }
 
     func songInfo(
@@ -249,12 +249,12 @@ fileprivate extension DynamicPlayerIsland {
 
     var nowPlayingTitle: String {
         let cleaned = playerViewModel.currentTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? "Not Playing" : cleaned
+        return cleaned.isEmpty ? String(localized: "Not Playing") : cleaned
     }
 
     var nowPlayingArtist: String {
         let cleaned = playerViewModel.currentArtist.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? "Unknown Artist" : cleaned
+        return cleaned.isEmpty ? String(localized: "Unknown Artist") : cleaned
     }
 
     var displayLyrics: [String] {
@@ -279,11 +279,11 @@ fileprivate extension DynamicPlayerIsland {
 
         switch playerViewModel.lyricsState {
         case .loading:
-            return ["Loading lyrics..."]
+            return [String(localized: "Loading lyrics...")]
         case let .unavailable(message):
             return [message]
         default:
-            return ["Lyrics unavailable for this track."]
+            return [String(localized: "Lyrics unavailable for this track.")]
         }
     }
 
@@ -297,7 +297,7 @@ fileprivate extension DynamicPlayerIsland {
                 .font(.system(size: 20, weight: .semibold))
         }
         .buttonStyle(.cisumPlain)
-        .accessibilityLabel(isLyricsExpanded ? "Hide lyrics" : "Show lyrics")
+        .accessibilityLabel(isLyricsExpanded ? String(localized: "Hide lyrics") : String(localized: "Show lyrics"))
     }
 
     var previous: some View {
@@ -345,7 +345,7 @@ fileprivate extension DynamicPlayerIsland {
                 .font(.system(size: 18, weight: .semibold))
         }
         .buttonStyle(.cisumPlain)
-        .accessibilityLabel("Audio")
+        .accessibilityLabel(String(localized: "Audio"))
     }
 }
 

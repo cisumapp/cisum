@@ -281,7 +281,7 @@ public class SearchViewModel: SearchViewModelInterface {
             searchText = ""
             onSharedPlaylist?(playlist)
         case .failure:
-            state = .error("Couldn't open that link.")
+            state = .error(String(localized: "Couldn't open that link."))
         }
     }
 
@@ -397,7 +397,7 @@ public class SearchViewModel: SearchViewModelInterface {
             clearSpotifySections()
             if let index = federatedSections.firstIndex(where: { $0.service == .spotify }) {
                 federatedSections[index].items = []
-                federatedSections[index].state = .error("Failed to load Spotify")
+                federatedSections[index].state = .error(String(localized: "Failed to load Spotify"))
             }
         }
     }
@@ -971,7 +971,7 @@ public class SearchViewModel: SearchViewModelInterface {
                         videoContinuationBadResponseCount += 1
                         if videoContinuationBadResponseCount >= 2 {
                             videoContinuationToken = nil
-                            state = .error("Pagination temporarily disabled due to server responses.")
+                            state = .error(String(localized: "Pagination temporarily disabled due to server responses."))
                         }
                     } else {
                         videoContinuationBadResponseCount = 0

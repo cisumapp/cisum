@@ -23,10 +23,10 @@ public enum MixPreset: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .auto: "Auto"
-        case .custom: "Custom"
-        case .fade: "Fade"
-        case .blend: "Blend"
+        case .auto: String(localized: "Auto")
+        case .custom: String(localized: "Custom")
+        case .fade: String(localized: "Fade")
+        case .blend: String(localized: "Blend")
         }
     }
 }
@@ -35,15 +35,15 @@ public enum EQLane: String, CaseIterable, Sendable {
     case off
     case bassSwap
 
-    public var title: String { self == .off ? "Off" : "Center bass swap" }
+    public var title: String { self == .off ? String(localized: "Off") : String(localized: "Center bass swap") }
 }
 
 public extension VolumeShape {
-    var title: String { self == .fade ? "Fade" : "Overlap" }
+    var title: String { self == .fade ? String(localized: "Fade") : String(localized: "Overlap") }
 }
 
 public extension EffectStyle {
-    var title: String { self == .none ? "Off" : "Low pass filter" }
+    var title: String { self == .none ? String(localized: "Off") : String(localized: "Low pass filter") }
 }
 
 public struct MixEditor: Equatable, Sendable {
@@ -131,7 +131,7 @@ public struct MixEditor: Equatable, Sendable {
     /// Overlap lengths in bars of the outgoing track's tempo, for the "8 bars" menu; seconds when there is no tempo.
     public var lengths: [(label: String, seconds: Double)] {
         if let bpm = outgoing?.bpm, bpm > 0, availableTempo {
-            return Self.barChoices.map { ("\($0) bar\($0 == 1 ? "" : "s")", Double($0) * 4 * 60 / bpm) }
+            return Self.barChoices.map { ($0 == 1 ? String(localized: "1 bar") : String(localized: "\($0) bars"), Double($0) * 4 * 60 / bpm) }
         }
         return [4.0, 8, 12, 16, 24].map { ("\(Int($0)) s", $0) }
     }

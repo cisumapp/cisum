@@ -119,7 +119,7 @@ public struct LoginView: View {
 
     private var emailFields: some View {
         VStack(alignment: .leading, spacing: 8) {
-            fieldLabel("Email")
+            fieldLabel(String(localized: "Email"))
             TextField("", text: $email)
                 .textFieldStyle(.plain)
                 #if os(iOS)
@@ -136,7 +136,7 @@ public struct LoginView: View {
 
     private var passwordFields: some View {
         VStack(alignment: .leading, spacing: 8) {
-            fieldLabel("Password")
+            fieldLabel(String(localized: "Password"))
             SecureField("", text: $password)
                 .textFieldStyle(.plain)
                 .textContentType(isNewUser ? .newPassword : .password)
@@ -150,7 +150,7 @@ public struct LoginView: View {
     private var profileFields: some View {
         VStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                fieldLabel("First Name")
+                fieldLabel(String(localized: "First Name"))
                 TextField("First", text: $firstName)
                     .textFieldStyle(.plain)
                     #if os(iOS)
@@ -162,7 +162,7 @@ public struct LoginView: View {
                     .foregroundStyle(.textPrimary)
             }
             VStack(alignment: .leading, spacing: 6) {
-                fieldLabel("Last Name")
+                fieldLabel(String(localized: "Last Name"))
                 TextField("Last", text: $lastName)
                     .textFieldStyle(.plain)
                     #if os(iOS)
@@ -190,7 +190,7 @@ public struct LoginView: View {
 
     private var verifyFields: some View {
         VStack(alignment: .leading, spacing: 8) {
-            fieldLabel("Code")
+            fieldLabel(String(localized: "Code"))
             Text("Sent to \(email)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -308,27 +308,27 @@ public struct LoginView: View {
     private var title: String {
         switch step {
         case .email: ""
-        case .password: isNewUser ? "Create a password" : "Enter your password"
-        case .profile: "Almost there"
-        case .verify: "Check your email"
+        case .password: isNewUser ? String(localized: "Create a password") : String(localized: "Enter your password")
+        case .profile: String(localized: "Almost there")
+        case .verify: String(localized: "Check your email")
         }
     }
 
     private var actionLabel: String {
         switch step {
-        case .email: "Next"
-        case .password: "Continue"
-        case .profile: "Create Account"
-        case .verify: "Verify"
+        case .email: String(localized: "Next")
+        case .password: String(localized: "Continue")
+        case .profile: String(localized: "Create Account")
+        case .verify: String(localized: "Verify")
         }
     }
 
     private var loadingLabel: String {
         switch step {
-        case .email: "Next"
-        case .password: isNewUser ? "Continue" : "Signing In..."
-        case .profile: "Creating Account..."
-        case .verify: "Verifying..."
+        case .email: String(localized: "Next")
+        case .password: isNewUser ? String(localized: "Continue") : String(localized: "Signing In...")
+        case .profile: String(localized: "Creating Account...")
+        case .verify: String(localized: "Verifying...")
         }
     }
 
@@ -448,7 +448,7 @@ public struct LoginView: View {
             case let .failed(message):
                 errorMessage = message
             case .accountNotFound, .needsProfile:
-                errorMessage = "An unexpected error occurred during OAuth profile completion."
+                errorMessage = String(localized: "An unexpected error occurred during OAuth profile completion.")
             }
         }
     }

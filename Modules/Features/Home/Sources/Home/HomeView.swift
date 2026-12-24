@@ -61,7 +61,7 @@ public struct HomeView: View {
 
     public var body: some View {
         #if os(iOS)
-        NavigationBarView(title: "Home", scrollOffset: $scrollOffset) {
+        NavigationBarView(title: String(localized: "Home"), scrollOffset: $scrollOffset) {
             content
         }
         #elseif os(macOS)
@@ -77,7 +77,7 @@ public struct HomeView: View {
     var content: some View {
         LazyVStack(alignment: .leading, spacing: 24) {
             #if os(macOS)
-            Text("Home")
+            Text(String(localized: "Home"))
                 .font(.system(size: 30, weight: .bold))
                 .padding(.horizontal, ResponsiveLayout.pageMargin())
             #endif
@@ -110,7 +110,7 @@ public struct HomeView: View {
 
             // Horizontal Sections
             if !uniqueHistoryItemsWithDisplay.isEmpty {
-                HorizontalTrackSection(title: "Jump Back In", items: uniqueHistoryItemsWithDisplay, onPlay: playItem)
+                HorizontalTrackSection(title: String(localized: "Jump Back In"), items: uniqueHistoryItemsWithDisplay, onPlay: playItem)
             }
 
             if let moreLike = viewModel.moreLike {
@@ -118,15 +118,15 @@ public struct HomeView: View {
             }
 
             if !viewModel.topSongsWithDisplay.isEmpty {
-                HorizontalTrackSection(title: "Top Songs", items: viewModel.topSongsWithDisplay, onPlay: playItem)
+                HorizontalTrackSection(title: String(localized: "Top Songs"), items: viewModel.topSongsWithDisplay, onPlay: playItem)
             }
 
             if !viewModel.trendingWithDisplay.isEmpty {
-                HorizontalTrackSection(title: "Trending", items: viewModel.trendingWithDisplay, onPlay: playItem)
+                HorizontalTrackSection(title: String(localized: "Trending"), items: viewModel.trendingWithDisplay, onPlay: playItem)
             }
 
-            cardShelf("Playlists", viewModel.playlists, card: playlistCard)
-            cardShelf("Albums", viewModel.albums, card: albumCard)
+            cardShelf(String(localized: "Playlists"), viewModel.playlists, card: playlistCard)
+            cardShelf(String(localized: "Albums"), viewModel.albums, card: albumCard)
 
             // Vertical generic recommendations
             if !recommended.isEmpty {
@@ -391,7 +391,7 @@ private struct MacTopPicks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Top Picks for You")
+            Text(String(localized: "Top Picks for You"))
                 .font(.title2.bold())
                 .padding(.horizontal, ResponsiveLayout.pageMargin())
 

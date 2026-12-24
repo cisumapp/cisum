@@ -88,7 +88,7 @@ public struct PluginDetailView: View {
                 ContentUnavailableView("Plugin not installed", systemImage: "puzzlepiece.extension")
             }
         }
-        .navigationTitle(plugin?.name ?? "Plugin")
+        .navigationTitle(plugin?.name ?? String(localized: "Plugin"))
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif

@@ -34,7 +34,13 @@ public struct Tenure: Sendable, Equatable {
     public let joinedAt: Date
     public let days: Int
     public var tier: TenureTier { TenureTier(days: days) }
-    public var line: String { days == 0 ? "You joined cisum today" : "You joined cisum \(days) day\(days == 1 ? "" : "s") ago" }
+    public var line: String {
+        switch days {
+        case 0: String(localized: "You joined cisum today")
+        case 1: String(localized: "You joined cisum 1 day ago")
+        default: String(localized: "You joined cisum \(days) days ago")
+        }
+    }
 
     public init(joinedAt: Date, now: Date = .now, calendar: Calendar = .current) {
         self.joinedAt = joinedAt

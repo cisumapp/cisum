@@ -71,15 +71,15 @@ public enum PlayerThemeID: String, CaseIterable, Sendable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .default: "Vinyl"
-        case .animatedArtwork: "Animated Artwork"
+        case .default: String(localized: "Vinyl")
+        case .animatedArtwork: String(localized: "Animated Artwork")
         }
     }
 
     public var summary: String {
         switch self {
-        case .default: "A spinning record with the queue either side."
-        case .animatedArtwork: "The song's Spotify Canvas or Apple Music motion artwork behind the controls, or its cover when it has none."
+        case .default: String(localized: "A spinning record with the queue either side.")
+        case .animatedArtwork: String(localized: "The song's Spotify Canvas or Apple Music motion artwork behind the controls, or its cover when it has none.")
         }
     }
 }

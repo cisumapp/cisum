@@ -69,7 +69,7 @@ public struct ArtistView: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 if isTitleRowHidden {
                     Button(
-                        artist.isFollowed ? "Following" : "Follow",
+                        artist.isFollowed ? String(localized: "Following") : String(localized: "Follow"),
                         systemImage: artist.isFollowed ? "checkmark" : "plus",
                         action: toggleFollow
                     )
@@ -138,25 +138,25 @@ public struct ArtistView: View {
             if page.albums.isEmpty {
                 ArtistDiscography(artist: artist)
             } else {
-                ArtistShelf(title: "Albums") {
+                ArtistShelf(title: String(localized: "Albums")) {
                     ForEach(page.albums) { AlbumCard(remote: RemoteAlbum($0, artist: page.name, catalog: catalog)) }
                 }
             }
 
             if !page.singles.isEmpty {
-                ArtistShelf(title: "Singles & EPs") {
+                ArtistShelf(title: String(localized: "Singles & EPs")) {
                     ForEach(page.singles) { AlbumCard(remote: RemoteAlbum($0, artist: page.name, catalog: catalog)) }
                 }
             }
 
             if !page.playlists.isEmpty {
-                ArtistShelf(title: "Playlists") {
+                ArtistShelf(title: String(localized: "Playlists")) {
                     ForEach(page.playlists) { PlaylistCard(remote: RemotePlaylist($0, catalog: catalog)) }
                 }
             }
 
             if !page.similar.isEmpty {
-                ArtistShelf(title: "Fans Also Like", cardInset: 12) {
+                ArtistShelf(title: String(localized: "Fans Also Like"), cardInset: 12) {
                     ForEach(page.similar) { similar in
                         MediaTile(url: similar.photoURL, title: similar.name, subtitle: similar.audience, shape: .round) {
                             let next = Artist.findOrInsert(
@@ -314,7 +314,7 @@ private struct ArtistTitleRow: View {
                 .minimumScaleFactor(0.6)
 
             HStack(spacing: 0) {
-                macPill("play.fill", label: "Play", action: onPlay)
+                macPill("play.fill", label: String(localized: "Play"), action: onPlay)
                 Divider().frame(height: 14).overlay(Color.white.opacity(0.25))
                 macPill("shuffle", label: nil, action: onShuffle)
             }
@@ -345,7 +345,7 @@ private struct ArtistTitleRow: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.cisumPlain)
-        .help(label ?? (symbol.hasPrefix("star") ? "Follow" : "Shuffle"))
+        .help(label ?? (symbol.hasPrefix("star") ? String(localized: "Follow") : String(localized: "Shuffle")))
     }
     #endif
 
@@ -362,7 +362,7 @@ private struct ArtistTitleRow: View {
             HStack(spacing: 8) {
                 DetailActionButton(
                     artist.isFollowed ? "checkmark" : "plus",
-                    label: artist.isFollowed ? "Following" : "Follow",
+                    label: artist.isFollowed ? String(localized: "Following") : String(localized: "Follow"),
                     action: onFollow
                 )
                 .contentTransition(.symbolEffect(.replace))
@@ -370,7 +370,7 @@ private struct ArtistTitleRow: View {
                 Spacer(minLength: 0)
 
                 DetailActionButton("shuffle", action: onShuffle)
-                DetailActionButton("play.fill", label: "Play", action: onPlay)
+                DetailActionButton("play.fill", label: String(localized: "Play"), action: onPlay)
             }
         }
         .padding(.horizontal, 24)

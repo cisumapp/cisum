@@ -52,7 +52,7 @@ public struct ProfileView: View {
 
                 Section {
                     ShareLink(item: DiagnosticsLog(), preview: SharePreview("cisum diagnostics")) {
-                        serviceRow("Share diagnostics", status: "Recent app logs, for bug reports") {
+                        serviceRow(String(localized: "Share diagnostics"), status: String(localized: "Recent app logs, for bug reports")) {
                             iconTile("doc.text.magnifyingglass", tint: .gray)
                         } action: {
                             Image(systemName: "square.and.arrow.up")
@@ -89,8 +89,8 @@ public struct ProfileView: View {
                 Text(displayName)
                     .font(.title2.bold())
                 Text(authService.isAuthenticated
-                    ? authService.user?.emailAddresses.first?.emailAddress ?? "Signed in"
-                    : "Sign in to sync your library and link your services")
+                    ? authService.user?.emailAddresses.first?.emailAddress ?? String(localized: "Signed in")
+                    : String(localized: "Sign in to sync your library and link your services"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -107,11 +107,11 @@ public struct ProfileView: View {
     }
 
     private var displayName: String {
-        guard authService.isAuthenticated else { return "Guest" }
+        guard authService.isAuthenticated else { return String(localized: "Guest") }
         if let fullName = authService.user?.fullName, !fullName.isEmpty {
             return fullName
         }
-        return authService.user?.username.map { "@\($0)" } ?? "Signed in"
+        return authService.user?.username.map { "@\($0)" } ?? String(localized: "Signed in")
     }
 
     @ViewBuilder
@@ -184,7 +184,7 @@ public struct ProfileView: View {
     private var servicesSection: some View {
         Section {
             if authService.isAuthenticated {
-                serviceRow("Apple", status: isAppleConnected ? "Connected" : nil) {
+                serviceRow("Apple", status: isAppleConnected ? String(localized: "Connected") : nil) {
                     iconTile("applelogo", tint: .black)
                 } action: {
                     if isAppleConnected {
@@ -200,7 +200,7 @@ public struct ProfileView: View {
                     }
                 }
 
-                serviceRow("Google", status: isGoogleConnected ? "Connected" : nil) {
+                serviceRow("Google", status: isGoogleConnected ? String(localized: "Connected") : nil) {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(.white)
                         .overlay {
@@ -224,7 +224,7 @@ public struct ProfileView: View {
                 }
             }
 
-            serviceRow("YouTube", status: hasOAuthSession ? "Connected" : "Personalised search") {
+            serviceRow("YouTube", status: hasOAuthSession ? String(localized: "Connected") : String(localized: "Personalised search")) {
                 iconTile("play.rectangle.fill", tint: .red)
             } action: {
                 if hasOAuthSession {
@@ -237,7 +237,7 @@ public struct ProfileView: View {
                 }
             }
 
-            serviceRow("Spotify", status: spotifyCoordinator.hasSession ? spotifyCoordinator.accountDescriptor : "Your playlists and liked songs") {
+            serviceRow("Spotify", status: spotifyCoordinator.hasSession ? spotifyCoordinator.accountDescriptor : String(localized: "Your playlists and liked songs")) {
                 iconTile("music.note", tint: .green)
             } action: {
                 if spotifyCoordinator.hasSession {
@@ -250,7 +250,7 @@ public struct ProfileView: View {
                     #if canImport(SpotifySDK)
                     connectButton(isBusy: spotifyCoordinator.isRestoringSession) { router.navigate(to: .spotifyLogin) }
                     #else
-                    Text("Unavailable")
+                    Text(String(localized: "Unavailable"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     #endif

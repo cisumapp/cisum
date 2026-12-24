@@ -5,7 +5,7 @@ struct OnboardingView: View {
         VStack {
             Text("Hello World!")
 
-            Text("Welcome to the future of your music streaming habits.")
+            Text(String(localized: "Welcome to the future of your music streaming habits."))
         }
     }
 }

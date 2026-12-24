@@ -129,7 +129,7 @@ public enum SearchItems {
         return FederatedSearchItem(
             id: "spotify-playlist-\(playlist.id)",
             title: playlist.name,
-            subtitle: "Playlist • \(ownerName)",
+            subtitle: String(localized: "Playlist • \(ownerName)"),
             artworkURL: artworkURL,
             durationSeconds: nil,
             isPlayable: false,

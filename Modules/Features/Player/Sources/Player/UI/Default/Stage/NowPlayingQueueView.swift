@@ -27,7 +27,7 @@ struct NowPlayingQueueView: View {
             List {
                 if !player.queueHistory.isEmpty {
                     Section {
-                        QueueSectionHeader(title: "History").queueHeaderRow()
+                        QueueSectionHeader(title: String(localized: "History")).queueHeaderRow()
                         ForEach(player.queueHistory) { row in
                             QueueRowView(row: row, isPlayed: true)
                                 .contentShape(.rect)
@@ -52,7 +52,7 @@ struct NowPlayingQueueView: View {
 
                 if player.isAutoplayEnabled, !player.queueAutoplay.isEmpty {
                     Section {
-                        QueueSectionHeader(title: "Autoplay", subtitle: "Mixed from this station and your music")
+                        QueueSectionHeader(title: String(localized: "Autoplay"), subtitle: String(localized: "Mixed from this station and your music"))
                             .queueHeaderRow()
                         ForEach(player.queueAutoplay) { row in
                             QueueRowView(row: row)
@@ -89,17 +89,17 @@ struct NowPlayingQueueView: View {
                 }
             }
             Spacer(minLength: 0)
-            QueueToggle(symbol: "shuffle", isOn: player.playbackMode == .shuffle, label: "Shuffle") {
+            QueueToggle(symbol: "shuffle", isOn: player.playbackMode == .shuffle, label: String(localized: "Shuffle")) {
                 player.toggleShuffle()
             }
             QueueToggle(
                 symbol: player.playbackMode == .repeatOne ? "repeat.1" : "repeat",
                 isOn: player.playbackMode == .repeatAll || player.playbackMode == .repeatOne,
-                label: "Repeat"
+                label: String(localized: "Repeat")
             ) {
                 player.cycleRepeat()
             }
-            QueueToggle(symbol: "infinity", isOn: player.isAutoplayEnabled, label: "Autoplay") {
+            QueueToggle(symbol: "infinity", isOn: player.isAutoplayEnabled, label: String(localized: "Autoplay")) {
                 player.setAutoplay(!player.isAutoplayEnabled)
             }
         }
@@ -184,7 +184,7 @@ private struct QueueRowView: View {
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: artwork ? 8 : 6, leading: 4, bottom: artwork ? 8 : 6, trailing: 4))
         .accessibilityElement(children: .combine)
-        .accessibilityHint(isPlayed ? "Plays again" : "Plays this track")
+        .accessibilityHint(isPlayed ? String(localized: "Plays again") : String(localized: "Plays this track"))
     }
 }
 

@@ -123,9 +123,9 @@ struct MacSidebar: View {
     private func sectionHeader(_ title: String, isExpanded: Binding<Bool>) -> some View {
         let isEditing = editingSection == title
         return HStack(spacing: 6) {
-            Text(title)
+            Text(LocalizedStringKey(title))
             Spacer()
-            Button(isEditing ? "Done" : "Edit") {
+            Button(isEditing ? String(localized: "Done") : String(localized: "Edit")) {
                 withAnimation(.snappy(duration: 0.2)) {
                     editingSection = isEditing ? nil : title
                     if !isEditing { isExpanded.wrappedValue = true }
@@ -154,7 +154,7 @@ struct MacSidebar: View {
             shown.wrappedValue.toggle()
         } label: {
             HStack {
-                Label(title, systemImage: symbol)
+                Label(LocalizedStringKey(title), systemImage: symbol)
                 Spacer()
                 Image(systemName: shown.wrappedValue ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(shown.wrappedValue ? Color.cisumPrimaryText : Color.cisumSecondaryText)
@@ -180,7 +180,7 @@ struct MacSidebar: View {
     }
 
     private func row(_ item: SidebarItem, _ title: String, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol)
+        Label(LocalizedStringKey(title), systemImage: symbol)
             .selectable(item, selection: $selection)
     }
 

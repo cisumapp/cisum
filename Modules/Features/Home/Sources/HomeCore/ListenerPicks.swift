@@ -78,7 +78,7 @@ final class ListenerPicks {
             let title = normalizedMusicDisplayTitle(seeds[0].title, artist: seeds[0].artist)
             // Uploads list the film, cast and label after a bar.
             let name = title.split(separator: "|").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? title
-            page.like = HomeShelf(title: "More Like \(name)", items: first)
+            page.like = HomeShelf(title: String(localized: "More Like \(name)"), items: first)
             rows.removeFirst()
         }
         page.songs = Self.interleave(rows)

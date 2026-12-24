@@ -44,12 +44,12 @@ struct SyncedLyricsView: View {
                         #if os(iOS)
                         if let picked {
                             solidPill("Cancel", fill: .cardInk, ink: .cardPaper) { self.picked = nil }
-                            solidPill("Share \(picked.count == 1 ? "line" : "\(picked.count) lines")", fill: .cardPaper, ink: .cardInk) { card = content(picked) }
+                            solidPill(picked.count == 1 ? String(localized: "Share line") : String(localized: "Share \(picked.count) lines"), fill: .cardPaper, ink: .cardInk) { card = content(picked) }
                         } else {
-                            pill("Follow along") { follow(proxy) }
+                            pill(String(localized: "Follow along")) { follow(proxy) }
                         }
                         #else
-                        pill("Follow along") { follow(proxy) }
+                        pill(String(localized: "Follow along")) { follow(proxy) }
                         #endif
                     }
                     .padding(.bottom, 56)

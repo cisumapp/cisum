@@ -127,10 +127,10 @@ struct SongActionButtons: View {
 enum PlaybackModeStyle {
     static func title(_ mode: PlaybackMode) -> String {
         switch mode {
-        case .off: "Shuffle Off"
-        case .shuffle: "Shuffle On"
-        case .repeatAll: "Repeat Queue"
-        case .repeatOne: "Repeat Song"
+        case .off: String(localized: "Shuffle Off")
+        case .shuffle: String(localized: "Shuffle On")
+        case .repeatAll: String(localized: "Repeat Queue")
+        case .repeatOne: String(localized: "Repeat Song")
         }
     }
 

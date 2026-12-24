@@ -102,6 +102,13 @@ struct LibraryPlaylistsView: View {
     enum Sort: String, CaseIterable {
         case recent = "Recently Added"
         case title = "Title"
+
+        var label: String {
+            switch self {
+            case .recent: String(localized: "Recently Added")
+            case .title: String(localized: "Title")
+            }
+        }
     }
 
     let playlists: [Playlist]
@@ -129,8 +136,8 @@ struct LibraryPlaylistsView: View {
                 Button(action: likedSongs.open) {
                     LibraryListRow(
                         artwork: LibraryArtwork(url: nil, symbol: "heart.fill"),
-                        title: "Liked Songs",
-                        subtitle: likedSongs.isSyncing ? "Importing from Spotify…" : "Import from Spotify"
+                        title: String(localized: "Liked Songs"),
+                        subtitle: likedSongs.isSyncing ? String(localized: "Importing from Spotify…") : String(localized: "Import from Spotify")
                     )
                 }
                 .disabled(likedSongs.isSyncing)
@@ -159,7 +166,7 @@ struct LibraryPlaylistsView: View {
                 }
             }
         }
-        .libraryPage(title: "Playlists")
+        .libraryPage(title: String(localized: "Playlists"))
         #if os(iOS)
         .toolbar {
             Menu("Sort", systemImage: "arrow.up.arrow.down") { sortPicker }
@@ -169,7 +176,7 @@ struct LibraryPlaylistsView: View {
 
     private var sortPicker: some View {
         Picker("Sort", selection: $sort) {
-            ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) }
+            ForEach(Sort.allCases, id: \.self) { Text($0.label) }
         }
     }
 
@@ -191,7 +198,7 @@ struct LibraryPlaylistsView: View {
         // `itemCount`, not `items.count`: items are linked to their playlist by id, so the
         // relationship is not filled in.
         let count = playlist.itemCount
-        return [playlist.sourceProvider?.libraryName, count == 1 ? "1 song" : "\(count) songs"]
+        return [playlist.sourceProvider?.libraryName, count == 1 ? String(localized: "1 song") : String(localized: "\(count) songs")]
             .compactMap(\.self)
             .joined(separator: " · ")
     }
@@ -199,7 +206,7 @@ struct LibraryPlaylistsView: View {
     private var sourceFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("All", selected: source == nil) { source = nil }
+                chip(String(localized: "All"), selected: source == nil) { source = nil }
                 ForEach(sources, id: \.self) { candidate in
                     chip(candidate.libraryName, selected: source == candidate) { source = candidate }
                 }
@@ -227,6 +234,14 @@ struct LibrarySongsView: View {
         case title = "Title"
         case artist = "Artist"
         case recent = "Recently Added"
+
+        var label: String {
+            switch self {
+            case .title: String(localized: "Title")
+            case .artist: String(localized: "Artist")
+            case .recent: String(localized: "Recently Added")
+            }
+        }
     }
 
     let songs: [LibraryIndex.Song]
@@ -237,13 +252,13 @@ struct LibrarySongsView: View {
     var body: some View {
         #if os(macOS)
         LibrarySongList(songs: shown, showsArtwork: true) {
-            LibraryControls(query: $query, prompt: "Search your songs") { sortPicker }
+            LibraryControls(query: $query, prompt: String(localized: "Search your songs")) { sortPicker }
         }
-        .libraryPage(title: "Songs")
+        .libraryPage(title: String(localized: "Songs"))
         #else
         LibrarySongList(songs: shown, showsArtwork: true)
-            .libraryPage(title: "Songs")
-            .searchable(text: $query, prompt: "Search your songs")
+            .libraryPage(title: String(localized: "Songs"))
+            .searchable(text: $query, prompt: String(localized: "Search your songs"))
             .toolbar {
                 Menu("Sort", systemImage: "arrow.up.arrow.down") { sortPicker }
             }
@@ -252,7 +267,7 @@ struct LibrarySongsView: View {
 
     private var sortPicker: some View {
         Picker("Sort", selection: $sort) {
-            ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) }
+            ForEach(Sort.allCases, id: \.self) { Text($0.label) }
         }
     }
 
@@ -292,7 +307,7 @@ struct LibraryAlbumsView: View {
             }
             .padding(.horizontal, ResponsiveLayout.pageMargin())
         }
-        .libraryPage(title: "Albums")
+        .libraryPage(title: String(localized: "Albums"))
     }
 }
 
@@ -344,7 +359,7 @@ struct LibraryArtistsView: View {
                     MediaTile(
                         url: (artist.bannerURLString ?? artist.artworkURLString).flatMap(URL.init(string:)),
                         title: artist.displayName,
-                        subtitle: "Artist",
+                        subtitle: String(localized: "Artist"),
                         shape: .round
                     ) {
                         router.navigate(to: .artist(id: artist.artistID))
@@ -353,7 +368,7 @@ struct LibraryArtistsView: View {
             }
             .padding(.horizontal, ResponsiveLayout.pageMargin())
         }
-        .libraryPage(title: "Artists")
+        .libraryPage(title: String(localized: "Artists"))
     }
 }
 
@@ -366,7 +381,7 @@ struct LibraryArtistView: View {
         LibrarySongList(songs: artist.songs, showsArtwork: true) {
             if !artist.albums.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
-                    MediaSectionHeader("Albums")
+                    MediaSectionHeader(String(localized: "Albums"))
                     MediaShelf {
                         ForEach(artist.albums) { album in
                             MediaTile(url: album.artworkURL, title: album.title) {
@@ -374,7 +389,7 @@ struct LibraryArtistView: View {
                             }
                         }
                     }
-                    MediaSectionHeader("Songs")
+                    MediaSectionHeader(String(localized: "Songs"))
                         .padding(.top, 16)
                 }
             }
@@ -551,9 +566,9 @@ extension PlaylistSource {
         case .appleMusic: "Apple Music"
         case .tidal: "TIDAL"
         case .qobuz: "Qobuz"
-        case .local: "Created"
-        case .shared: "Shared"
-        case .unknown: "Other"
+        case .local: String(localized: "Created")
+        case .shared: String(localized: "Shared")
+        case .unknown: String(localized: "Other")
         }
     }
 

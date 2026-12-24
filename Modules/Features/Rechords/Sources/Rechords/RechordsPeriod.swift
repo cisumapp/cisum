@@ -8,10 +8,10 @@ public enum RechordsPeriod: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .week: "Week"
-        case .month: "Month"
-        case .year: "Year"
-        case .allTime: "All time"
+        case .week: String(localized: "Week")
+        case .month: String(localized: "Month")
+        case .year: String(localized: "Year")
+        case .allTime: String(localized: "All time")
         }
     }
 

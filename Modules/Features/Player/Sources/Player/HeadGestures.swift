@@ -18,12 +18,12 @@ public enum HeadGestureAction: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .nothing: "Nothing"
-        case .playPause: "Play/Pause"
-        case .next: "Next Track"
-        case .previous: "Previous Track"
-        case .seekForward: "Skip Forward 15 s"
-        case .seekBackward: "Skip Back 15 s"
+        case .nothing: String(localized: "Nothing")
+        case .playPause: String(localized: "Play/Pause")
+        case .next: String(localized: "Next Track")
+        case .previous: String(localized: "Previous Track")
+        case .seekForward: String(localized: "Skip Forward 15 s")
+        case .seekBackward: String(localized: "Skip Back 15 s")
         }
     }
 }

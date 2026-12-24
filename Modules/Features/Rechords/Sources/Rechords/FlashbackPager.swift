@@ -27,9 +27,9 @@ private struct FlashbackCard: View {
     private var line: String {
         // ponytail: three fixed lines by dominance; vary more once there is a feel for real data.
         switch flashback.share {
-        case 0.6...: "You couldn't stop playing"
-        case 0.4...: "You were obsessed with"
-        default: "On repeat back then"
+        case 0.6...: String(localized: "You couldn't stop playing")
+        case 0.4...: String(localized: "You were obsessed with")
+        default: String(localized: "On repeat back then")
         }
     }
 

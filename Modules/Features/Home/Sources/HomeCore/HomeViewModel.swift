@@ -36,6 +36,9 @@ private final class HomeFeedCache: Codable, Sendable {
     /// Chart region the feed was built for; a cache from another region is not reused. Nil in older caches.
     let region: String?
 
+    /// App language the feed was built in: shelf titles are cached as finished text.
+    let language: String?
+
     /// Whether the feed was fetched with a YouTube sign-in, so signing in (or out) does not keep showing the old feed for six hours.
     let signedIn: Bool
 
@@ -65,8 +68,9 @@ private final class HomeFeedCache: Codable, Sendable {
         #endif
     }()
 
-    init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date, moreLike: HomeShelf?, taste: String?, region: String? = resolvedMusicRegionCode(), signedIn: Bool = OAuthTokenStorage.load() != nil) {
+    init(topSongs: [HomeFeedItem], trending: [HomeFeedItem], items: [HomeFeedItem], continuationToken: String?, loadedContinuationPages: Int, seenItemKeys: Set<String>, timestamp: Date, moreLike: HomeShelf?, taste: String?, region: String? = resolvedMusicRegionCode(), signedIn: Bool = OAuthTokenStorage.load() != nil, language: String? = Bundle.main.preferredLocalizations.first) {
         self.region = region
+        self.language = language
         self.signedIn = signedIn
         self.moreLike = moreLike
         self.taste = taste
@@ -224,7 +228,7 @@ public final class HomeViewModel {
         guard currentIndex >= triggerIndex else { return nil }
         guard canLoadMore else {
             if loadedContinuationPages >= Pagination.maxPages {
-                footerMessage = "Showing the latest music recommendations for now."
+                footerMessage = String(localized: "Showing the latest music recommendations for now.")
             }
             return nil
         }
@@ -254,6 +258,7 @@ public final class HomeViewModel {
 
         if !force, let cache = await HomeFeedCache.load(), Date().timeIntervalSince(cache.timestamp) < 21600,
            cache.region == resolvedMusicRegionCode(),
+           cache.language == Bundle.main.preferredLocalizations.first,
            cache.signedIn == (OAuthTokenStorage.load() != nil)
         {
             moreLike = cache.moreLike
@@ -373,13 +378,13 @@ public final class HomeViewModel {
         let hasItems = mergeItems(mergedItems, replacing: true)
 
         if !hasItems {
-            errorMessage = latestError?.localizedDescription ?? "No music items were returned from Home."
+            errorMessage = latestError?.localizedDescription ?? String(localized: "No music items were returned from Home.")
             footerMessage = nil
             return
         }
 
         if continuationToken == nil {
-            footerMessage = "No more Home pages are available right now."
+            footerMessage = String(localized: "No more Home pages are available right now.")
         }
 
         feedFetchedAt = Date()
@@ -459,11 +464,11 @@ public final class HomeViewModel {
 
     private func loadMore() async {
         guard let token = continuationToken, !token.isEmpty else {
-            footerMessage = "You're all caught up."
+            footerMessage = String(localized: "You're all caught up.")
             return
         }
         guard loadedContinuationPages < Pagination.maxPages else {
-            footerMessage = "Showing the latest music recommendations for now."
+            footerMessage = String(localized: "Showing the latest music recommendations for now.")
             return
         }
 
@@ -485,11 +490,11 @@ public final class HomeViewModel {
 
             let appended = mergeItems(incoming, replacing: false)
             if !appended, continuationToken == nil {
-                footerMessage = "You're all caught up."
+                footerMessage = String(localized: "You're all caught up.")
             }
 
             if loadedContinuationPages >= Pagination.maxPages {
-                footerMessage = "Showing the latest music recommendations for now."
+                footerMessage = String(localized: "Showing the latest music recommendations for now.")
             }
 
             HomeFeedCache(
@@ -509,7 +514,7 @@ public final class HomeViewModel {
             if items.isEmpty {
                 errorMessage = error.localizedDescription
             } else {
-                footerMessage = "Unable to load more Home items right now."
+                footerMessage = String(localized: "Unable to load more Home items right now.")
             }
         }
     }
@@ -701,7 +706,7 @@ extension HomeFeedItem {
         switch self {
         case let .musicSong(song):
             title = normalizedMusicDisplayTitle(song.title, artist: song.artistsDisplay)
-            let album = song.album ?? "Single"
+            let album = song.album ?? String(localized: "Single")
             subtitle = "\(normalizedMusicDisplayArtist(song.artistsDisplay, title: song.title)) • \(album)"
             symbolName = "music.note"
             artworkURL = song.thumbnailURL
@@ -709,7 +714,7 @@ extension HomeFeedItem {
 
         case let .musicAlbum(album):
             title = normalizedMusicDisplayTitle(album.title, artist: album.artist)
-            let artist = album.artist ?? "Album"
+            let artist = album.artist ?? String(localized: "Album")
             if let year = album.year, !year.isEmpty {
                 subtitle = "\(artist) • \(year)"
             } else {
@@ -721,14 +726,14 @@ extension HomeFeedItem {
 
         case let .musicArtist(artist):
             title = normalizedMusicDisplayTitle(artist.name)
-            subtitle = artist.subscriberCount ?? "Artist"
+            subtitle = artist.subscriberCount ?? String(localized: "Artist")
             symbolName = "person.crop.square"
             artworkURL = artist.thumbnailURL
             formattedDuration = nil
 
         case let .musicPlaylist(playlist):
             title = normalizedMusicDisplayTitle(playlist.title, artist: playlist.author)
-            let author = playlist.author ?? "Playlist"
+            let author = playlist.author ?? String(localized: "Playlist")
             if let count = playlist.count, !count.isEmpty {
                 subtitle = "\(author) • \(count)"
             } else {
@@ -741,7 +746,7 @@ extension HomeFeedItem {
         case let .spotifyTrack(track):
             let artist = track.artists.map(\.name).joined(separator: ", ")
             title = normalizedMusicDisplayTitle(track.name, artist: artist)
-            subtitle = "\(normalizedMusicDisplayArtist(artist, title: track.name)) • \(track.album?.name ?? "Single")"
+            subtitle = "\(normalizedMusicDisplayArtist(artist, title: track.name)) • \(track.album?.name ?? String(localized: "Single"))"
             symbolName = "music.note"
             artworkURL = track.album?.images.first?.url
             formattedDuration = track.durationMS > 0 ? Self.formatDuration(Double(track.durationMS) / 1000) : nil
@@ -761,7 +766,7 @@ extension HomeFeedItem {
 
             case let .song(song):
                 title = normalizedMusicDisplayTitle(song.title, artist: song.artistsDisplay)
-                let album = song.album ?? "Single"
+                let album = song.album ?? String(localized: "Single")
                 subtitle = "\(normalizedMusicDisplayArtist(song.artistsDisplay, title: song.title)) • \(album)"
                 symbolName = "music.note"
                 artworkURL = song.thumbnailURL
@@ -769,21 +774,21 @@ extension HomeFeedItem {
 
             case let .playlist(playlist):
                 title = normalizedMusicDisplayTitle(playlist.title, artist: playlist.author)
-                subtitle = playlist.author ?? "Playlist"
+                subtitle = playlist.author ?? String(localized: "Playlist")
                 symbolName = "music.note.list"
                 artworkURL = playlist.thumbnailURL
                 formattedDuration = nil
 
             case let .channel(channel):
                 title = normalizedMusicDisplayTitle(channel.title)
-                subtitle = channel.subscriberCount ?? "Channel"
+                subtitle = channel.subscriberCount ?? String(localized: "Channel")
                 symbolName = "person.crop.circle"
                 artworkURL = channel.thumbnailURL
                 formattedDuration = nil
 
             case let .shelf(shelf):
                 title = normalizedMusicDisplayTitle(shelf.title)
-                subtitle = "\(shelf.items.count) item\(shelf.items.count == 1 ? "" : "s")"
+                subtitle = shelf.items.count == 1 ? String(localized: "1 item") : String(localized: "\(shelf.items.count) items")
                 symbolName = "square.grid.2x2.fill"
                 artworkURL = nil
                 formattedDuration = nil

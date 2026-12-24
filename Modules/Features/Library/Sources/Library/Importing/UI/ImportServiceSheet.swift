@@ -78,8 +78,8 @@ public struct ImportServiceSheet: View {
 
     private var navTitle: String {
         switch stage {
-        case .pick: "Import"
-        case .browse, .link: provider.map(Self.displayName) ?? "Import"
+        case .pick: String(localized: "Import")
+        case .browse, .link: provider.map(Self.displayName) ?? String(localized: "Import")
         }
     }
 
@@ -101,7 +101,7 @@ public struct ImportServiceSheet: View {
                 #if canImport(MusicKit)
                 serviceRow(.appleMusic, "Apple Music", "applelogo")
                 #endif
-                serviceRow(.localFile, "Local Files", "folder")
+                serviceRow(.localFile, String(localized: "Local Files"), "folder")
             }
         }
     }
@@ -196,7 +196,7 @@ public struct ImportServiceSheet: View {
         PerfLog.info("ImportServiceSheet: picked \(p.rawValue)")
         Task {
             guard let manager, let svc = await manager.service(for: p) else {
-                errorText = "That source isn't available."
+                errorText = String(localized: "That source isn't available.")
                 return
             }
             switch p {
@@ -216,7 +216,7 @@ public struct ImportServiceSheet: View {
                     stage = .browse
                     await fillMissingCounts(svc) // libraryV3 can't return per-playlist counts; fetch lazily
                 } else {
-                    errorText = "Connect Spotify in Settings before importing."
+                    errorText = String(localized: "Connect Spotify in Settings before importing.")
                 }
             case .appleMusic:
                 var ok = await svc.isAuthorized()
@@ -229,7 +229,7 @@ public struct ImportServiceSheet: View {
                     await loadPlaylists(svc)
                     stage = .browse
                 } else {
-                    errorText = "Apple Music access was denied."
+                    errorText = String(localized: "Apple Music access was denied.")
                 }
             }
         }
@@ -347,7 +347,7 @@ public struct ImportServiceSheet: View {
         case .spotify: "Spotify"
         case .youtube: "YouTube"
         case .appleMusic: "Apple Music"
-        case .localFile: "Local Files"
+        case .localFile: String(localized: "Local Files")
         }
     }
 }

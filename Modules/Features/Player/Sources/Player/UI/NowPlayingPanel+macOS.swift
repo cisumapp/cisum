@@ -137,8 +137,8 @@ public struct NowPlayingPanel: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.cisumPlain)
-                .help(isFloating ? "Dock in the window" : "Pop out as a floating player")
-                .accessibilityLabel(isFloating ? "Dock player" : "Pop out player")
+                .help(isFloating ? String(localized: "Dock in the window") : String(localized: "Pop out as a floating player"))
+                .accessibilityLabel(isFloating ? String(localized: "Dock player") : String(localized: "Pop out player"))
             }
             .frame(width: 62, alignment: .leading)
             Spacer(minLength: 0)
@@ -157,17 +157,17 @@ public struct NowPlayingPanel: View {
             }
             .buttonStyle(.cisumPlain)
             .frame(width: 62, alignment: .trailing)
-            .help("Show the transport bar instead")
-            .accessibilityLabel("Close player")
+            .help(String(localized: "Show the transport bar instead"))
+            .accessibilityLabel(String(localized: "Close player"))
         }
         .padding(.bottom, 10)
     }
 
     private var modePill: some View {
         HStack(spacing: 2) {
-            modeButton("quote.bubble", mode: .lyrics, label: "Lyrics")
-            modeButton("music.note", mode: .artwork, label: "Artwork")
-            modeButton("list.bullet", mode: .queue, label: "Queue")
+            modeButton("quote.bubble", mode: .lyrics, label: String(localized: "Lyrics"))
+            modeButton("music.note", mode: .artwork, label: String(localized: "Artwork"))
+            modeButton("list.bullet", mode: .queue, label: String(localized: "Queue"))
         }
         .padding(3)
         .background(.black.opacity(0.22), in: .capsule)
@@ -224,7 +224,7 @@ public struct NowPlayingPanel: View {
     private var titleRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(player.currentTitle.isEmpty ? "Not Playing" : player.currentTitle)
+                Text(player.currentTitle.isEmpty ? String(localized: "Not Playing") : player.currentTitle)
                     .font(.system(size: 15, weight: .semibold))
                 Button(action: openArtist) {
                     Text(player.currentArtist)
@@ -233,7 +233,7 @@ public struct NowPlayingPanel: View {
                 }
                 .buttonStyle(.cisumPlain)
                 .disabled(player.currentArtist.isEmpty)
-                .help("Open the artist's page")
+                .help(String(localized: "Open the artist's page"))
             }
             .lineLimit(1)
             Spacer(minLength: 0)
@@ -290,23 +290,23 @@ public struct NowPlayingPanel: View {
                 .frame(width: 32, height: 32)
                 .contentShape(.rect)
                 .onTapGesture { player.cyclePlaybackMode() }
-                .help("Playback mode")
+                .help(String(localized: "Playback mode"))
             Spacer()
-            control("backward.fill", size: 20, help: "Previous") { player.skipToPrevious() }
+            control("backward.fill", size: 20, help: String(localized: "Previous")) { player.skipToPrevious() }
                 .disabled(!player.canSkipBackward)
             Spacer()
-            control(player.isPlaying ? "pause.fill" : "play.fill", size: 32, help: player.isPlaying ? "Pause" : "Play") {
+            control(player.isPlaying ? "pause.fill" : "play.fill", size: 32, help: player.isPlaying ? String(localized: "Pause") : String(localized: "Play")) {
                 player.togglePlayPause()
             }
             .contentTransition(.symbolEffect(.replace))
             Spacer()
-            control("forward.fill", size: 20, help: "Next") { player.skipToNext() }
+            control("forward.fill", size: 20, help: String(localized: "Next")) { player.skipToNext() }
                 .disabled(!player.canSkipForward)
             Spacer()
             control(
                 player.playbackMode == .repeatOne ? "repeat.1" : "repeat",
                 size: 15,
-                help: "Repeat"
+                help: String(localized: "Repeat")
             ) { player.cyclePlaybackMode() }
             .opacity(player.playbackMode == .repeatAll || player.playbackMode == .repeatOne ? 1 : 0.55)
         }

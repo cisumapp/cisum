@@ -207,7 +207,7 @@ public enum FederatedSearchError: Error, LocalizedError {
         case let .providerUnavailable(message):
             message
         case .spotifyCredentialsMissing:
-            "Spotify is not connected. Open Settings and sign in first."
+            String(localized: "Spotify is not connected. Open Settings and sign in first.")
         }
     }
 }

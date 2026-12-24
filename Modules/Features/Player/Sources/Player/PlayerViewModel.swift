@@ -887,7 +887,7 @@ public final class PlayerViewModel: PlaybackCommands {
         lyrics.attribution = nil
 
         guard let fetchLyrics else {
-            lyrics.state = .unavailable("Lyrics are not available.")
+            lyrics.state = .unavailable(String(localized: "Lyrics are not available."))
             return
         }
         lyrics.state = .loading
@@ -910,7 +910,7 @@ public final class PlayerViewModel: PlaybackCommands {
             lyrics.plainText = plain
             lyrics.state = .plain
         } else {
-            lyrics.state = .unavailable("No lyrics found for this track.")
+            lyrics.state = .unavailable(String(localized: "No lyrics found for this track."))
         }
     }
 

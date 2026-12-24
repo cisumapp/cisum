@@ -60,9 +60,9 @@ public final class PlaybackControlSettings {
 
         public var title: String {
             switch self {
-            case .off: "Off"
-            case .crossfade: "Crossfade"
-            case .autoMix: "AutoMix"
+            case .off: String(localized: "Off")
+            case .crossfade: String(localized: "Crossfade")
+            case .autoMix: String(localized: "AutoMix")
             }
         }
     }

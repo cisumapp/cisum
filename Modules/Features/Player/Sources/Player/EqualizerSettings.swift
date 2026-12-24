@@ -59,13 +59,13 @@ public enum EqualizerPreset: String, CaseIterable, Identifiable, Sendable {
 
     public var name: String {
         switch self {
-        case .flat: "Flat"
-        case .bassBoost: "Bass Boost"
-        case .treble: "Treble Boost"
-        case .vocal: "Vocal"
-        case .loudness: "Loudness"
-        case .acoustic: "Acoustic"
-        case .electronic: "Electronic"
+        case .flat: String(localized: "Flat")
+        case .bassBoost: String(localized: "Bass Boost")
+        case .treble: String(localized: "Treble Boost")
+        case .vocal: String(localized: "Vocal")
+        case .loudness: String(localized: "Loudness")
+        case .acoustic: String(localized: "Acoustic")
+        case .electronic: String(localized: "Electronic")
         }
     }
 

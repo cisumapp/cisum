@@ -118,11 +118,11 @@ public struct PlayerBar: View {
 
     private var transport: some View {
         HStack(spacing: 8) {
-            transportButton("shuffle", help: "Playback mode", isActive: playerViewModel.playbackMode == .shuffle) {
+            transportButton("shuffle", help: String(localized: "Playback mode"), isActive: playerViewModel.playbackMode == .shuffle) {
                 playerViewModel.cyclePlaybackMode()
             }
 
-            transportButton("backward.fill", help: "Previous") {
+            transportButton("backward.fill", help: String(localized: "Previous")) {
                 playerViewModel.skipToPrevious()
             }
             .disabled(!playerViewModel.canSkipBackward)
@@ -137,10 +137,10 @@ public struct PlayerBar: View {
                     .contentShape(.rect)
             }
             .buttonStyle(PressScaleButtonStyle())
-            .help(playerViewModel.isPlaying ? "Pause" : "Play")
-            .accessibilityLabel(playerViewModel.isPlaying ? "Pause" : "Play")
+            .help(playerViewModel.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
+            .accessibilityLabel(playerViewModel.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
 
-            transportButton("forward.fill", help: "Next") {
+            transportButton("forward.fill", help: String(localized: "Next")) {
                 playerViewModel.skipToNext()
             }
             .disabled(!playerViewModel.canSkipForward)
@@ -190,7 +190,7 @@ public struct PlayerBar: View {
                 RoutePicker()
                     .frame(width: 20, height: 20)
                     .help("AirPlay")
-                transportButton(Self.volumeSymbol(volumeController.volume), help: "Volume", size: 13) {
+                transportButton(Self.volumeSymbol(volumeController.volume), help: String(localized: "Volume"), size: 13) {
                     showsVolume.toggle()
                 }
                 .popover(isPresented: $showsVolume, arrowEdge: .bottom) {
@@ -201,13 +201,13 @@ public struct PlayerBar: View {
             }
 
             HStack(spacing: 14) {
-                transportButton("quote.bubble", help: "Lyrics", size: 13, isActive: false) {
+                transportButton("quote.bubble", help: String(localized: "Lyrics"), size: 13, isActive: false) {
                     toggle(.lyrics)
                 }
-                transportButton("list.bullet", help: "Queue", size: 13, isActive: false) {
+                transportButton("list.bullet", help: String(localized: "Queue"), size: 13, isActive: false) {
                     toggle(.queue)
                 }
-                transportButton("arrow.up.left.and.arrow.down.right", help: "Full Window Player", size: 12, isActive: false) {
+                transportButton("arrow.up.left.and.arrow.down.right", help: String(localized: "Full Window Player"), size: 12, isActive: false) {
                     withAnimation(.easeOut(duration: 0.3)) { playerViewModel.showsDiscPlayer = true }
                 }
                 .disabled(playerViewModel.currentTitle.isEmpty)
@@ -271,10 +271,10 @@ public struct PlayerBar: View {
 
     private var modeLabel: String {
         switch playerViewModel.playbackMode {
-        case .off: "Repeat off"
-        case .shuffle: "Shuffle"
-        case .repeatAll: "Repeat all"
-        case .repeatOne: "Repeat one"
+        case .off: String(localized: "Repeat off")
+        case .shuffle: String(localized: "Shuffle")
+        case .repeatAll: String(localized: "Repeat all")
+        case .repeatOne: String(localized: "Repeat one")
         }
     }
 }

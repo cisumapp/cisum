@@ -113,7 +113,7 @@ struct ArtistCatalogSongs: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            ArtistSectionHeader(title: "Top Songs")
+            ArtistSectionHeader(title: String(localized: "Top Songs"))
                 .padding(.bottom)
 
             ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
@@ -147,14 +147,14 @@ struct ArtistPageSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading) {
-                ArtistSectionHeader(title: "Top Songs")
+                ArtistSectionHeader(title: String(localized: "Top Songs"))
                     .padding(.bottom)
                 TrackListSkeleton(count: 5)
             }
             .pagePadding()
 
             VStack(alignment: .leading) {
-                ArtistSectionHeader(title: "Albums")
+                ArtistSectionHeader(title: String(localized: "Albums"))
                     .padding(.horizontal, ResponsiveLayout.pageMargin())
                     .padding(.bottom)
                 HStack(spacing: 24) {
@@ -178,7 +178,7 @@ struct ArtistAbout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ArtistSectionHeader(title: "About")
+            ArtistSectionHeader(title: String(localized: "About"))
 
             Text(text)
                 .font(.body)
