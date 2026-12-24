@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONTokener
@@ -33,6 +34,10 @@ object SwiftJS {
         webView = WebView(app).apply {
             settings.javaScriptEnabled = true
             webViewClient = object : WebViewClient() {
+                // The solver runs YouTube's player script, which sets `location`. In a real page that
+                // navigates, and the solver went with the old page: only the first solve ever worked.
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
                 override fun onPageFinished(view: WebView, url: String?) {
                     if (ready.count == 0L) return // fires more than once; load the solver once
                     // Same load order as the JavaScriptCore path in YouTubeJSResolver.
