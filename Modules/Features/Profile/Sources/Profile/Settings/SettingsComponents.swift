@@ -36,6 +36,7 @@ struct SettingsIcon: View {
         case "airpodspro": .blue
         case "antenna.radiowaves.left.and.right": .green
         case "speaker.wave.2": .indigo
+        case "dot.radiowaves.left.and.right": .red
         default: .gray
         }
     }
