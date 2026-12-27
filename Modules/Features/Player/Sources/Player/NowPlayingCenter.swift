@@ -11,6 +11,7 @@ import Foundation
 import Kingfisher
 import MediaPlayer
 import Models
+import PlaybackCore
 import Utilities
 
 /// Publishes now-playing info and handles remote commands.
@@ -149,6 +150,7 @@ public final class NowPlayingCenter {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             MPNowPlayingInfoCenter.default().playbackState = .stopped
             published = nil
+            SongBroadcaster.shared.update(.stopped)
             return
         }
 
@@ -184,6 +186,10 @@ public final class NowPlayingCenter {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = transport.isPlaying ? .playing : .paused
         published = (progress.currentTime, Date(), rate)
+        SongBroadcaster.shared.update(SongUpdate(
+            event: transport.isPlaying ? .playing : .paused, title: nowPlaying.title, artist: nowPlaying.artist,
+            album: ref.album, artworkURL: nowPlaying.artworkURL, duration: nowPlaying.timelineDuration, position: progress.currentTime
+        ))
 
         // The lock screen greys out what will not work.
         MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = transport.canSkipForward

@@ -62,6 +62,7 @@ struct CisumSettings: SettingsContainer {
         }
         SettingsSection {
             networkPage
+            sharing
             #if os(iOS)
             volumeButtons
             #endif
@@ -164,6 +165,21 @@ struct CisumSettings: SettingsContainer {
             }
         }
         .settingsTags(["prefetch", "wifi", "cellular", "data"])
+    }
+
+    private var sharing: some SettingsContent {
+        SettingsPage(String(localized: "Share Now Playing"), systemImage: "dot.radiowaves.left.and.right") {
+            SettingsPageIntro(
+                symbol: "dot.radiowaves.left.and.right",
+                title: String(localized: "Share Now Playing"),
+                summary: String(localized: "Show the song you're playing on your own website, in a Discord channel, or anywhere else with a web address.")
+            )
+            SettingsSection(footer: String(localized: "Addresses stay on this device, and cisum sends the song straight to them. Whoever runs an address can see what you play and when.")) {
+                SongEndpointRows(broadcaster: .shared)
+                    .indexed(String(localized: "Add Address"), tags: ["webhook", "api", "endpoint", "discord", "website", "rpc", "url"])
+            }
+        }
+        .settingsTags(["webhook", "discord", "website"])
     }
 
     #if os(iOS)
